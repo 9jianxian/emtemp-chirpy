@@ -1,7 +1,7 @@
 <?php
 defined('EMLOG_ROOT') || exit('access denied!');
 
-$manifestPath = TEMPLATE_PATH . 'assets//images/favicons/site.webmanifest';
+$manifestPath = TEMPLATE_PATH . 'assets/images/favicons/site.webmanifest';
 $cacheTime = 86400; // 缓存时间，单位为秒（这里设置为一天）
 
 $needRebuild = true;
