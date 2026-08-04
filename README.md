@@ -20,7 +20,11 @@
 
 - **设计与用户体验**- 和原版一致，代码高亮和 Mermaid 图表也会随着深浅色切换而切换。
 - **内容管理-** EMLOG的文章没有最后修改时间，所有文章页只展示了发布时间。
-- **富文本支持**- 现在使用 mermaid.min.js + prism.js 实现代码高亮和 Mermaid 图表的渲染，无数学表达式支持。
+- **富文本支持** ：
+    - 现在使用 mermaid.min.js + prism.js 实现代码高亮和 Mermaid 图表的渲染。
+    - 使用MathJax提供数学表达式的支持（绝大部分都已支持）。
+    - 不在使用默认 Parsedown 渲染器，而是替换为： ParsedownExtended 以提供更好的 Markdown 渲染页面。
+    - 支持 GitHub Flavored Markdown 扩展的 Alert 提示块。
 - **互动与推广**- 使用 EMLOG 支持的评论（实现了UBB短码的功能）和搜索
 - **系统与优化**-  Web 分析和高级 SEO 性能有没有我不知道（不太了解），PWA 我实现了。
 

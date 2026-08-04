@@ -1096,7 +1096,7 @@ function init() {
   // 5. 懒加载
   imgLazy();
 
-  // 6. 评论 UBB（如果存在 #comment-container）
+  // 6. 评论 UBB
   const commentContainer = document.querySelector("#comment-form-container");
   if (commentContainer) {
     initCommentForm(commentContainer);
@@ -1118,7 +1118,7 @@ function init() {
 // ===== Service Worker 注册 =====
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/content/templates/chirpy/js/sw.js')
+    navigator.serviceWorker.register('/content/templates/chirpy/assets/js/sw.js')
       .then(reg =>{})
       .catch(err => {});
   });
