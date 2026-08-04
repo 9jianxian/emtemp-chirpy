@@ -37,6 +37,7 @@ defined('EMLOG_ROOT') || exit('access denied!');
     <?= $log_content?>
   </div>
 
+
   <div class="post-tail-wrapper text-muted">
     	<!-- 分类 -->
     <div class="post-meta mb-3">

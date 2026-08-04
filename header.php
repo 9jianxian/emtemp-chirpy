@@ -2,7 +2,7 @@
 <?php 
 /*
 Template Name: Chirpy
-Version: 1.0.0
+Version: 1.1.0
 Template Url: https://www.emlog.net/template/
 Description: 移植自 Halo 的 Chirpy 技术博客主题
 Author: Half-Skilled TvT
@@ -10,7 +10,7 @@ Author Url: https://www.emlog.net/profiles/7755cd00
 */
 defined('EMLOG_ROOT') || exit('access denied!');
 require_once View::getView('module');
-$v = '1.0.0';
+$v = '1.1.0';
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN" data-mode="">
@@ -35,7 +35,7 @@ $v = '1.0.0';
   <meta name="generator" content="emlog" />
 
   <?php 
-    $img_url =  TEMPLATE_URL . "images/favicons/";
+    $img_url =  TEMPLATE_URL . "assets/images/favicons/";
     // PHP自动生成静态 site.webmanifest
     require_once View::getView('build_manifest');
   ?>
@@ -49,13 +49,34 @@ $v = '1.0.0';
   <!-- 标准静态清单 -->
   <link rel="manifest" href="<?= $img_url ?>site.webmanifest" crossorigin="use-credentials">
 
-  <link rel="stylesheet" href="<?= TEMPLATE_URL ?>css/main.css" />
-  <link rel="stylesheet" href="<?= TEMPLATE_URL ?>css/mermaid.css" />
-  <link id="prism" rel="stylesheet" href="<?= TEMPLATE_URL ?>css/prism.css" />
+  
+  <link rel="stylesheet" href="<?= TEMPLATE_URL ?>assets/css/mermaid.css" />
+  <link id="prism" rel="stylesheet" href="<?= TEMPLATE_URL ?>assets/css/prism.css" />
+  <link rel="stylesheet" href="<?= TEMPLATE_URL ?>assets/css/main.css" />
+  <link rel="stylesheet" href="<?= TEMPLATE_URL ?>assets/css/github-alert.css" />
+  <!-- 数学公式 -->
+  <script>
+    MathJax = {
+      tex: {
+        // 内联数学中的开始/结束定界符对
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        // 用于显示数学公式的开始/结束定界符对
+        displayMath: [
+          ['$$', '$$'],
+          ['\\[', '\\]']
+        ],
+      },
+      svg: {
+        fontCache: 'global'
+      },
+        
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" defer></script>
 
-  <script src="<?= empty(_g('mermaid-switch')) ? htmlspecialchars(_g('mermaid-url')) : TEMPLATE_URL.'js/mermaid.min.js' ?>"></script>
-  <script src="<?= TEMPLATE_URL ?>js/prism.js"></script>
-  <script src="<?= TEMPLATE_URL ?>js/main.js" type="module"></script>
+  <script src="<?= empty(_g('mermaid-switch')) ? htmlspecialchars(_g('mermaid-url')) : TEMPLATE_URL.'assets/js/mermaid.min.js' ?>"></script>
+  <script src="<?= TEMPLATE_URL ?>assets/js/prism.js"></script>
+  <script src="<?= TEMPLATE_URL ?>assets/js/main.js" type="module"></script>
 
   <?php 
     // 站点head标签内挂载点
@@ -129,4 +150,3 @@ $v = '1.0.0';
       <div class="row flex-grow-1">
       
       <main aria-label="Main Content" class="col-12 col-lg-11 col-xl-9 px-md-4 pb-5">
-      

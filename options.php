@@ -151,7 +151,7 @@ $options = [
         'type'         => 'image',
         'name'         => '自定义左侧菜单的头像',
         'values'       => [
-            TEMPLATE_URL . 'images/favicons/mstile-150x150.png',
+            TEMPLATE_URL . 'assets/images/favicons/apple-touch-icon.png',
         ],
         'description'  => '上传LOGO图片。'
     ],

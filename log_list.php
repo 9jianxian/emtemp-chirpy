@@ -15,30 +15,35 @@ defined('EMLOG_ROOT') || exit('access denied!');
     doAction('index_loglist_top');
     if (!empty($logs)):
       foreach ($logs as $value):
-    ?>
-      <article class="card-wrapper">
-        <a href="<?=$value['log_url'];?>" class="card post-preview flex-md-row-reverse">
-          <div class="card-body d-flex flex-column">
-            <h1 class="card-title my-2 mt-md-0"><?= $value['log_title'] ?></h1>
-            <div class="card-text content mt-0 mb-2">
-              <p><?php echo subContent($value['log_description'], 180, 1); ?></p>
-            </div>
-            <div class="post-meta flex-grow-1 d-flex align-items-end">
-              <div class="me-auto">
-                <!-- posted date -->
-                <i class="far fa-calendar fa-fw me-1"></i>
-                <em><?= chirpy_relative_time($value['date']) ?></em>
-                <!-- categories -->
-                <i class="far fa-folder-open fa-fw me-1"></i>
-                <span class="categories"><?= chirpy_blog_sort($value['sortid']); ?></span>
+        ?>
+        <article class="card-wrapper">
+          <a href="<?= $value['log_url']; ?>" class="card post-preview flex-md-row-reverse">
+            <?php if($value['cover']): ?>
+              <div class="preview-img">
+                <img alt="<?= $value['log_title'] ?>" data-lqip="true"
+                  src="<?= $value['cover'] ?>">
               </div>
-              <!-- 置顶 -->
-              <?php topflg($value['top'], $value['sortop'], isset($sortid) ? $sortid : '') ?>
-            
+            <?php endif; ?>
+            <div class="card-body d-flex flex-column">
+              <h1 class="card-title my-2 mt-md-0"><?= $value['log_title'] ?></h1>
+              <div class="card-text content mt-0 mb-2">
+                <p><?php echo subContent($value['log_description'], 180, 1); ?></p>
+              </div>
+              <div class="post-meta flex-grow-1 d-flex align-items-end">
+                <div class="me-auto">
+                  <!-- posted date -->
+                  <i class="far fa-calendar fa-fw me-1"></i>
+                  <em><?= chirpy_relative_time($value['date']) ?></em>
+                  <!-- categories -->
+                  <i class="far fa-folder-open fa-fw me-1"></i>
+                  <span class="categories"><?= chirpy_blog_sort($value['sortid']); ?></span>
+                </div>
+                <!-- 置顶 -->
+                <?php topflg($value['top'], $value['sortop'], isset($sortid) ? $sortid : '') ?>
+              </div>
             </div>
-          </div>
-        </a>
-      </article>
+          </a>
+        </article>
       <?php endforeach; ?>
     <?php endif; ?>
   </div>
@@ -51,4 +56,3 @@ defined('EMLOG_ROOT') || exit('access denied!');
 </article>
 </main>
 <?php require_once View::getView('side'); ?>
-

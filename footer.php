@@ -18,7 +18,7 @@ defined('EMLOG_ROOT') || exit('access denied!');
       </p>
       <p>
         使用 <a href="https://www.emlog.net/?ic=LFR4vc1y" target="_blank" rel="noopener">Emlog</a>
-        主题 <a href="https://github.com/9jianxian/emtemp-chirpy" target="_blank" rel="noopener">Chirpy</a>
+        主题 <a href="https://github.com/9jianxian/emtemp-chirpy" target="_blank" rel="noopener" data-bs-original-title="<?=$v?>" data-bs-toggle="tooltip" data-bs-placement="top">Chirpy</a>
       </p>
     </footer>
   </div>
