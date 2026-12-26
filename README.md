@@ -8,7 +8,9 @@
 
 [1.3.0 双站差异清单](docs/COMPATIBILITY.md) · [审计复现](docs/AUDIT.md) · [协作约束](AGENTS.md) · [维护手册](docs/MAINTENANCE.md) · [版本记录](CHANGELOG.md)
 
-默认体验以原版 Chirpy 为目标，新增扩展独立实现并按需开启。1.3.0 建立真实双站对照，保留 1.2.0 的前台行为。已知差异逐项评估。项目沿用现有 Parsedown 渲染器，不增加 Kramdown 或 Liquid 兼容层。
+**主题保留 Chirpy 的页面布局、排版、配色和响应式外观。** 搜索、分页、评论和权限沿用 EMLOG 的机制。例如，相关文章可以只有一篇，卡片的字号、间距和移动端布局仍应符合 Chirpy 的设计。
+
+新增扩展独立实现、默认关闭、按需开启。项目沿用现有 Parsedown 渲染器，不增加 Kramdown 或 Liquid 兼容层。
 
 ## 安装到 EMLOG
 
