@@ -2,7 +2,17 @@
 
 这里记录 `feat/chirpy-upstream-sync` 分支的 EMLOG 主题版本。上游主题及静态资源的精确版本见 [锁文件](upstream.lock.json)。日常维护与回滚见 [维护手册](docs/MAINTENANCE.md)。
 
-## 1.2.0 · 2026-12-26
+## 1.3.0 · 2026-12-27
+
+### 独立双站审计
+
+- 新增 `npm run audit`，分别构建原版 Jekyll 站与临时 EMLOG 站。生成可离线查看的对照报告、JSON、原图、差异图及原始尺寸表。
+- 发布[差异清单](docs/COMPATIBILITY.md)和[复现手册](docs/AUDIT.md)。记录默认对齐原版、新增扩展独立且按需开启的协作约束。保留已有 Markdown 解析链，原版专属语法只记录为迁移边界。
+- 本次检查 15 个页面、39 组视口与模式、63 组截图。日常八组组件对比和交互测试另行通过。完整范围及限制见差异清单。
+
+**升级说明**　前台逻辑和默认设置与 1.2.0 相同。无需迁移数据。新增 Ruby 和独立 MySQL 环境仅用于开发审计。
+
+## [1.2.0](https://github.com/9jianxian/emtemp-chirpy/commit/4fef62d0412d469ed4490527b182e099a58b7205) · 2026-12-26
 
 ### 统一卡片摘要
 

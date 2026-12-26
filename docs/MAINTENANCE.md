@@ -78,6 +78,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 ## 验收与回滚
 
+- 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
 - `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及八组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。

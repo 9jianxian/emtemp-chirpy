@@ -6,7 +6,9 @@
 
 [深色模式](docs/dark.png) · [手机首页](docs/mobile.png) · [文章页](docs/article.png)
 
-[协作约束](AGENTS.md) · [维护与排查手册](docs/MAINTENANCE.md) · [版本记录](CHANGELOG.md)
+[1.3.0 双站差异清单](docs/COMPATIBILITY.md) · [审计复现](docs/AUDIT.md) · [协作约束](AGENTS.md) · [维护手册](docs/MAINTENANCE.md) · [版本记录](CHANGELOG.md)
+
+默认体验以原版 Chirpy 为目标，新增扩展独立实现并按需开启。1.3.0 建立真实双站对照，保留 1.2.0 的前台行为。已知差异逐项评估。项目沿用现有 Parsedown 渲染器，不增加 Kramdown 或 Liquid 兼容层。
 
 ## 安装到 EMLOG
 
@@ -63,6 +65,9 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 | `npm run watch -- 1` | 每分钟检查，按 Ctrl+C 停止 |
 | `npm run build` | 按锁文件重建，执行 PHP 语法与渲染检查 |
 | `npm test` | 按锁文件重建并运行 Chromium 交互和截图对比 |
+| `npm run audit` | 开发者可选。构建原版 Jekyll 和移植版，在临时 EMLOG 上对照并生成离线 HTML 报告 |
+| `npm run audit:setup` | 缺少 Ruby 依赖时，首次安装审计依赖并构建 Jekyll 参照站 |
+| `npm run audit:compare` | 用上一次生成的参照站和现有安装包重新运行双站对照 |
 
 `watch` 需要在开发机持续运行。它只更新本地锁文件和安装包，不会推送 Git 或部署到网站。锁文件同时记录主题提交和官方静态资源子模块提交。把验证过的 `upstream.lock.json` 提交到新分支，即可与其他人共享同一版本。推送此分支会触发只读的 GitHub Actions 构建，成功后可从运行记录的 Artifacts 下载 `chirpy-emlog`，解开外层压缩包后取出安装 ZIP。
 
@@ -76,6 +81,10 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 - 上游构建程序或正文转换逻辑变化、绑定位置丢失、依赖版本不符或测试失败时，先检查对应的上游差异，再修改适配器。不要只替换校验值。开发时改 `theme/`、`scripts/` 和 `tests/`，不要直接修改 `dist/` 或 `.work/`。
 
 ## 验证范围与差异
+
+**整站审计**使用独立编译的 Jekyll 与 EMLOG。1.3.0 对照 15 个页面，覆盖桌面、手机及重点页面的平板和深色模式。运行环境、结果解读和版本清单见[审计复现](docs/AUDIT.md)与[差异清单](docs/COMPATIBILITY.md)。Ruby 和独立 MySQL 仅供开发审计使用，正常打包与网站安装无需新增依赖。
+
+**日常回归**使用 `npm test`，与整站审计分开运行。
 
 浏览器测试在同一 Chromium 和同一套编译样式中，用上游 Liquid 片段生成参照，比较桌面浅色、桌面深色和手机上的首页文章列表及任务列表，以及桌面和手机文章页的头部。任务列表用上述五条 Markdown 与上游 `refactor-content.html` 处理复选框后的结果作对照。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表和评论回复。
 

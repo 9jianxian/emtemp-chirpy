@@ -1,0 +1,122 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import net from 'node:net';
+import {once} from 'node:events';
+import {execFileSync,spawn} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
+import {unzipSync} from 'fflate';
+import assert from 'node:assert/strict';
+import {compare} from './compare.mjs';
+
+const core = 'e64b8f67c31f098ab05b87ae509417680fafa794';
+const base = path.resolve('.work/audit');
+const tmp = fs.mkdtempSync(base+'/session-');
+const source = path.resolve('tests/audit');
+const app = tmp+'/emlog';
+const data = tmp+'/data';
+const site = JSON.parse(fs.readFileSync(base+'/site.json','utf8'));
+const reference = path.join(base,site.source,'_site');
+assert.deepEqual(site.lock,JSON.parse(fs.readFileSync('upstream.lock.json','utf8')));
+const result = base+'/report';
+const cache = path.resolve('.work/audit-emlog');
+const cmd = (bin,args,opts={})=>execFileSync(bin,args,{windowsHide:true,maxBuffer:64*1024*1024,...opts});
+if (!fs.existsSync(cache)) cmd('git',['init','--bare','-q',cache]);
+const git = (args,options)=>cmd('git',['-C',cache,...args],options);
+if (git(['cat-file','--batch-check=%(objecttype)'],{input:core+'\n'}).toString().trim()!=='commit') {
+  git(['fetch','-q','--no-tags','--depth=1','https://github.com/emlog/emlog.git',core],{stdio:'inherit'});
+}
+function extract(zip,dir) {
+  for (const [file,bytes] of Object.entries(unzipSync(zip))) {
+    if (file.endsWith('/')) continue;
+    const output=path.resolve(dir,file);
+    assert(output.startsWith(path.resolve(dir)+path.sep));
+    fs.mkdirSync(path.dirname(output),{recursive:true});
+    fs.writeFileSync(output,bytes);
+  }
+}
+extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),app);
+extract(fs.readFileSync('dist/chirpy-emlog.zip'),app+'/content/templates');
+const theme = app+'/content/templates/chirpy-emlog';
+assert.deepEqual(JSON.parse(fs.readFileSync(theme+'/upstream.json','utf8')),site.lock);
+const version=fs.readFileSync(theme+'/header.php','utf8').match(/^Version: ([\d.]+)/m)[1];
+assert.equal(version,JSON.parse(fs.readFileSync('package.json','utf8')).version);
+const host = '127.0.0.1';
+async function port() {
+  const listener=net.createServer().listen(0,host);
+  await once(listener,'listening');
+  const n=listener.address().port;
+  listener.close();
+  return n;
+}
+const children=[];
+function start(bin,args,cwd,env,label) {
+  const fd=fs.openSync(tmp+'/'+label+'.log','w');
+  const child=spawn(bin,args,{cwd,env,stdio:['ignore',fd,fd],windowsHide:true});
+  fs.closeSync(fd);
+  children.push(child);
+  return child;
+}
+async function waitFor(child,number) {
+  for(let attempt=0;attempt<200;attempt++) {
+    if(child.exitCode!==null) throw Error('Process exited early, see '+tmp);
+    const ready=await new Promise(resolve=>{
+      const socket=net.connect(number,host);
+      socket.once('connect',()=>{socket.destroy();resolve(true)});
+      socket.once('error',()=>resolve(false));
+    });
+    if(ready) return;
+    await delay(125);
+  }
+  throw Error('Server did not start, see '+tmp);
+}
+const key=()=>randomBytes(26).toString('hex');
+const dbPort=await port();
+const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
+const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url})
+});
+const init=tmp+'/init.sql';
+const server=process.env.CHIRPY_MYSQLD||'mysqld';
+const args=['--no-defaults','--datadir='+data,'--console'];
+let db;
+try {
+  console.log('Local database in',tmp);
+  cmd(server,[...args,'--initialize-insecure'],{cwd:tmp});
+  fs.writeFileSync(init,[
+    "ALTER USER 'root'@'localhost' IDENTIFIED BY '"+env.AUDIT_KEY+"';",
+    'CREATE DATABASE chirpy_test CHARACTER SET utf8mb4;',
+    "CREATE USER 'audit_boot'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_KEY+"';",
+    "GRANT SHUTDOWN ON *.* TO 'audit_boot'@'127.0.0.1';",
+    "GRANT SELECT,INSERT,CREATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';",
+    "CREATE USER 'chirpy_read'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_READ+"';",
+    "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"
+  ].join('\n')+'\n',{mode:0o600});
+  db=start(server,[...args,'--port='+dbPort,'--bind-address='+host,'--skip-name-resolve','--mysqlx=OFF',
+    '--init-file='+init,'--socket='+tmp+'/mysql.sock'],tmp,process.env,'mysql');
+  await waitFor(db,dbPort);
+  const ports={jekyll:await port(),emlog:await port()};
+  const urls=Object.fromEntries(Object.entries(ports).map(([key,n])=>[key,'http://'+host+':'+n]));
+  seed('seed',urls.emlog);
+  fs.unlinkSync(init);
+  for (const [name,n] of Object.entries(ports)) {
+    const original=name==='jekyll';
+    const php=start('php',['-S',host+':'+n,...(original?[]:[source+'/router.php'])],original?reference:app,
+      original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ},name);
+    await waitFor(php,n);
+    console.log(name,urls[name]);
+  }
+  fs.mkdirSync(result,{recursive:true});
+  await compare({urls,site,core,version,result});
+} finally {
+  if (fs.existsSync(init)) fs.unlinkSync(init);
+  if(db && db.exitCode===null) {
+    try {
+      seed('stop');
+      await Promise.race([once(db,'exit'),delay(6500,null,{ref:false})]);
+    } catch {console.warn('Stopping temporary server by PID');}
+  }
+  for(const child of children) if(child.exitCode===null) child.kill();
+  // Only the newly created private datadir. Keep HTTP logs for diagnosis.
+  if (db?.exitCode===0 && path.dirname(path.resolve(tmp))===base) fs.rmSync(data,{recursive:true,force:true});
+}

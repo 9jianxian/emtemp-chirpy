@@ -1,0 +1,63 @@
+# 如何复现 Chirpy 双站审计
+
+[差异清单](COMPATIBILITY.md) · [日常维护](MAINTENANCE.md) · [版本记录](../CHANGELOG.md)
+
+## 选择验证方式
+
+| 目的 | 命令 | 得到什么 |
+| --- | --- | --- |
+| 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共享样式的八组组件对比 |
+| 对比两个独立构建 | `npm run audit` | 真实 Jekyll 静态站与真实 EMLOG 动态站的页面、局部截图、交互和结构数据 |
+| 重试测量 | `npm run audit:compare` | 重用已编译站点与现有安装包，重新创建临时数据库及浏览器上下文 |
+| 只重建离线 HTML | `node tests/audit/report.mjs` | 读取上次成功审计留下的 JSON 和 PNG。不要在采集中运行 |
+
+日常 GitHub Actions 继续执行组件回归和安装包构建。双站审计单独运行。切换版本、修改样本、配置、模板或构建脚本后，重新运行完整的 `npm run audit`。
+
+## 本机准备
+
+已验证 Windows x64、Node 24、Git、PHP 8.1 CLI、MySQL Community Server 8.0.31、Ruby 3.4.10、Bundler 2.6.9 和 Chrome。PHP 除[网站所需扩展](../README.md)外还需要 mysqli。Ruby 和 MySQL 服务端程序只用于开发审计。
+
+1. 在仓库根目录安装 npm 锁定依赖。默认优先使用 Windows 常规安装位置的 Chrome，其他位置可通过 `CHIRPY_CHROME` 指定，也可使用 Playwright Chromium。
+2. 确认 PATH 中有 `ruby`、`git`、`php` 和 `mysqld`。MySQL 可执行文件也可通过 `CHIRPY_MYSQLD` 指定。脚本使用独立数据目录，已有服务无需停机，无需提供数据库密码。
+3. Ruby 依赖已安装时直接执行下面的命令。PowerShell 可将 `npm` 换成 `npm.cmd`，将 `npx` 换成 `npx.cmd`。
+
+```sh
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run audit
+```
+
+缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
+
+## 隔离方式
+
+- [构建原版](../tests/audit/prepare.mjs) 从构建缓存按完整提交号检出 Chirpy 和静态子模块。使用原版 PurgeCSS、Rollup、插件、Sass、Liquid、Kramdown 和 Rouge，执行生产模式的 `bundle exec jekyll build`。不读取移植版生成的模板或 CSS。锁定的上游文件保持原样，只添加测试配置和一篇测试文章。
+- [启动测试站](../tests/audit/run.mjs) 将固定提交的 EMLOG 解压到 `.work/audit/session-*/emlog/`，直接解压待测 ZIP。脚本以 `--no-defaults` 和临时数据目录初始化独立 MySQL。服务仅绑定回环地址和动态端口，启动时用随机凭据配置测试账户。网站进程不持有初始化账户凭据。
+- [生成数据](../tests/audit/seed.php) 仅限 CLI，按固定版本安装脚本的建表定义和默认选项建空库。五篇样本的标题、时间、置顶、分类、标签和摘要来自上游格式的元数据。正文直接取自同一份文件，写入后读取并核对 SHA-256。不同平台的分类、封面和作者字段分别映射。没有把 Kramdown 渲染结果写入 EMLOG。
+- Jekyll 生成的静态文件和 EMLOG 前台分别由临时 PHP HTTP 进程提供服务。静态站的渲染由 Ruby 完成。动态站经 [前台路由](../tests/audit/router.php) 进入 EMLOG 入口和控制器，使用真实缓存、数据库查询、模板钩子与站内搜索。浏览器只放行各自的站点资源和明确的本地替代资源。
+- 正常完成后脚本关闭两个临时 HTTP 进程，向本次 MySQL 发送关闭请求，确认正常退出后清理该次临时数据目录。保留构建快照、日志和截图供排查。异常中断时先核对日志和进程所属的 `session-*` 目录，避免影响其他服务。
+- 审计无需个人站点、登录账户、注册信息或真实文章。使用用户另行提供的站点前，须先说明用途并得到明确同意。
+
+## 样本和控制变量
+
+[Chirpy 7.6.0 源文件](https://github.com/cotes2020/jekyll-theme-chirpy/tree/ae1057257b3927d6474deb549bdfafa71244e080/_posts)中的四篇示例分别覆盖排版、写作、入门和站点图标。另加[中文测试文章](../tests/audit/2019-08-10-baseline.md)，覆盖五条任务、JavaScript、表格、重复标题、折叠和全文检索。今后新增用例时保持两端输入一致，避免事先清洗待测语法。
+
+- 站点语言为简体中文，时区为上海，站名、简介、作者名和头像对齐。每页三篇，以五篇文章强制覆盖翻页。两端均保留平台特有的评论、许可、社交账号、关于页和搜索设置。它们会影响像素数据。
+- 使用 [Playwright 对照脚本](../tests/audit/compare.mjs) 分别打开两个新浏览器上下文，设备像素比为 1，按视口控制深浅偏好。使用同一台机器上的字体环境，各自加载独立编译的 CSS 和脚本。视口测试使用桌面 Chromium，未模拟实体触控设备。
+- 示例站外图片用相同的本地几何占位图替代，封面和正文图保留相应比例。MathJax 所需的外部字体请求映射到安装的同版本 npm 字体。外部视频只检查嵌入结构，播放器不联网。没有验证源图片内容、远端服务或视频播放。
+- 首屏截图在交互前采集。中文文章与 Typography 另截完整页面，并单独测量正文区域。截图时禁用动画，整页只等待可见图片。字体加载、目录动画、字体栅格化和内容变化都可能影响复跑数值。
+- [结构和交互检查](../tests/audit/probes.mjs) 记录节点数量、任务文字坐标、目录与标题、代码及复制、图片属性、文章前后导航、搜索命中、错误和页面元数据。交互使用临时浏览器中的复制按钮，不发评论、不分享、不登录。
+
+## 读报告
+
+| 产物 | 内容 |
+| --- | --- |
+| `dist/chirpy-audit-1.3.0.html` | 单文件离线查看器。可选择页面、视口、区域，切换并排、滑动及差异图，下方展开原始测量数据 |
+| `.work/audit/report/results.json` | 浏览器版本、提交号、正文校验值、路由、页面结构、交互和异常 |
+| `.work/audit/report/measurements.tsv` | 各区域两边的原始尺寸、不同像素数、差异百分比 |
+| `.work/audit/report/*.png` | 以视口、页面、区域和引擎命名的原图与差异图 |
+| `dist/chirpy-emlog.zip` | EMLOG 可安装主题，不包含审计程序、数据库或报告 |
+
+像素差异按对应坐标的 RGBA 四个通道逐一比较。任一通道不同即计一个像素，百分比以该图像的总像素数为分母，显示四位小数。宽高不同保留原图和尺寸，表中用 `-` 标记，禁止拉伸或记成 0。截图对应的页面、区域和配置需要一起解读。
+
+审计命令成功代表完成采集。判定时还需检查 `errors`、`interactions` 中的 `failure`、`missingImages` 和 `overflow`，再检查图像与页面结构。双站测量没有套用日常组件测试的 0.1% 阈值。后续逐项回归时，用稳定的功能断言和局部截图验证目标变化，更新差异编号及验证结果。

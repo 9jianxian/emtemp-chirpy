@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chirpy · 双站对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172a41;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1600px;margin:auto;padding:26px 3.2vw}header,.toolbar,.section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:22px}h1{margin:2px 0 0;font-size:28px;letter-spacing:-.8px}
+small,#count{color:#47617a;font-size:13px;font-weight:500}strong{color:#036960;letter-spacing:.8px;font-size:13px}
+.toolbar{background:#fff;border:1px solid #dbe1e7;border-radius:12px;padding:16px;box-shadow:0 2px 3px #20355008}
+label{font-size:13px;color:#47617a;display:grid;gap:5px;flex:1}
+select,button{background:white;border:1px solid #c8d1dd;border-radius:7px;color:#152e4b;font:inherit;font-size:14px;padding:7px 12px;cursor:pointer}
+button[aria-pressed=true]{background:#075f59;color:white;border-color:#075f59}button:disabled{opacity:.4;cursor:default}
+.section{margin:18px 0 12px;justify-content:space-between}#metrics{font-size:14px;font-variant-numeric:tabular-nums}
+section{display:flex;justify-content:center;gap:16px;align-items:flex-start}figure{margin:0;min-width:0;flex:0 1 auto}figcaption{font-size:13px;font-weight:600;padding-bottom:8px}
+img{display:block;max-width:100%;border-radius:6px;box-shadow:0 0 0 1px #cfd8e4}
+.layer{position:relative}.overlay{position:absolute;inset:0;clip-path:inset(0 0 0 50%)}.line{position:absolute;top:0;bottom:0;width:2px;background:#00857a;left:50%}
+input{width:100%;accent-color:#067c72;cursor:ew-resize}details{margin:22px 0;padding:13px 16px;background:white;border-radius:9px;border:1px solid #dbe1e7}
+summary{cursor:pointer;font-weight:600}pre{font:13px/1.55 monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;width:50%}
+#about{margin-top:24px;color:#50677c;font-size:13px}
+@media(max-width:700px){h1{font-size:22px}.toolbar{gap:9px}label{flex:1 1 100%}select{max-width:80vw}section{flex-wrap:wrap}pre{width:100%}}
+</style>
+<main>
+<header><div><strong>CHIRPY　/　VISUAL AUDIT</strong><h1>原版与 EMLOG 双站对照</h1><small id="version"></small></div><span id="count"></span></header>
+<div class="toolbar"><label>页面<select id="route"></select></label><label>视口与模式<select id="view"></select></label><label>查看区域<select id="region"></select></label></div>
+<div class="section"><div id="tools"><button>并排查看</button> <button>滑动叠图</button> <button>像素差异</button></div><span id="metrics"></span></div>
+<section id="canvas"></section>
+<p id="about">红色标出所有不同的像素，包含字体、内容及配置差异。尺寸不同时仅并排展示。测试图片为统一占位图，外部播放器未加载。首屏比例无法代表整页兼容程度。</p>
+<details><summary>查看两侧实际采集的页面结构与交互结果</summary><section><pre id="left"></pre><pre id="right"></pre></section></details>
+</main>
+<script>
+const {report:r,images}=/*DATA*/;
+const $=id=>document.getElementById(id);
+const names={home:'首页',page2:'首页 · 第二页',baseline:'中文排版与交互',typography:'Text and Typography',categories:'分类索引',category:'子分类',parent:'父分类',archives:'归档',tags:'标签索引',tag:'标签详情',about:'关于',missing:'404',
+'write-a-new-post':'Writing a New Post','getting-started':'Getting Started','customize-the-favicon':'Customize the Favicon',
+desktop:'桌面浅色',mobile:'手机浅色',dark:'桌面深色','mobile-dark':'手机深色',tablet:'平板浅色',
+viewport:'首屏',full:'完整文章',header:'文章头部',cards:'文章卡片',tasks:'任务列表',code:'代码',table:'表格',prompts:'提示块',related:'相关文章',todo:'嵌套任务',filename:'Sass 代码',notes:'脚注'};
+const rows=r.records,buttons=Array.from($('tools').children);
+const paths=[...new Set(rows.map(x=>x.id))];
+$('version').textContent='Jekyll Chirpy '+r.upstream.version+'　/　EMLOG 移植版 '+r.version+'　·　Chromium '+r.browser;
+$('count').textContent=paths.length+' 个页面　/　'+rows.length+' 组视口　/　'+rows.reduce((n,x)=>n+Object.keys(x.shots).length,0)+' 组截图';
+function options(id,values){
+ const prev=$(id).value;
+ $(id).replaceChildren(...values.map(v=>new Option(names[v]||v,v)));
+ if(values.includes(prev))$(id).value=prev;
+}
+function row(){return rows.find(x=>x.id===$('route').value&&x.mode===$('view').value)}
+function route(){options('view',rows.filter(x=>x.id===$('route').value).map(x=>x.mode));view()}
+function view(){options('region',Object.keys(row().shots));render(0)}
+function element(tag,text){const n=document.createElement(tag);if(text)n.textContent=text;return n}
+function pic(file,title){const img=element('img'); img.alt=title; if(file)img.src=images[file];return img}
+function figure(title,file){
+ const f=element('figure');f.append(element('figcaption',title),pic(file,title));$('canvas').append(f);return f
+}
+function render(mode){
+ const x=row(),s=x.shots[$('region').value];
+ $('canvas').replaceChildren();
+ buttons.forEach((b,i)=>{b.disabled=i>0&&!s.diff;b.setAttribute('aria-pressed',i===mode)});
+ $('metrics').textContent=s.diff?s.size[0]+'　·　'+s.pixels.toLocaleString('zh-CN')+' 像素不同　·　'+s.percent.toFixed(4)+'%':(s.size||['缺少对应区域']).join('　/　');
+ if(mode===0){figure('Jekyll 原版',s.a);figure('EMLOG',s.b)}
+ if(mode===1){
+   const f=figure('左侧为 Jekyll，右侧为 EMLOG。拖动滑块查看细节',s.a);
+   const layer=element('div'),front=pic(s.b,'EMLOG'),line=element('div'),range=element('input');
+   layer.className='layer';front.className='overlay';line.className='line';range.type='range';range.setAttribute('aria-label','分隔位置');
+   layer.append(f.lastChild,front,line);f.append(range,layer);
+   range.oninput=()=>{line.style.left=range.value+'%';front.style.clipPath='inset(0 0 0 '+range.value+'%)'}
+ }
+ if(mode===2)figure('差异分布',s.diff);
+ $('left').textContent='Jekyll '+x.paths[0]+'\n'+JSON.stringify(x.jekyll,null,2);
+ $('right').textContent='EMLOG '+x.paths[1]+'\n'+JSON.stringify(x.emlog,null,2);
+}
+buttons.forEach((b,i)=>b.onclick=()=>render(i));
+$('route').onchange=route;$('view').onchange=view;$('region').onchange=()=>render(0);
+options('route',paths);route();
+</script>
+</html>

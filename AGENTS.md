@@ -2,6 +2,12 @@
 
 适用于本仓库的开发、评审与自动化维护。先读 [README](README.md) 了解安装和使用方式，再按 [维护手册](docs/MAINTENANCE.md) 复现问题。[版本记录](CHANGELOG.md) 保存已交付行为和兼容性变化。
 
+## 产品边界
+
+- 默认体验以锁定版本的 Chirpy 为参照。新增的 EMLOG 特有功能独立实现、默认关闭，明确启用入口，并验证关闭状态不影响原版布局、资源和交互。已有差异按 [双站审计](docs/COMPATIBILITY.md) 逐项讨论。审计本身不改变现有默认值。
+- 保留现有 Parsedown 渲染链。按用户决定，不开发 Kramdown 或 Liquid 的 Markdown 兼容层。原版专属语法在审计中作为内容迁移边界记录，不自动转为修复任务。
+- 双站对照只使用上游公开样本、仓库内测试文章和独立的临时数据库。用户提供站点地址仅作环境说明。访问用户的注册版 EMLOG、读取其目录或使用其数据前，先说明用途并取得明确同意。
+
 ## 分支与改动范围
 
 - 日常移植工作在 `feat/chirpy-upstream-sync` 进行。`main` 保留旧版。开始时检查 `git status -sb`、当前分支、远端地址和用户已有改动。切勿覆盖无关修改。
@@ -18,6 +24,7 @@
 | 正文、任务列表、Markdown 库 | [plugins.php](theme/plugins.php)、[markdown.php](theme/markdown.php)、[markdown.mjs](scripts/markdown.mjs) | 从原文解析、命名空间隔离、保留后续正文过滤器 |
 | 目录、搜索交互与正文增强 | [emlog.js](theme/assets/js/emlog.js) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
 | 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
+| 整站差异审计 | [独立构建](tests/audit/prepare.mjs)、[临时站点](tests/audit/run.mjs)、[测量](tests/audit/compare.mjs)、[审计说明](docs/AUDIT.md) | 原版使用 Jekyll 生产构建，移植版运行真实 EMLOG。禁止混用两边生成的 CSS、JS、HTML |
 
 ## 渲染与数据边界
 
@@ -34,6 +41,7 @@
 - 上游入口校验、模板匹配、依赖版本或像素测试失败时，先定位上游变化。禁止通过跳过测试、放宽阈值、让参考页面读取待测结果或只改哈希值来消除失败。
 - 修改 PHP、模板、构建或交互时，补覆盖该行为的测试并执行 `npm test`。涉及 Markdown 或数据权限时，还要验证解压后的安装包和 PHP 7.4 兼容性。纯文档修改检查相对链接、命令、版本记录和 `git diff --check`。
 - 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
+- 整站对照运行 `npm run audit`。将已测事实、归因推断和未测范围分开写。保留原始尺寸，不能用单一的全页相似度替代功能验证。`npm test` 的组件对比与双站报告分别记录。
 
 ## 交付和记录
 
