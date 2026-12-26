@@ -45,16 +45,44 @@ async function settleToc(page) {
     const mobile=innerWidth<1200;
     const nav=document.querySelector(mobile?'#toc-popup-content':'#toc');
     const links=[...nav.querySelectorAll('.toc-link')];
-    const top=el=>el.getBoundingClientRect().top;
-    return {scroll:scrollY,top:top(nav),links:links.map(top),active:links.findIndex(a=>a.classList.contains('is-active-link'))};
+    const box=el=>{
+      const {x,y,width,height}=el.getBoundingClientRect();
+      return [x,y,width,height];
+    };
+    const linksAndText=links.map(a=>{
+      const text=document.createRange();
+      text.selectNodeContents(a);
+      return [box(a),box(text)];
+    });
+    return {scroll:scrollY,nav:box(nav),linksAndText,active:links.findIndex(a=>a.classList.contains('is-active-link'))};
   });
   assert.equal(layout.active,0);
   return layout;
 }
 
+// A sticky panel initially painted in the document can retain the original
+// pixel rounding after it sticks. Mount both menus at the top and repaint
+// at the target position, leaving the actual styles untouched at capture.
+async function stickyToc(page) {
+  await settleToc(page);
+  await page.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const nav=document.querySelector('#toc');
+    const visibility=nav.style.visibility;
+    nav.style.visibility='hidden';
+    scrollTo({top:530,behavior:'instant'});
+    await frame();
+    await frame();
+    nav.style.visibility=visibility;
+  });
+}
+
 async function tocReference(page) {
   const src=await page.locator('script[src*="/tocbot/"]').getAttribute('src');
-  await page.evaluate(()=>tocbot.destroy());
+  await page.evaluate(()=>{
+    if (innerWidth>=1200) scrollTo({top:0,behavior:'instant'});
+    tocbot.destroy();
+  });
   await page.addScriptTag({url:src});
   await page.evaluate(()=>{
     const mobile=innerWidth<1200;
@@ -65,6 +93,7 @@ async function tocReference(page) {
   });
   await page.waitForSelector((page.viewportSize().width<1200?'#toc-popup-content':'#toc')+' a[href="#ref0"]');
   await page.waitForSelector('a.is-active-link[href="#ref0"]');
+  if (page.viewportSize().width>=1200) await stickyToc(page);
   return settleToc(page);
 }
 
@@ -95,9 +124,8 @@ async function visuals(open,host,screenshot,compare,ref) {
     await page.goto(host+path);
     await photos(page);
     await prepareTocInputs(page);
-    await settleToc(page);
     if (mobile) await page.locator('#toc-solo-trigger').click();
-    else await page.evaluate(()=>scrollTo({top:530,behavior:'instant'}));
+    else await stickyToc(page);
     const selector=mobile?'#toc-popup-content':'#toc';
     await page.locator(selector+' .is-active-link').waitFor();
     assert.equal(await page.locator(selector+' .toc-link').count(),6);
