@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
 for (const [query,checks] of [
@@ -41,6 +41,26 @@ for (const part of ['hook-diff_side','<strong>欢迎阅读</strong>','<strong>�
 assert.doesNotMatch(full,/受保护评论|private@example.net|危险地址|隐藏微语|旧版微语|过期缓存标签|<动态>/);
 assert.deepEqual(widgetIds(page('widgets=short&post=2')),['search','newlog','custom_wg_2']);
 assert.doesNotMatch(page('widgets=empty'),/id="access-lastmod"|ch-widget|widgets\.(css|js)|data-widget=/);
+const plugins=page('widgets=plugins');
+assert.deepEqual(widgetIds(plugins),['reader_books','search','reader_notes','newlog']);
+assert.equal(plugins.match(/id="reader-pick"/g)?.length,1);
+assert(plugins.indexOf('id="reader-pick"') < plugins.indexOf('id="reader-books"'));
+assert.equal(plugins.match(/阅读 &amp; 设计/g)?.length,1);
+assert.doesNotMatch(plugins,/unexpected-widget|未启用/);
+assert.match(page('widgets=hook'),/id="reader-pick"/);
+for (const path of ['plugin_active=1','widgets=missing']) {
+  assert.doesNotMatch(page(path),/ch-widget|widgets\.(css|js)|reader-pick|unexpected-widget/);
+}
+const titles=page('widgets=untitled');
+assert.deepEqual(widgetIds(titles),['plain','untitled','no_title','search']);
+assert(titles.includes('<h4>A &amp; &lt;B&gt; &quot;C&quot;</h4>'));
+assert.equal(titles.match(/data-title=""/g)?.length,2);
+const broken=spawnSync('php',['tests/fixture.php',root,'widgets=broken'],{encoding:'utf8'});
+assert.equal(broken.status,0);
+assert.deepEqual(widgetIds(broken.stdout),['buffered','newlog']);
+assert.match(broken.stdout,/<p>嵌套缓冲<\/p>/);
+assert.doesNotMatch(broken.stdout+broken.stderr,/private-partial-output|private-exception-message/);
+assert.deepEqual(JSON.parse(page('widgets=plugins&keyword=probe&chirpy_results=1')),JSON.parse(page('keyword=probe&chirpy_results=1')));
 assert.deepEqual(JSON.parse(page('widgets=all&keyword=probe&chirpy_results=1')),JSON.parse(page('keyword=probe&chirpy_results=1')));
 assert.doesNotMatch(tagPage,/过期缓存标签|未发布|无关联|错位|错误编号/);
 const tagCounts=[...tagPage.matchAll(/<a class="tag" href="([^"]+)">\s*([^<]+)<span class="text-muted">(\d+)<\/span>/g)];

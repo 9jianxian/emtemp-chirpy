@@ -4,7 +4,7 @@
   const trigger = document.getElementById('ch-widget-trigger');
   if (!panel || !trigger) return;
 
-  const calendar = panel.querySelector('.ch-calendar');
+  const calendar = panel.querySelector(':scope > [data-widget="calendar"] > .ch-calendar');
   if (calendar) {
     const days = JSON.parse(calendar.dataset.days);
     const grid = calendar.querySelector('.ch-days');
@@ -61,8 +61,13 @@
   dialog.append(close);
   document.body.append(dialog);
   trigger.setAttribute('aria-controls', dialog.id);
+  function movePanel(parent, before) {
+    // A state-preserving move also keeps embedded plugin frames alive.
+    if (parent.moveBefore) parent.moveBefore(panel, before);
+    else parent.insertBefore(panel, before);
+  }
   trigger.addEventListener('click', () => {
-    dialog.append(panel);
+    movePanel(dialog, null);
     dialog.showModal();
     trigger.setAttribute('aria-expanded', 'true');
   });
@@ -70,7 +75,7 @@
   // events if someone opens the drawer again before the event is delivered.
   function restore() {
     if (dialog.open || panel.parentNode !== dialog) return;
-    host.prepend(panel);
+    movePanel(host, host.firstChild);
     trigger.setAttribute('aria-expanded', 'false');
   }
   function dismiss() {

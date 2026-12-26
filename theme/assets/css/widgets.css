@@ -59,8 +59,10 @@ body:has(#ch-widget-dialog[open]) { overflow: hidden; }
 .ch-widgets :is(.ch-calendar, .ch-profile, .ch-custom, .ch-note) { line-height: 1.65; }
 .ch-widgets > section :is(ul, p):last-child { margin-bottom: 0; }
 .ch-widgets img { object-fit: cover; max-width: 100%; }
-.ch-widgets .content :is(a, a:visited) { color: inherit; border: none; }
-.ch-widgets .content a:hover { color: #d2603a; text-decoration: underline; text-underline-offset: 0.2em; }
+.ch-widgets .content :is(a, a:visited),
+.ch-widgets .ch-plugin a:where(:not(.btn)) { color: inherit; border: none; }
+.ch-widgets .content a:hover,
+.ch-widgets .ch-plugin a:where(:not(.btn)):hover { color: #d2603a; text-decoration: underline; text-underline-offset: 0.2em; }
 .ch-widgets [data-widget="link"] img { margin-right: 0.35rem; border-radius: 0.25rem; }
 .ch-widgets .ch-profile a, .ch-widgets .ch-byline { display: flex; align-items: center; gap: 0.6rem; }
 .ch-widgets .ch-profile img { border: 2px solid var(--avatar-border-color); }
@@ -95,7 +97,7 @@ body:has(#ch-widget-dialog[open]) { overflow: hidden; }
   padding: 0 0.3rem;
   font-size: 0.95rem;
 }
-.ch-widgets button { background: transparent; border: 0; padding: 0; color: inherit; }
+.ch-widgets button:where(:not(.ch-plugin *)) { background: transparent; border: 0; padding: 0; color: inherit; }
 .ch-widgets .ch-search button { color: var(--search-icon-color); font-size: 0.9rem; }
 .ch-widgets .ch-month, .ch-widgets .ch-week, .ch-widgets .ch-days {
   display: grid;
@@ -114,4 +116,73 @@ body:has(#ch-widget-dialog[open]) { overflow: hidden; }
   background: var(--sidebar-hover-bg);
   color: var(--text-color);
   border-radius: 0.5rem;
+}
+
+/* Keep the plugin's DOM intact. The outer section gets Chirpy's panel rule
+   and spacing. Normalize common EMLOG and Bootstrap widget shells inside it. */
+.ch-widgets > .ch-plugin { font-size: 0.9rem; overflow-x: auto; }
+.ch-plugin > :is(.widget, .panel, .card) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+.ch-plugin > :is(.widget, .panel, .card) ~ :is(.widget, .panel, .card) { margin-top: 4rem; }
+.ch-plugin :is(.widget-body, .panel-body, .card-body) { padding: 0; }
+.ch-plugin :is(.widget-title, .widgettitle, .panel-title, .card-header, .card-title),
+.ch-plugin > :is(h2, h3, h4),
+.ch-plugin > :is(.widget, .panel, .card, section) > :is(h2, h3, h4),
+:is(#panel-wrapper, #ch-widget-dialog) .ch-plugin .panel-heading {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--label-color);
+}
+.ch-plugin :is(.widget-title, .panel-heading, .card-header) > :is(h2, h3, h4, h5, h6) {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+.ch-plugin :is(ul:not([class]), ul.widget-list, ul.unstyle-li, ul.list-unstyled) {
+  list-style: none;
+  margin: 0.5rem 0 0 0.25rem;
+  padding: 0 0 0.25rem;
+  line-height: 2;
+}
+.ch-plugin :is(img, video, iframe, canvas, input, select, textarea, button) { max-width: 100%; }
+.ch-plugin img:not([height]) { height: auto; }
+.ch-plugin :where(input:not([type]), input[type="text"], input[type="email"], input[type="search"],
+  input[type="url"], input[type="number"], select, textarea) {
+  min-width: 0;
+  background-color: var(--main-bg);
+  color: var(--text-color);
+  border: 1px solid var(--search-border-color);
+  border-radius: 0.65rem;
+  padding: 0.25rem 0.6rem;
+}
+.ch-plugin :where(input, select, textarea):focus { border-color: var(--input-focus-border-color); }
+.ch-plugin form:where(:not([class]):has(> input:first-child + button:last-child)) {
+  display: flex;
+  gap: 0.45rem;
+}
+.ch-plugin :where(button, input[type="button"], input[type="submit"]):not([class]) {
+  flex-shrink: 0;
+  color: var(--label-color);
+  background: var(--button-bg);
+  border: 1px solid var(--btn-border-color);
+  border-radius: 1rem;
+  padding: 0.2rem 0.75rem;
+}
+.ch-plugin :where(button, input[type="button"], input[type="submit"]):not([class]):enabled:hover {
+  color: var(--text-color);
+  background: var(--sidebar-hover-bg);
 }

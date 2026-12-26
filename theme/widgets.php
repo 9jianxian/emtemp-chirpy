@@ -6,26 +6,31 @@ function ch_widgets($catalog, $sorts, $users, $avatar, $record)
 {
     $order = Option::get('widgets1');
     if (!is_array($order)) $order = [];
+    ob_start();
+    // A hook can print markup, define widget_* functions, or do both.
+    ch_plugin_widget();
     $titles = Option::get('widget_title');
     $custom = Option::get('custom_widget');
     $defaults = Option::getWidgetTitle();
     $cache = Cache::getInstance();
     $dates = null;
     $seen = [];
-    ob_start();
-    doAction('diff_side');
     foreach ($order as $key) {
-        if (!is_string($key) || isset($seen[$key])) continue;
-        $seen[$key] = true;
+        if (!is_string($key) || !preg_match('/^[a-zA-Z0-9_\x80-\xff]+$/D', $key)) continue;
+        // PHP function names are case insensitive. Keep native IDs reserved.
+        $id = strtolower($key);
+        if (isset($seen[$id]) || $id === 'custom_text' || ($key !== $id && isset($defaults[$id]))) continue;
+        $seen[$id] = true;
         $items = [];
-        if (preg_match('/^custom_wg_\d+$/D', $key)) {
+        if (strpos($id, 'custom_wg_') === 0) {
+            if (!preg_match('/^custom_wg_\d+$/D', $key)) continue;
             if (!isset($custom[$key]['content']) || trim($custom[$key]['content']) === '') continue;
             $title = $custom[$key]['title'] ?? '';
             $kind = 'custom_text';
         } else {
-            if (!isset($defaults[$key]) || $key === 'custom_text') continue;
             $kind = $key;
-            $title = $titles[$key] ?? $defaults[$key];
+            $title = $titles[$key] ?? $defaults[$key] ?? '';
+            if (!is_string($title)) $title = '';
             // The admin UI stores a renamed title as "original (display name)".
             if (preg_match('/^.*? \((.*)\)$/sD', $title, $match)) $title = $match[1];
         }
@@ -79,12 +84,55 @@ function ch_widgets($catalog, $sorts, $users, $avatar, $record)
             case 'custom_text':
                 break;
             default:
+                ch_plugin_widget($key, $title);
                 continue 2;
         }
         require View::getView('side');
     }
     $html = trim(ob_get_clean());
-    return $html === '' ? '' : '<div class="access ch-widgets" tabindex="0" role="region" aria-label="边栏组件">' . $html . '</div>';
+    if ($html === '' || ch_widget_comments_only($html)) return '';
+    return '<div class="access ch-widgets" tabindex="0" role="region" aria-label="边栏组件">' . $html . '</div>';
+}
+
+function ch_widget_comments_only($html)
+{
+    return strpos(ltrim($html), '<!--') === 0 && trim(preg_replace('/<!--.*?-->/s', '', $html)) === '';
+}
+
+// Match EMLOG's side.php contract. Only already-loaded widget functions can
+// render a saved ID. Plugins own their HTML, including the heading and scripts.
+function ch_plugin_widget($key = null, $title = '')
+{
+    if ($key !== null) {
+        $callback = 'widget_' . $key;
+        if (!function_exists($callback)) return;
+        if ((new ReflectionFunction($callback))->getNumberOfRequiredParameters() > 1) return;
+    }
+    $level = ob_get_level();
+    ob_start();
+    try {
+        if ($key === null) {
+            doAction('diff_side');
+        } else {
+            $callback(htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+        }
+        // Some plugins start their own output buffer and rely on PHP to flush it.
+        while (ob_get_level() > $level + 1 && ob_end_flush()) {}
+        if (ob_get_level() !== $level + 1) return;
+        $output = ob_get_clean();
+    } catch (Throwable $error) {
+        // Never leak a partial widget or an exception message into the page.
+        while (ob_get_level() > $level && ob_end_clean()) {}
+        error_log('Chirpy sidebar: ' . ($callback ?? 'diff_side') . ' failed (' . get_class($error) . ')');
+        return;
+    }
+    if (trim($output) === '') return;
+    if (ch_widget_comments_only($output)) {
+        echo $output;
+        return;
+    }
+    $attribute = $key === null ? 'data-hook="diff_side"' : 'data-widget="' . ch_e($key) . '"';
+    echo '<section class="ch-plugin" ' . $attribute . '>' . $output . '</section>';
 }
 
 function ch_widget_url($value)

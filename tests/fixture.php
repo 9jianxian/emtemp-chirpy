@@ -32,10 +32,18 @@ class Option {
             if (!$mode || isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Unexpected panel read');
             if ($mode === 'empty') return [];
             if ($mode === 'short') return ['search','newlog','custom_wg_2'];
+            if ($mode === 'plugins') return ['reader_books','search','reader_hidden','reader_notes','reader_books',
+                'READER_BOOKS','removed','reader_books::test','custom_wg_invalid','custom_text','newlog'];
+            if ($mode === 'missing') return ['reader_notes','gone','too_many','silent',null,[]];
+            if ($mode === 'broken') return ['broken','buffered','newlog'];
+            if ($mode === 'untitled') return ['plain','untitled','no_title','search'];
+            if ($mode === 'hook') return [];
             return ['newlog','tag','calendar','blogger','sort','archive','newcomm','hotlog','link','twitter','search',
                 'custom_wg_2','custom_wg_5','custom_wg_9','unknown','link'];
         }
-        if ($key === 'widget_title') return ['newlog'=>'最新文章 (最近更新)','tag'=>'标签 (热门标签)','link'=>'链接 (友人 & 站点)','twitter'=>'微语 (<动态>)'];
+        if ($key === 'widget_title') return ['newlog'=>'最新文章 (最近更新)','tag'=>'标签 (热门标签)','link'=>'链接 (友人 & 站点)','twitter'=>'微语 (<动态>)',
+            'reader_books'=>'我的书单 (阅读 & 设计)','reader_notes'=>'读书笔记','reader_disabled'=>'未启用',
+            'plain'=>'原名 (A & <B> "C")','untitled'=>'原名 ()'];
         if ($key === 'custom_widget') return [
             'custom_wg_2'=>['title'=>'站点公告','content'=>'<strong>欢迎阅读</strong>'],
             'custom_wg_5'=>['title'=>'','content'=>'<a href="/blog/">回到首页</a>']
@@ -57,11 +65,31 @@ function _g($key) {
     return ['ch_github'=>'9jianxian','ch_email'=>'demo@example.org','ch_twitter'=>'example','ch_cc'=>'1'][$key] ?? '';
 }
 function doAction($name) {
-    if ($name === 'diff_side' && Input::getStrVar('widgets') !== 'all') return;
+    if ($name === 'diff_side') {
+        foreach ($GLOBALS['emHooks'][$name] ?? [] as $callback) $callback();
+        if (Input::getStrVar('widgets') !== 'all') return;
+    }
     echo "<!--hook-$name-->";
 }
 function smartDate($date) { return '昨天'; }
 function addAction($hook, $callback) { $GLOBALS['emHooks'][$hook][] = $callback; }
+if (in_array(Input::getStrVar('widgets'), ['plugins','hook'], true) || isset($query['plugin_active'])) {
+    require __DIR__ . '/sidebar_plugin.php';
+}
+function widget_plain($title) { echo '<h4>' . $title . '</h4>'; }
+function widget_untitled($title) { echo '<span data-title="' . $title . '">无标题</span>'; }
+function widget_no_title($title) { echo '<span data-title="' . $title . '">未配置标题</span>'; }
+function widget_silent() { echo '<!-- no public data -->'; }
+function widget_broken() {
+    ob_start();
+    echo 'private-partial-output';
+    throw new RuntimeException('private-exception-message');
+}
+function widget_buffered() { ob_start(); echo '<p>嵌套缓冲</p>'; }
+function widget_too_many($title, $second) { echo 'unexpected-widget'; }
+function widget_search($title) { echo 'unexpected-widget'; }
+function widget_custom_wg_invalid($title) { echo 'unexpected-widget'; }
+function widget_custom_text($title) { echo 'unexpected-widget'; }
 // Already loaded by EMLOG and potentially other plugins.
 class Parsedown { const version = '1.7.4'; }
 class ParsedownExtra extends Parsedown {}

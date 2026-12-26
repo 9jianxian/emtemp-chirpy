@@ -76,6 +76,11 @@ const key=()=>randomBytes(26).toString('hex');
 const dbPort=await port();
 const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
 const widgetsOnly=process.argv.includes('--widgets-only');
+if (widgetsOnly) {
+  const plugin=app+'/content/plugins/reader';
+  fs.mkdirSync(plugin);
+  fs.copyFileSync(path.join(source,'../sidebar_plugin.php'),plugin+'/reader.php');
+}
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
   cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly})
 });

@@ -6,7 +6,7 @@ $options = [
     'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-widgets-tab'=>'边栏']],
     'ch_sidebar' => ['labels'=>'ch-widgets-tab', 'type'=>'radio', 'name'=>'右侧边栏',
         'values'=>['0'=>'Chirpy 默认','1'=>'EMLOG 边栏组件'], 'default'=>'0',
-        'description'=>'开启后在「外观 → 边栏」中增减、排序和设置组件。手机和平板可从顶部打开边栏。文章目录和左侧导航保持不变。'],
+        'description'=>'开启后在「外观 → 边栏」中排列内置组件和插件注册的组件。直接输出到边栏的插件请在插件中设置。手机和平板可从顶部打开边栏。'],
     'ch_avatar' => ['labels'=>'profile', 'type'=>'image', 'name'=>'侧栏头像', 'values'=>['']],
     'ch_about' => ['labels'=>'profile', 'type'=>'page', 'name'=>'关于页面', 'description'=>'留空时显示站点简介。'],
     'ch_owner' => ['labels'=>'profile', 'type'=>'text', 'name'=>'页脚署名', 'values'=>['']],

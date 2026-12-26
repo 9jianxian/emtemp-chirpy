@@ -74,10 +74,18 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 ### 边栏设置和回归
 
 1. 核对[模板选项](../theme/options.php)的 `ch_sidebar`。只有值为 `1` 时加载[组件数据](../theme/widgets.php)和[视图](../theme/side.php)。没有插件或未开启时，继续用上游 `update-list` 和 `trending-tags`。开启后即使后台组合为空也尊重空配置。
-2. 后台 `admin/widgets.php` 保存 `widgets1`、`widget_title`、`custom_widget`。使用 `Option::get()` 读取数组，支持「原名 (新名)」、空标题和多个 `custom_wg_N`。过期编号和重复项忽略。自定义内容按 EMLOG 原生 HTML 输出，只交给可信管理员维护。第三方插件通过 `diff_side` 输出的内容由插件负责。
+2. 后台 `admin/widgets.php` 保存 `widgets1`、`widget_title`、`custom_widget`。使用 `Option::get()` 读取数组，支持「原名 (新名)」、空标题和多个 `custom_wg_N`。过期编号和重复项忽略。自定义内容按 EMLOG 原生 HTML 输出，只交给可信管理员维护。
 3. 最新文章和链接读取 EMLOG 缓存。热门文章使用 `getHotLog()` 读取 `index_hotlog_sort`，支持 `views` 和 `comments`。微语按 `index_newtwnum` 读取公开原文。最新评论使用核心缓存中的页码、显示条数和截断长度，批量检查评论和文章状态，过滤后可能少于设置条数。日历和存档只查询一次已发布的文章日期，按站点时区分组，并用 `Url::record()` 跳转。
 4. [编译器](../scripts/compile.mjs)保持原始面板和目录的绑定。仅有组件输出时才引入[独立样式](../theme/assets/css/widgets.css)、[交互](../theme/assets/js/widgets.js)和移动端入口。若上游修改 `xl` 断点，核对 CSS、弹层关闭逻辑与 `_sass/abstracts/_breakpoints.scss`。切换桌面和小屏时只移动同一份组件节点。
 5. `npm test` 执行[边栏浏览器测试](../tests/widgets.mjs)，核对默认资源、标题和标签样式、年月切换、滚动、平板宽度切换、手机搜索与弹层。截图位于 `.work/screenshots/widgets*.png`。按[审计说明](AUDIT.md)准备环境后另行运行 `npm run audit:compare -- --widgets-only`，在独立 EMLOG 中核对真实插件和数据库。两次测试均不使用个人站点。
+
+### 第三方组件排查
+
+1. 确认 EMLOG 已启用插件。只开启模板设置不会自动注册第三方组件。核心通过 `init.php` 加载已启用插件。先检查插件使用的是直接输出还是按组合调用。参考[测试插件](../tests/sidebar_plugin.php)，两种方式可以同时存在。
+2. `diff_side` 在遍历组合前执行一次。直接输出位于 `[data-hook="diff_side"]`，顺序由插件挂载决定。该钩子也可以只定义函数。如果插件用此方式提供组件，检查 `widgets1` 中是否有对应编号。例如 `reader_books` 对应 `widget_reader_books($title)`。后台注册和保存编号由插件负责。
+3. 主题只调用已加载的全局 `widget_*` 函数，编号按 PHP 函数名后缀校验。保留内置编号和 `custom_wg_` 前缀。函数最多有一个必填参数。传入的标题已经 HTML 转义，空标题保留为空字符串。与 EMLOG 默认模板一样，函数直接输出内容，单独的返回值不显示。插件负责自己的可见性校验和动态字段转义。回调抛出异常时，检查 PHP 错误日志中的 `Chirpy sidebar` 和组件名。
+4. 在 `.ch-widgets > .ch-plugin[data-widget="reader_books"]` 内检查插件的原有节点。样式适配常用的 `.widget-title`、`.widget-list`、`.panel-heading`、`.card-header`、普通标题和简单表单。特殊布局按组件编号限定选择器。不要全局替换类名、重复插入标题或复制脚本。手机弹层复用已有节点。支持 `moveBefore` 的浏览器还可保留嵌入页状态，旧浏览器移动时可能重新加载 iframe。
+5. `npm test` 覆盖标题转义、未启用或缺失的回调、异常、空内容、嵌套输出缓冲、计算样式、表单和移动端开合。执行 `npm run audit:compare -- --widgets-only` 验证真实的插件加载与后台配置读取逻辑。测试插件只复制到本次临时站点。
 
 ### 摘要处理顺序
 

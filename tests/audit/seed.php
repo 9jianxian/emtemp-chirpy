@@ -58,10 +58,11 @@ $options = array_replace($options, [
 if (!empty($site['widgetsOnly'])) {
     // Use the real template settings plugin with the same serialized options as admin/widgets.php.
     $options = array_replace($options, [
-        'active_plugins'=>serialize(['tpl_options/tpl_options.php']),
-        'widgets1'=>serialize(['search','newlog','hotlog','tag','sort','archive','calendar','blogger','newcomm',
-            'twitter','link','custom_wg_3','custom_wg_7']),
-        'widget_title'=>serialize(['hotlog'=>'热门文章 (读者热议)','link'=>'链接 (我的书签)']),
+        'active_plugins'=>serialize(['tpl_options/tpl_options.php','reader/reader.php']),
+        'widgets1'=>serialize(['search','reader_books','newlog','hotlog','tag','sort','archive','calendar','blogger','newcomm',
+            'twitter','link','custom_wg_3','reader_hidden','reader_notes','removed','reader_books','custom_wg_7']),
+        'widget_title'=>serialize(['hotlog'=>'热门文章 (读者热议)','link'=>'链接 (我的书签)',
+            'reader_books'=>'我的书单 (阅读 & <设计>)','reader_notes'=>'读书笔记','reader_disabled'=>'未启用']),
         'custom_widget'=>serialize(['custom_wg_3'=>['title'=>'栏目一','content'=>'<strong>本周更新</strong>'],
             'custom_wg_7'=>['title'=>'栏目二','content'=>'第二个组件']]),
         'index_newtwnum'=>'1','index_hotlog_sort'=>'comments','index_hotlognum'=>'1','index_newlognum'=>'2',

@@ -60,6 +60,53 @@ export async function checkWidgets(open,host,screenshot) {
   await page.setViewportSize({width:1280,height:900});
   await page.waitForSelector('#panel-wrapper .ch-widgets');
   assert.equal(await page.locator('.ch-widgets').count(),1);
+
+  // Compare third-party markup against native panels in the same mode and viewport.
+  const pluginStyles=async()=>{
+    const heading=await style('.ch-widgets [data-widget=newlog] h2');
+    for (const selector of ['#reader-pick .card-header','#reader-books h3','.ch-plugin > h3']) {
+      assert.deepEqual(await style(selector),heading,selector);
+    }
+    assert.deepEqual(await style('#reader-books a'),await style('.ch-widgets [data-widget=newlog] li a'));
+    const section=selector=>panel.locator(selector).evaluate(el=>{
+      const {marginTop,paddingLeft,borderLeft}=getComputedStyle(el);
+      return {marginTop,paddingLeft,borderLeft};
+    });
+    assert.deepEqual(await section('[data-widget=reader_books]'),await section('[data-widget=newlog]'));
+    await fit();
+    assert(await panel.locator('.ch-plugin').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+1)));
+    return heading.color;
+  };
+  await page.setViewportSize({width:1440,height:960});
+  await page.goto(host+'?widgets=plugins');
+  await page.waitForSelector('html[data-bs-theme=dark]');
+  const dark=await pluginStyles();
+  await screenshot(page,'widgets-plugins-dark');
+  await page.locator('#mode-toggle').click();
+  await page.locator('.dropdown-item[data-theme-mode=light]').click();
+  await page.waitForSelector('html[data-bs-theme=light]');
+  assert.notEqual(await pluginStyles(),dark);
+  await screenshot(page,'widgets-plugins');
+  await page.setViewportSize({width:320,height:740});
+  await trigger.click();
+  await pluginStyles();
+  await screenshot(page,'widgets-plugins-mobile');
+  await page.locator('#reader-notes input').fill('第一章');
+  await page.locator('#reader-notes button').click();
+  const frame=await page.locator('#reader-notes').evaluate(form=>{
+    if (!form.moveBefore) return false;
+    const embed=document.createElement('iframe');
+    embed.hidden=true;
+    form.append(embed);
+    embed.contentDocument.body.textContent='第一章';
+    return true;
+  });
+  await page.locator('.ch-widget-close').click();
+  await trigger.click();
+  if (frame) assert.equal(await page.locator('#reader-notes iframe').evaluate(el=>el.contentDocument.body.textContent),'第一章');
+  assert.equal(await page.locator('#reader-notes input').inputValue(),'第一章');
+  assert.equal(await page.locator('#reader-notes button').textContent(),'已收藏');
+  assert.equal(await page.locator('#reader-books').count(),1);
   await page.close();
 
   const mobile=await open({width:390,height:844});
@@ -89,5 +136,5 @@ export async function checkWidgets(open,host,screenshot) {
   await mobile.locator('.ch-search button').click();
   await mobile.waitForURL(url=>url.searchParams.get('keyword')==='中文 搜索');
   await mobile.close();
-  console.log('EMLOG widgets, Chirpy styles, calendar, tablet, mobile and search passed.');
+  console.log('EMLOG widgets, plugin styles and interactions, calendar, tablet, mobile and search passed.');
 }

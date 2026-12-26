@@ -22,15 +22,20 @@ export async function verifyWidgets(origin,enable) {
     await visit('/');
     assert.equal(await page.locator('#access-lastmod').count(),1);
     assert.equal(await page.locator('.ch-widgets').count(),0);
+    assert.equal(await page.locator('#reader-pick, #reader-books, #reader-notes').count(),0);
     enable();
     await visit('/?record=201908');
     const panel=page.locator('#panel-wrapper .ch-widgets');
     const keys=await panel.locator('[data-widget]').evaluateAll(nodes=>nodes.map(n=>n.dataset.widget));
-    assert.deepEqual(keys,['search','newlog','hotlog','tag','sort','archive','calendar','blogger','newcomm',
-      'twitter','link','custom_wg_3','custom_wg_7']);
+    assert.deepEqual(keys,['search','reader_books','newlog','hotlog','tag','sort','archive','calendar','blogger','newcomm',
+      'twitter','link','custom_wg_3','reader_notes','custom_wg_7']);
     const widget=name=>panel.locator('[data-widget="'+name+'"]');
+    assert.equal(await panel.locator('> :first-child #reader-pick').count(),1);
+    assert.equal(await widget('reader_books').locator('h3').textContent(),'阅读 & <设计>');
+    await widget('reader_notes').locator('button').click();
+    assert.equal(await widget('reader_notes').locator('button').innerText(),'已收藏');
     const text=await panel.innerText();
-    assert.doesNotMatch(text,/草稿评论|未审核评论|加密评论|私密微语|隐藏链接|后半部分需要被截断|保留的公开微语/);
+    assert.doesNotMatch(text,/草稿评论|未审核评论|加密评论|私密微语|隐藏链接|后半部分需要被截断|保留的公开微语|unexpected-widget/);
     for (const part of ['读者热议','我的书签','这条评论来自公开文章','第一条微语','本周更新','第二个组件','Cotes Chung']) {
       assert(text.includes(part),part+' missing from '+text);
     }
@@ -50,6 +55,6 @@ export async function verifyWidgets(origin,enable) {
     await Promise.all([page.waitForURL('**/?post=202#31'),widget('newcomm').locator('a').click()]);
     await page.waitForSelector('#comments [id="31"]');
     assert.deepEqual(errors,[]);
-    console.log('EMLOG tpl_options default and opt-in, 12 widget types, limits, permissions and routes passed.');
+    console.log('EMLOG tpl_options, 12 native widgets, plugin hook, callbacks, limits, permissions and routes passed.');
   } finally {await browser.close();}
 }
