@@ -59,7 +59,9 @@ async function open(viewport, scale=1, hasTouch=false) {
   });
   return page;
 }
+let comparison = '';
 async function compare(page, referenceHtml, name, selector = '#post-list', initReference) {
+  comparison = name;
   const list = page.locator(selector);
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const actual = PNG.sync.read(await list.screenshot({animations:'disabled', path:shots+'/'+name+'-emlog.png'}));
@@ -72,6 +74,7 @@ async function compare(page, referenceHtml, name, selector = '#post-list', initR
   if (initReference) await initReference(page);
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const expected = PNG.sync.read(await list.screenshot({animations:'disabled',path:shots+'/'+name+'-reference.png'}));
+  comparison += ' '+actual.width+'x'+actual.height+' vs '+expected.width+'x'+expected.height;
   assert.equal(actual.width,expected.width);
   assert.equal(actual.height,expected.height);
   let different=0;
@@ -79,8 +82,10 @@ async function compare(page, referenceHtml, name, selector = '#post-list', initR
     if (!actual.data.subarray(i,i+4).equals(expected.data.subarray(i,i+4))) different++;
   }
   const ratio = different / (actual.width*actual.height);
+  comparison += ' '+different+' different pixels';
   console.log(name + ': ' + different + ' different pixels (' + (100*ratio).toFixed(4) + '%)');
   assert(ratio<0.001, 'Visual difference exceeds 0.1%');
+  comparison = '';
 }
 async function checkTasks(page, referenceHtml, post, mode) {
   await page.goto(host+'?post='+post+'&tasks=1');
@@ -123,6 +128,16 @@ try {
     if (!process.argv[3]) await checkExisting(original);
     assert.deepEqual(errors,[]);
   }
+} catch (error) {
+  // Public annotations contain only test locations and measurements.
+  // Keep page contents, URLs and full error text out of the summary.
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    const locations = error.stack?.match(/tests\/[\w-]+\.mjs:\d+/g)?.slice(0,3) || [];
+    const count = value => ['number','boolean'].includes(typeof value) ? String(value) : '';
+    const detail = [comparison, count(error.actual), count(error.expected)].filter(Boolean).join(' ');
+    console.error('::error::Browser regression '+locations.join(' ')+' '+detail.replace(/[^a-zA-Z0-9 ._-]/g,''));
+  }
+  throw error;
 } finally {
   await browser.close();
 }
