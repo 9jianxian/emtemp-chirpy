@@ -24,6 +24,29 @@
       panel.scrollTop += item.top-outer.top-panel.clientHeight/2;
   }
   if (toc && popup) {
+    const list = $('#toc-popup-content');
+    let pending;
+    // The active link can change after showModal, especially if a resize or
+    // scroll restore is still pending. Never scroll the page behind the dialog.
+    const positionPopup = () => {
+      if (!popup.open || desktop.matches) return;
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(()=>{
+        if (!popup.open || desktop.matches || popup.hasAttribute('closing')) return;
+        const active = list.querySelector('.is-active-link');
+        popup.scrollTop = 0;
+        if (!active) {
+          list.scrollTop = 0;
+          return;
+        }
+        const item = active.getBoundingClientRect();
+        const panel = list.getBoundingClientRect();
+        list.scrollTop += item.top - panel.top + (item.height - list.clientHeight) / 2;
+      });
+    };
+    popup.addEventListener('animationend',positionPopup);
+    list.addEventListener('transitionend',positionPopup);
+    if (window.ResizeObserver) new ResizeObserver(positionPopup).observe(list);
     const sync = () => {
       const panel = desktop.matches ? toc : popup;
       for (const a of panel.querySelectorAll('.toc-link')) {
@@ -32,6 +55,7 @@
         else a.removeAttribute('aria-current');
       }
       if (desktop.matches) reveal(toc,toc.querySelector('.is-active-link'));
+      else positionPopup();
     };
     const observer = new MutationObserver(sync);
     for (const panel of [toc,popup]) observer.observe(panel,{

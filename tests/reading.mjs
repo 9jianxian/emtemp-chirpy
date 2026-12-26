@@ -226,12 +226,31 @@ async function checkControls(open,host,screenshot) {
   await page.setViewportSize({width:390,height:844});
   await page.locator('#toc-solo-trigger').click();
   await page.locator('#toc-popup[open] a').first().waitFor();
-  await page.waitForFunction(()=>{
-    const first=document.querySelector('#toc-popup .is-active-link');
-    return first && first.getBoundingClientRect().top>=document.querySelector('#toc-popup .header').getBoundingClientRect().bottom;
-  });
+  const activeInView=async (title='')=>{
+    await page.waitForFunction(title=>{
+      const active=document.querySelector('#toc-popup .is-active-link');
+      const panel=document.querySelector('#toc-popup-content').getBoundingClientRect();
+      const header=document.querySelector('#toc-popup .header').getBoundingClientRect();
+      const item=active?.getBoundingClientRect();
+      return item && active.textContent.includes(title) && item.top>=header.bottom && item.bottom<=panel.bottom;
+    },title).catch(async error=>{
+      await screenshot(page,'reader-toc-failed');
+      const info=await page.evaluate(()=>['#toc-popup','.header','#toc-popup-content','#toc-popup .is-active-link'].map(s=>{
+        const el=document.querySelector(s);
+        return el && [s,el.getBoundingClientRect().top,el.clientHeight,el.scrollTop,el.className];
+      }));
+      throw Error('Mobile TOC visibility: '+JSON.stringify(info),{cause:error});
+    });
+  };
+  await activeInView();
+  // Exercise a late scroll while the modal is already open and again on rotation.
+  await page.evaluate(()=>document.getElementById('第-31-节-阅读笔记-进度与定位').scrollIntoView({behavior:'instant'}));
+  await activeInView('31');
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+  await activeInView('湖边散步');
   await screenshot(page,'reader-toc-mobile');
   await page.setViewportSize({width:844,height:390});
+  await activeInView('湖边散步');
   await noOverflow(page);
   await page.setViewportSize({width:1200,height:840});
   await page.locator('#toc-popup').waitFor({state:'hidden'});

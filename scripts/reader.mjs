@@ -10,12 +10,8 @@ export function adaptReader(src,read,put) {
       .slice(0,Number(document.querySelector('main > article')?.dataset.chDepth || 4)-1).join(', ')`);
     if (kind==='mobile') {
       js=once(js,'collapseDepth: 4,','collapseDepth: 4, disableTocScrollSync: true,');
-      js=once(js,/    const activeItem = [^\n]+\n    activeItem.scrollIntoView\([^\n]+/,`    const panel = $popup.querySelector('#toc-popup-content');
-    const active = panel.querySelector('.is-active-link');
-    if (active) {
-      const middle = active.getBoundingClientRect().top + active.offsetHeight / 2;
-      panel.scrollTop += middle - panel.getBoundingClientRect().top - panel.clientHeight / 2;
-    } else panel.scrollTop = 0;`);
+      // reader.js follows the active link through the open event and subsequent reflow.
+      js=once(js,/    const activeItem = [^\n]+\n    activeItem.scrollIntoView\([^\n]+/,'');
       js=once(js,/    \$popup.toggleAttribute\(CLOSING\);[\s\S]+?    this.lockScroll\(false\);/,`    if (!$popup.open || $popup.hasAttribute(CLOSING)) return;
     $popup.setAttribute(CLOSING, '');
     this.lockScroll(false);
