@@ -26,6 +26,8 @@
 | 可选边栏 | [设置](theme/options.php)、[数据](theme/widgets.php)、[模板](theme/side.php)、[样式](theme/assets/css/widgets.css)、[交互](theme/assets/js/widgets.js) | 只在显式开启时读取组件。沿用 EMLOG 的排序、标题和权限，复用 Chirpy 面板样式，移动端共用同一份内容 |
 | 正文、任务列表、Markdown 库 | [plugins.php](theme/plugins.php)、[markdown.php](theme/markdown.php)、[markdown.mjs](scripts/markdown.mjs) | 从原文解析、命名空间隔离、保留后续正文过滤器 |
 | 目录、搜索交互与正文增强 | [emlog.js](theme/assets/js/emlog.js) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
+| 高亮与正文回归 | [语言打包](scripts/prism.mjs)、[正文样本](tests/article.md)、[浏览器检查](tests/article.mjs) | 语言标题跟踪上游，资源路径来自构建清单，未知语言保留可复制原文 |
+| 评论 | [视图](theme/comments.php)、[样式](theme/assets/css/article.css)、[专项验证](tests/audit/comments.mjs) | 复用公开评论树、用户缓存和原生表单，不泄露邮箱或向第三方查询头像。只在临时测试库验证提交 |
 | 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
 | 整站差异审计 | [独立构建](tests/audit/prepare.mjs)、[临时站点](tests/audit/run.mjs)、[测量](tests/audit/compare.mjs)、[审计说明](docs/AUDIT.md) | 原版使用 Jekyll 生产构建，移植版运行真实 EMLOG。禁止混用两边生成的 CSS、JS、HTML |
 
@@ -46,6 +48,7 @@
 - 复现当前版本用 `npm test`。跟进上游时先用 `npm run check`，需要更新时再运行 `npm run sync`。检查锁文件差异，记录旧提交和新提交。只改本地适配时保留原锁文件。
 - 上游入口校验、模板匹配、依赖版本或像素测试失败时，先定位上游变化。禁止通过跳过测试、放宽阈值、让参考页面读取待测结果或只改哈希值来消除失败。
 - 修改 PHP、模板、构建或交互时，补覆盖该行为的测试并执行 `npm test`。涉及 Markdown 或数据权限时，还要验证解压后的安装包和 PHP 7.4 兼容性。纯文档修改检查相对链接、命令、版本记录和 `git diff --check`。
+- 修改正文后核对 14 组组件对照及正文交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。禁止向个人站点或外部服务提交测试内容。
 - 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
 - 整站对照运行 `npm run audit`。将已测事实、归因推断和未测范围分开写。保留原始尺寸，不能用单一的全页相似度替代功能验证。`npm test` 的组件对比与双站报告分别记录。
 

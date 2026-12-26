@@ -2,6 +2,19 @@
 
 这里记录 `feat/chirpy-upstream-sync` 分支的 EMLOG 主题版本。上游主题及静态资源的精确版本见 [锁文件](upstream.lock.json)。日常维护与回滚见 [维护手册](docs/MAINTENANCE.md)。
 
+## 1.5.0 · 2026-12-27
+
+### 正文排版、代码高亮和原生评论
+
+- 修正任务图标和首字的间距、脚注分隔线及回链样式。支持独立图片下的斜体图注。文章可用自定义字段 `chirpy_cover_caption` 设置封面说明，未填写时不留空行。
+- [代码块](docs/highlights-dark.png)沿用 Chirpy 的语言标题和深浅色配色，按文章加载本地 Prism 语言包。新增 Sass、SCSS、Nginx、Dockerfile、INI、Lua、Kotlin、Dart 等支持，Vue 采用 HTML、JavaScript 和 CSS 高亮。未知语言仍可阅读和复制。
+- [桌面](docs/discussion-dark.png)与[手机](docs/discussion-mobile.png)评论区沿用 EMLOG 的评论树、权限、分页和审核。显示站内头像或昵称首字、博主与作者标识、回复对象、审核提示和验证码刷新按钮。取消回复保留草稿，手机端避免悬浮按钮遮挡表单。
+- 补充[正文组件回归](tests/article.mjs)和[原生评论专项](tests/audit/comments.mjs)，记录[双站复测](docs/COMPATIBILITY.md)。保留原有 Parsedown 渲染链及 Chirpy 7.6.0 锁定提交。
+
+**升级说明**　从 1.4.x 升级请完整替换模板并清理页面和静态资源缓存，无需改表或重存文章。封面说明可选，评论开关沿用站点和文章设置。
+
+**验证范围**　14 组组件对比零像素差异，双站复测 39 组页面与视口、63 组截图。解压包和独立 EMLOG Pro 2.6.41 的评论提交、分页及审核在 PHP 7.4、8.1、8.2 通过。另测标签、内置和第三方边栏样本。登录态和验证码刷新使用测试页面，未验证真实账号、验证码服务、邮件或个人站点。
+
 ## 1.4.1 · 2026-12-27
 
 ### 第三方边栏组件

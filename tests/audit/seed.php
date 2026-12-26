@@ -11,6 +11,13 @@ if ($argv[1] === 'stop') {
     $db->query('SHUTDOWN');
     exit;
 }
+if ($argv[1] === 'check-reply') {
+    $row = $db->query("SELECT gid,pid,hide,comment FROM audit_comment WHERE poster='测试访客'")->fetch_assoc();
+    if (!$row || (int)$row['gid'] !== 211 || (int)$row['pid'] !== 51 || $row['hide'] !== 'y'
+        || $row['comment'] !== '@南风：临时审核回复') throw new RuntimeException('Wrong reply or moderation state');
+    echo "Reply saved with expected parent and held for review\n";
+    exit;
+}
 if ($argv[1] === 'enable-widgets') {
     $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog','ch_sidebar',?)");
     $enabled = serialize('1');
@@ -55,6 +62,18 @@ $options = array_replace($options, [
     'nonce_templet'=>'chirpy-emlog', 'language'=>'zh_CN', 'index_lognum'=>$config['paginate'],
     'active_plugins'=>'', 'widget_title'=>'', 'widgets1'=>'', 'apikey'=>'', 'footer_info'=>''
 ]);
+if (!empty($site['commentsOnly'])) {
+    $options = array_replace($options, [
+        'ischkcomment'=>'y','iscomment'=>'y','login_comment'=>'n','comment_code'=>'n','comment_paging'=>'y',
+        'comment_pnum'=>'1','comment_order'=>'newer','smtp_mail'=>'','smtp_pw'=>'','mail_notice_comment'=>'n'
+    ]);
+    $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,comnum,hide,allow_remark) VALUES
+        (211,'评论测试',200,'测试文章','',3,'n','y'),(212,'停止评论',210,'测试文章','',1,'n','n')");
+    $db->query("INSERT INTO audit_comment (cid,gid,poster,comment,date,hide,pid,uid) VALUES
+        (50,211,'读者','上一页评论',201,'n',0,0),(51,211,'南风','本页评论',202,'n',0,0),
+        (52,211,'Cotes Chung','公开回复',203,'n',51,1),(53,211,'访客','待审内容',204,'y',0,0),
+        (54,212,'读者','历史评论',205,'n',0,0)");
+}
 if (!empty($site['widgetsOnly'])) {
     // Use the real template settings plugin with the same serialized options as admin/widgets.php.
     $options = array_replace($options, [
@@ -105,6 +124,11 @@ foreach ($site['posts'] as $p) {
     $list = implode(',', $ids);
     $stmt->bind_param('isisssiss', $p['id'], $p['title'], $p['date'], $p['body'], $description, $cover, $category, $pin, $list);
     $stmt->execute();
+    if (isset($p['image']['alt'])) {
+        $field = $db->prepare("INSERT INTO audit_blog_fields (gid,field_key,field_value) VALUES (?,'chirpy_cover_caption',?)");
+        $field->bind_param('is',$p['id'],$p['image']['alt']);
+        $field->execute();
+    }
     $saved = $db->query('SELECT content FROM audit_blog WHERE gid='.(int)$p['id'])->fetch_row()[0];
     if (hash('sha256',$saved) !== $p['hash']) throw new RuntimeException('Body mismatch');
 }

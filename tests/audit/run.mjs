@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import {compare} from './compare.mjs';
 import {verifyTags} from './tags.mjs';
 import {verifyWidgets} from './widgets.mjs';
+import {verifyComments} from './comments.mjs';
 
 const core = 'e64b8f67c31f098ab05b87ae509417680fafa794';
 const base = path.resolve('.work/audit');
@@ -76,13 +77,14 @@ const key=()=>randomBytes(26).toString('hex');
 const dbPort=await port();
 const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
 const widgetsOnly=process.argv.includes('--widgets-only');
+const commentsOnly=process.argv.includes('--comments-only');
 if (widgetsOnly) {
   const plugin=app+'/content/plugins/reader';
   fs.mkdirSync(plugin);
   fs.copyFileSync(path.join(source,'../sidebar_plugin.php'),plugin+'/reader.php');
 }
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
-  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly})
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly})
 });
 const init=tmp+'/init.sql';
 const server=process.env.CHIRPY_MYSQLD||'mysqld';
@@ -98,25 +100,30 @@ try {
     "GRANT SHUTDOWN ON *.* TO 'audit_boot'@'127.0.0.1';",
     "GRANT SELECT,INSERT,CREATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';",
     "CREATE USER 'chirpy_read'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_READ+"';",
-    "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"
+    "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';",
+    ...(commentsOnly ? ["GRANT INSERT ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"] : [])
   ].join('\n')+'\n',{mode:0o600});
   db=start(server,[...args,'--port='+dbPort,'--bind-address='+host,'--skip-name-resolve','--mysqlx=OFF',
     '--init-file='+init,'--socket='+tmp+'/mysql.sock'],tmp,process.env,'mysql');
   await waitFor(db,dbPort);
   const tagsOnly=process.argv.includes('--tags-only');
-  const ports=tagsOnly||widgetsOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
+  const ports=tagsOnly||widgetsOnly||commentsOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
   const urls=Object.fromEntries(Object.entries(ports).map(([key,n])=>[key,'http://'+host+':'+n]));
   seed('seed',urls.emlog);
   fs.unlinkSync(init);
   for (const [name,n] of Object.entries(ports)) {
     const original=name==='jekyll';
     const php=start('php',['-S',host+':'+n,...(original?[]:[source+'/router.php'])],original?reference:app,
-      original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ},name);
+      original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
+        AUDIT_COMMENTS:commentsOnly?'1':'0'},name);
     await waitFor(php,n);
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
-  if (widgetsOnly) {
+  if (commentsOnly) {
+    await verifyComments(urls.emlog);
+    seed('check-reply');
+  } else if (widgetsOnly) {
     await verifyWidgets(urls.emlog,()=>seed('enable-widgets'));
   } else {
     if (!tagsOnly) await compare({urls,site,core,version,result});

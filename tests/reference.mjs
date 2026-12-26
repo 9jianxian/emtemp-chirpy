@@ -27,12 +27,26 @@ export function reference(root, source) {
     {site,page:{},paginator:{page:1,per_page:5,total_pages:1,posts}});
   const header = engine.parseAndRenderSync(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
     {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].excerpt});
-  // Supply the checkbox markup normally produced by Kramdown to Chirpy itself.
+  // Match the Kramdown GFM checkbox boundary from the production Jekyll fixture.
+  // The checkbox and its label are adjacent, including before inline markup.
   const tasks = engine.parseAndRenderSync(read('_includes/refactor-content.html'), {
     include: {content: '<ul class="task-list">' +
       ['已完成任务', '另一个已完成任务', '未完成任务', '另一个未完成任务', '<del>已取消任务</del>（带删除线）']
         .map((label,i) => '<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled="disabled"' +
-          (i < 2 ? ' checked="checked"' : '') + ' /> ' + label + '</li>').join('') + '</ul>'}
+          (i < 2 ? ' checked="checked"' : '') + ' />' + label + '</li>').join('') + '</ul>'}
   });
-  return {home,header,tasks};
+  // Fixed Kramdown/Rouge examples, independent of the PHP renderer and Prism.
+  // The code header, label and copy control still come from the locked include.
+  const notes='<div class="footnotes" role="doc-endnotes"><ol>'+
+    ['第一条脚注','第二条脚注'].map((text,i)=>'<li id="fn:'+i+'"><p>'+text+
+      '&nbsp;<a href="#fnref:'+i+'" class="reversefootnote" role="doc-backlink">&#8617;&#xfe0e;</a></p></li>').join('')+
+    '</ol></div>';
+  const code=engine.parseAndRenderSync(read('_includes/refactor-content.html'),{site,include:{lang:site.lang,content:
+    '<div class="language-js highlighter-rouge"><div class="highlight"><code><table class="rouge-table"><tbody><tr>'+
+    '<td class="rouge-gutter gl"><pre class="lineno">1\n2\n</pre></td><td class="rouge-code"><pre>'+
+    '<span class="kd">const</span> <span class="nx">label</span> <span class="o">=</span> '+
+    '<span class="dl">\'</span><span class="s1">Chirpy</span><span class="dl">\'</span><span class="p">;</span>\n'+
+    '<span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span>'+
+    '<span class="nx">label</span><span class="p">);</span>\n</pre></td></tr></tbody></table></code></div></div>'}});
+  return {home,header,tasks,notes,code};
 }

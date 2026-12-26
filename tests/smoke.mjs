@@ -95,6 +95,24 @@ assert.equal(search('foo&private=1')[0], '此文章受密码保护。');
 assert.doesNotMatch(page('private=1'), /protected-(body|excerpt)/);
 assert(!page('tag=%3Cscript%3Ebad').includes('<script>bad'));
 assert(!page('post=1&plain=1').includes('id="toc"'));
+for (const q of ['','post=1&plain=1','post=9&extended=1','missing=1','pw=1']) {
+  assert.doesNotMatch(page(q),/assets\/lib\/prism/);
+}
+assert.doesNotMatch(page(''),/assets\/css\/article.css/);
+assert.deepEqual([...page('post=2').matchAll(/prism\/(\w+)\.js/g)].map(m=>m[1]),['prism']);
+const discussion=q=>page('post=2&discussion='+q);
+assert.doesNotMatch(discussion('off'),/id="comments"|name="pid"/);
+assert.match(discussion('closed'),/谢谢分享。/);
+assert.doesNotMatch(discussion('closed'),/id="commentform"|data-reply=/);
+assert.match(discussion('login'),/登录后发表评论/);
+assert.doesNotMatch(discussion('login'),/id="commentform"|data-reply=/);
+assert.match(discussion('login&preview=1'),/id="commentform"/);
+assert.match(discussion('empty'),/id="commentform"/);
+assert.doesNotMatch(discussion('thread'),/private@example\.net|javascript:alert/);
+assert.doesNotMatch(discussion('thread&preview=1&editor=1'),/name="comname"|id="captcha"|评论审核通过后显示/);
+assert.match(discussion('thread&preview=1'),/评论审核通过后显示/);
+assert.doesNotMatch(page('post=2&banner='),/<figcaption/);
+assert.match(page('post=2&banner=%3Cscript%3E'),/<figcaption[^>]*>&lt;script&gt;<\/figcaption>/);
 assert.match(page('post=2&extended=1'), /<div class="plain">\s*<p><strong>普通段落<\/strong><\/p>\s*<\/div>/);
 assert.match(page('post=2&rich=1'), /\$\$x\^2 \+ y\^2 = z\^2\$\$\s*<pre><code class="language-mermaid">/);
 assert(page('keyword=escape').includes('&lt;img src=x onerror=alert(1)&gt;'));

@@ -8,6 +8,51 @@
     return el;
   }
 
+  // Use Chirpy's own Rouge palette, including the dark-mode overrides.
+  const palette = {
+    comment:'c', prolog:'cp', doctype:'cp', keyword:'k', atrule:'k', selector:'nt',
+    string:'s', char:'s', 'attr-value':'s', 'template-string':'s', number:'m', function:'nf',
+    operator:'o', boolean:'kc', property:'na', 'attr-name':'na', tag:'nt', builtin:'nb',
+    variable:'nv', 'class-name':'nc', constant:'no', punctuation:'p', regex:'sr',
+    symbol:'ss', namespace:'nn', important:'k', inserted:'gi', deleted:'gd'
+  };
+
+  function applyHighlight(lines, source, language) {
+    const prism = window.Prism;
+    const names = prism?.chirpy?.grammar;
+    if (!names || !Object.hasOwn(names,language)) return;
+    const id = names[language];
+    if (id === 'plaintext' || !prism.languages[id]) return;
+    try {
+      const html = prism.highlight(source,prism.languages[id],id);
+      const result = element('span');
+      result.innerHTML = html;
+      if (result.textContent !== source) return;
+      for (const token of result.querySelectorAll('.token')) {
+        const kind = token.classList[1];
+        // Rouge separates JS quote delimiters from the string token.
+        if (kind === 'string' && !token.childElementCount && /^(javascript|typescript|jsx|tsx)$/.test(id)) {
+          const text = token.textContent;
+          if (/^(['"])[\s\S]*\1$/.test(text)) {
+            token.replaceWith(element('span','token dl',text[0]),
+              element('span',text[0] === "'" ? 'token s1' : 'token s2',text.slice(1,-1)),
+              element('span','token dl',text[0]));
+            continue;
+          }
+        }
+        let cls = palette[kind];
+        if (kind === 'keyword' && /^(const|let|var)$/.test(token.textContent)) cls = 'kd';
+        if (kind === 'punctuation' && (id === 'sass' || id === 'scss')) cls = 'o';
+        // Prism's "tag" and "table" classes collide with site-wide layout rules.
+        token.className = cls ? 'token '+cls : 'token';
+      }
+      lines.replaceChildren(...result.childNodes);
+    } catch {
+      // A failed grammar must not prevent plain text, copy or later components.
+      lines.textContent = source;
+    }
+  }
+
   function codeBlock(pre) {
     const code = $('code', pre);
     const language = ((code?.className || pre.className).match(/language-([\w+#-]+)/)?.[1] || 'plaintext').toLowerCase();
@@ -16,9 +61,12 @@
     const block = element('div', 'language-' + language + ' highlighter-rouge');
     const header = element('div', 'code-header');
     const label = element('span');
-    label.dataset.labelText = ({js:'JavaScript',javascript:'JavaScript',ts:'TypeScript',bash:'Shell',sh:'Shell',plaintext:'Text'})[language] || language;
+    const labels = window.Prism?.chirpy?.labels;
+    label.dataset.labelText = labels && Object.hasOwn(labels,language) ? labels[language] :
+      language.charAt(0).toUpperCase()+language.slice(1);
     label.append(element('i','fas fa-code fa-fw small'));
     const copy = element('button');
+    copy.type = 'button';
     copy.setAttribute('aria-label', 'copy');
     copy.dataset.titleSucceed = '已复制！';
     copy.append(element('i','far fa-clipboard'));
@@ -32,15 +80,7 @@
     gutter.append(element('pre','lineno',numbers));
     const cell = element('td','rouge-code');
     const lines = element('pre','',source);
-    if (window.Prism && Object.hasOwn(Prism.languages, language) && typeof Prism.languages[language] === 'object') {
-      const classes = {comment:'c', keyword:'k', string:'s', number:'m', function:'nf', operator:'o', boolean:'kc',
-        property:'na', tag:'nt', builtin:'nb', variable:'nv', 'class-name':'nc', constant:'no', punctuation:'p', regex:'sr'};
-      lines.innerHTML = Prism.highlight(source,Prism.languages[language],language);
-      for (const token of lines.querySelectorAll('.token')) {
-        const cls = classes[token.classList[1]];
-        if (cls) token.classList.add(cls);
-      }
-    }
+    applyHighlight(lines,source,language);
     cell.append(lines);
     row.append(gutter,cell);
     wrapper.append(table);
@@ -51,6 +91,22 @@
 
   const content = $('main article > .content');
   if (content) {
+    for (const ref of content.querySelectorAll('sup > a.footnote-ref')) {
+      ref.classList.add('footnote');
+      ref.setAttribute('role','doc-noteref');
+      ref.rel = 'footnote';
+    }
+    for (const notes of content.querySelectorAll('.footnotes')) {
+      if (!$('a.footnote-backref',notes)) continue;
+      notes.setAttribute('role','doc-endnotes');
+      $(':scope > hr:first-child',notes)?.remove();
+      for (const back of notes.querySelectorAll('a.footnote-backref')) {
+        back.classList.add('reversefootnote');
+        back.setAttribute('role','doc-backlink');
+        back.setAttribute('aria-label','返回脚注引用');
+        if (back.textContent === '↩') back.textContent = '↩\uFE0E';
+      }
+    }
     for (const h of content.querySelectorAll('h2,h3,h4,h5')) {
       if ($('.anchor', h)) continue;
       const slug = h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'') || 'section';
@@ -83,6 +139,12 @@
       }
       img.loading = 'lazy';
       link.classList.add('img-link','shimmer');
+      // Parsedown inserts a line break before an italic caption. Chirpy
+      // styles an adjacent <em> as the caption of a standalone image.
+      const br = link.nextElementSibling;
+      if (link.matches('p > a.popup:first-child') && br?.matches('br') &&
+          br.nextElementSibling?.matches('em:last-child') &&
+          [...link.parentNode.childNodes].every(n=>n.nodeType !== 3 || !n.data.trim())) br.remove();
       for (const cls of [...img.classList]) {
         if (/^(normal|left|right|light|dark|w-.*)$/.test(cls)) {
           link.classList.add(cls);
@@ -108,17 +170,50 @@
     }
   }
 
-  const form = $('#commentform');
+  const form = $('#comments #commentform');
   if (form) {
-    for (const button of document.querySelectorAll('[data-reply]')) button.onclick = () => {
-      form.elements.pid.value = button.dataset.reply;
-      $('#cancel-reply').hidden = false;
-      form.elements.comment.focus();
-    };
-    $('#cancel-reply').onclick = () => {
-      form.elements.pid.value = 0;
-      $('#cancel-reply').hidden = true;
-    };
+    // The floating back-to-top control can cover form fields on small screens.
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry])=>form.classList.toggle('ch-in-view',entry.isIntersecting)).observe(form);
+    }
+    const cancel = $('#cancel-reply',form);
+    const target = $('#reply-to',form);
+    let activeReply;
+    function setReply(button) {
+      activeReply = button;
+      form.elements.pid.value = button?.dataset.reply || '0';
+      target.textContent = button ? '回复 ' + $('.ch-poster',button.closest('.ch-comment-head')).textContent : '';
+      cancel.hidden = !button;
+    }
+    for (const button of document.querySelectorAll('#comments .ch-reply[data-reply]')) {
+      button.addEventListener('click',()=>{
+        setReply(button);
+        form.elements.comment.focus();
+      });
+    }
+    cancel.addEventListener('click',()=>{
+      const button = activeReply;
+      setReply(null);
+      button?.focus();
+    });
+    form.addEventListener('keydown',event=>{
+      if (event.key === 'Escape' && !event.isComposing && activeReply) cancel.click();
+    });
+    const refresh = $('#refresh-captcha',form);
+    const captcha = $('#captcha',form);
+    if (refresh && captcha) {
+      refresh.hidden = false;
+      captcha.alt = '评论验证码';
+      refresh.addEventListener('click',()=>{
+        const url = new URL(captcha.src);
+        url.searchParams.set('_',Date.now());
+        captcha.src = url.href;
+        if (form.elements.imgcode) {
+          form.elements.imgcode.value = '';
+          form.elements.imgcode.focus();
+        }
+      });
+    }
   }
 
   const input = $('#search-input');

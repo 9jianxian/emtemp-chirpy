@@ -7,6 +7,7 @@ import * as sass from 'sass';
 import semver from 'semver';
 import { compile } from './compile.mjs';
 import { bundleMarkdown } from './markdown.mjs';
+import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
 
 const root = process.cwd();
@@ -118,9 +119,7 @@ for (const name of ['tex-chtml.js', 'input/tex/extensions','sre','LICENSE']) {
 const font = 'node_modules/@mathjax/mathjax-newcm-font';
 if (!read(lib + '/mathjax/tex-chtml.js').includes(json(font + '/package.json').version)) throw Error('Check MathJax font version');
 fs.cpSync(font + '/chtml', lib + '/mathjax/mathjax-newcm-font/chtml', {recursive:true});
-const prism = ['core','markup','css','clike','javascript','markup-templating','php','bash','json','typescript','python','sql','go','rust','java','c','cpp','csharp','yaml','ruby','powershell','diff','markdown'];
-put(lib + '/prism/prism.js', 'window.Prism={manual:true};\n' + prism.map(name => read('node_modules/prismjs/components/prism-' + name + '.min.js')).join(';\n'));
-put(lib + '/prism/LICENSE', read('node_modules/prismjs/LICENSE'));
+bundlePrism(src, out);
 put(out + '/LICENSE', read(src + '/LICENSE'));
 put(out + '/LICENSE.emlog', read('LICENSE'));
 put(lib + '/bootstrap.LICENSE', read('node_modules/bootstrap/LICENSE'));

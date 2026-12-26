@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { reference } from './reference.mjs';
 import { checkWidgets } from './widgets.mjs';
+import { checkArticle, sampleImage } from './article.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -32,6 +33,10 @@ async function open(viewport, scale=1) {
   page.on('console',e=>{if(e.type()==='error') console.error(e.text())});
   await page.route('**/*',async route=>{
     const url = new URL(route.request().url());
+    if (url.href.startsWith(host+'samples/')) {
+      const name=url.pathname.split('/').pop().split('.')[0];
+      return route.fulfill({body:sampleImage(name),contentType:'image/svg+xml'});
+    }
     if (url.href.startsWith(prefix+'assets/')) {
       const file = path.resolve(root,url.pathname.split('/chirpy-emlog/')[1]);
       if (file.startsWith(root+path.sep) && fs.existsSync(file)) return route.fulfill({path:file});
@@ -93,6 +98,7 @@ async function checkTasks(page, referenceHtml, post, mode) {
 try {
   await checkWidgets(open,host,screenshot);
   const original = reference(root,src);
+  await checkArticle(open,host,screenshot,compare,original);
   const page = await open({width:1440,height:960});
   await page.goto(host);
   await screenshot(page,'desktop');

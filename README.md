@@ -81,6 +81,17 @@
 
 ![深色模式下的任务列表](docs/tasks-dark.png)
 
+## 正文与评论
+
+[代码高亮](docs/highlights-dark.png) · [桌面评论](docs/discussion-dark.png) · [手机评论](docs/discussion-mobile.png) · [正文测试文章](tests/article.md)
+
+- **代码块**　在围栏后写语言名，例如 `js`、`ts`、`php`、`sass`、`scss`、`sh`、`dockerfile`、`nginx`、`ini`、`lua`、`kt`、`dart`、`c++`、`c#` 和 `yml`。支持 JSX、TSX 和 TOML。Vue 示例使用 HTML、JavaScript 和 CSS 高亮。语言资源随安装包提供，按文章加载。未指定语言显示 Plaintext，未知语言保留原文。复制按钮只复制代码。
+- **图片**　在文章自定义字段中填写 `chirpy_cover_caption`，文字将作为封面说明和替代文本。没有说明时隐藏说明行，替代文本用文章标题。正文独占一行的 Markdown 图片，紧接下一行的斜体文字可用作图注。
+- **脚注**　用 `[^note]` 引用，在文末写 `[^note]: 脚注内容`。点击编号和返回箭头可双向跳转。原有脚注 ID 保持不变。
+- **评论**　沿用 EMLOG 评论开关、登录限制、审核、验证码和分页。点击「回复」时显示回复对象，点「取消回复」或按 Esc 保留已写的文字。博主和文章作者按账号 ID 标记。有站内头像时显示头像，访客使用昵称首字。验证码可点「换一张」刷新。
+
+从 1.4.x 升级无需修改数据库或重新保存文章。更新整个模板目录后请清理页面和静态资源缓存，让新脚本、语言包和视图同时生效。
+
 ## 构建与跟踪更新
 
 开发机使用 Git、Node.js 22.14+、npm、PHP CLI（扩展同上）。推荐 Node 24。首次使用执行以下命令。
@@ -108,6 +119,7 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 | `npm run audit:setup` | 缺少 Ruby 依赖时，首次安装审计依赖并构建 Jekyll 参照站 |
 | `npm run audit:compare` | 用上一次生成的参照站和现有安装包重新运行双站对照 |
 | `npm run audit:compare -- --widgets-only` | 使用已准备好的审计样本和 ZIP，在隔离的 EMLOG 与模板设置插件上验证 12 类内置组件和第三方边栏调用 |
+| `npm run audit:compare -- --comments-only` | 在独立临时 EMLOG 验证评论开关、分页、嵌套回复和审核入库。测试库禁用邮件 |
 
 `watch` 需要在开发机持续运行。它只更新本地锁文件和安装包，不会推送 Git 或部署到网站。锁文件同时记录主题提交和官方静态资源子模块提交。把验证过的 `upstream.lock.json` 提交到新分支，即可与其他人共享同一版本。推送此分支会触发只读的 GitHub Actions 构建，成功后可从运行记录的 Artifacts 下载 `chirpy-emlog`，解开外层压缩包后取出安装 ZIP。
 
@@ -122,11 +134,11 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 
 ## 验证范围与差异
 
-**整站审计**使用独立编译的 Jekyll 与 EMLOG。1.3.0 对照 15 个页面，覆盖桌面、手机及重点页面的平板和深色模式。运行环境、结果解读和版本清单见[审计复现](docs/AUDIT.md)与[差异清单](docs/COMPATIBILITY.md)。Ruby 和独立 MySQL 仅供开发审计使用，正常打包与网站安装无需新增依赖。
+**整站审计**使用独立编译的 Jekyll 与 EMLOG。1.5.0 复测 39 组页面与视口，覆盖桌面、手机及重点页面的平板和深色模式。参见[审计复现](docs/AUDIT.md)、[差异清单](docs/COMPATIBILITY.md)和[63 组截图测量](docs/audit/1.5.0.tsv)。Ruby 和独立 MySQL 仅供开发审计使用，正常打包与网站安装无需新增依赖。
 
 **日常回归**使用 `npm test`，与整站审计分开运行。
 
-浏览器测试在同一 Chromium 和同一套编译样式中，用上游 Liquid 片段生成参照，比较桌面浅色、桌面深色和手机上的首页文章列表及任务列表，以及桌面和手机文章页的头部。任务列表用上述五条 Markdown 与上游 `refactor-content.html` 处理复选框后的结果作对照。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表和评论回复。
+浏览器测试在同一 Chromium 和同一套编译样式中做 14 组组件对比。桌面浅色、桌面深色和手机各测首页文章列表、任务列表、JavaScript 代码块和脚注，另测桌面和手机文章头部。参照来自上游 Liquid 片段及独立的 Kramdown、Rouge 示例。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表、推荐卡片和评论交互。
 
 这些检查没有覆盖整个 Jekyll 站点。示例图使用测试内容。正文使用主题打包的 Markdown 解析器，语法与 Jekyll 的 Kramdown 存在差异。搜索、分页和评论由 EMLOG 提供，代码使用 Prism 并映射到 Chirpy 的高亮样式。文章数据有 `last_modified_at` 时间戳时才显示更新时间。Jekyll 专用 Liquid 短代码、静态搜索索引、PWA 离线缓存、第三方评论与统计服务未移植。旧版额外的倒计时组件和设置不自动迁移。
 

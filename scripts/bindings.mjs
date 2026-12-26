@@ -55,6 +55,8 @@ export function home(text) {
 }
 
 export function post(text) {
+  text = once(text, '{{ page.image.alt | xml_escape | default: "Preview Image" }}',
+    "<?= ch_e($caption !== '' ? $caption : $title) ?>");
   text = once(text, /<img {{ src }}[\s\S]*?{{ lqip }}>/,
     '<a href="{{ page.image.path }}" class="popup img-link preview-img shimmer"><img {{ src }} {{ alt }} width="1200" height="630" loading="lazy"></a>');
   text = once(text, /{{ site.baseurl }}\/categories\/.*?\//, "{{ category.url }}");
@@ -66,6 +68,7 @@ export function post(text) {
   text = once(text, /<em id="pageviews">[\s\S]*?<\/em>/, '<em id="pageviews"><?= (int)$views ?></em>');
   return bind(text, {
     'if page.description': '$description', 'if page.image': '$image',
+    'if page.image.alt': "$caption !== ''",
     'if page.last_modified_at and page.last_modified_at != page.date': '$modified && $modified !== $date',
     'if site.pageviews.provider and site.analytics[site.pageviews.provider].id': '$showViews',
     'if enable_toc': '$toc', 'if page.categories.size > 0': '$categories',

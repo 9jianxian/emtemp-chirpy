@@ -10,6 +10,15 @@ export function inspect() {
     return r?[r.x,r.y,r.width,r.height].map(Math.round):null;
   };
   const content='main article > .content';
+  // Keep fractional dimensions. Full-page layout can shift a region across
+  // device pixels even when its local geometry and typography are identical.
+  const metrics=selector=>{
+    const el=document.querySelector(content+' '+selector);
+    if (!el) return null;
+    const {width,height,top}=el.getBoundingClientRect();
+    const {fontSize,lineHeight,color,margin,padding}=getComputedStyle(el);
+    return {width,height,top,fontSize,lineHeight,color,margin,padding};
+  };
   const body=first(content);
   const links=all(content+' a[href^="#"]');
   const meta={
@@ -51,6 +60,8 @@ export function inspect() {
     tables:n(content+' .table-wrapper table'),rows:n(content+' .table-wrapper tbody tr'),
     alignment:all(content+' .table-wrapper th').map(th=>getComputedStyle(th).textAlign),
     footnotes:n('.footnotes li'),backlinks:n('.footnotes a[href^="#"]'),
+    layout:{tasks:metrics('.task-list'),notes:metrics('.footnotes'),backlink:metrics('.footnotes a[href^="#"]'),
+      sass:metrics('div.language-sass'),sassCode:metrics('div.language-sass .rouge-code pre')},
     filepaths:n('code.filepath'),codes:all(content+' .code-header').map(h=>({
       label:h.querySelector('[data-label-text]')?.dataset.labelText||text(h), lines:!!h.parentElement.querySelector('.lineno'),
       tokens:h.parentElement.querySelectorAll('code span').length, copy:!!h.querySelector('button')

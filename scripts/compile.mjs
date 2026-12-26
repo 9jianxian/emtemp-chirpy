@@ -80,7 +80,8 @@ export function compile(src, out, version) {
     <meta property="og:title" content="<?= ch_e($title) ?>">
     <?php if ($image): ?><meta property="og:image" content="<?= ch_e($image) ?>"><?php endif; ?>`);
   head = once(head, /<title>[\s\S]*?<\/title>/, '<title><?= ch_e($documentTitle) ?></title>');
-  head = once(head, '</head>', '<?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
+  head = once(head, '</head>', '<?php if ($isArticle): ?><link rel="stylesheet" href="' + path +
+    'assets/css/article.css"><?php endif; ?><?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
     'assets/css/widgets.css"><script defer src="' + path + 'assets/js/widgets.js"></script><?php endif; ?></head>');
   write('head',head);
   let js = bind(include('js-selector'), {'if page.math':'$math'});
@@ -89,7 +90,7 @@ export function compile(src, out, version) {
   js = once(js, /{% if page.mermaid %}[\s\S]*?{% endif %}/,'');
   js = once(js, '<script defer src="{{ script | relative_url }}"></script>', `
     <?php if ($mermaid): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
-    <?php if ($highlight): ?><script defer src="${path}assets/lib/prism/prism.js"></script><?php endif; ?>
+    <?php foreach ($prismPacks as $pack): ?><script defer src="${path}assets/lib/prism/<?= ch_e($pack) ?>.js"></script><?php endforeach; ?>
     <script defer src="${path}assets/js/emlog.js"></script>
     <script defer src="{{ script | relative_url }}"></script>`);
   write('js-selector', js);
@@ -139,7 +140,7 @@ export function compile(src, out, version) {
     const page = {
       layout:name, url:name === 'home' ? '/' : name === 'category' || name === 'tag' ? '/' + (name === 'category' ? 'categories' : 'tags') + '/entry' : '/' + name,
       collection:tab ? 'tabs':'', title:'<?= ch_e($title) ?>', description:'<?= ch_e($description) ?>',
-      date:'$date', last_modified_at:'$modified', image:{path:'<?= ch_e($image) ?>'},
+      date:'$date', last_modified_at:'$modified', image:{path:'<?= ch_e($image) ?>',alt:'<?= ch_e($caption) ?>'},
       previous: link('previous'),next:link('next'),toc:isPost,content:isPost?'<h2':''
     };
     const vars = {page, site:{...site, social:isPost ? {links:['<?= ch_e($authorUrl) ?>'],name:'<?= ch_e($authorName) ?>'} : site.social}};

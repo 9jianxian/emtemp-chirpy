@@ -96,6 +96,18 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 **插件可见性。** 清理短代码标签只能改善展示，无法判断标签内的访问权限。列表不会重放正文插件。启用受限内容插件时，使用可公开的手写摘要，并用未登录访客检查首页、搜索 JSON 和相关文章。需要适配具体插件时，先查明它的可见性接口，在读取原文前判断权限，并补充受限内容的回归测试。
 
+### 代码高亮和正文组件
+
+1. [语言打包脚本](../scripts/prism.mjs)从 Prism 的 `components.json` 读取别名和必需依赖，通过锁定的 `_includes/language-alias.html` 生成标题。扩展包分为 `web`、`shell`、`data` 和 `languages`。新增语言时确保依赖在基础包或同包前面，不能假设另一扩展包一定加载。
+2. `ch_prism_packs()` 只对含 `<pre>` 的文章和页面读取 `views/prism.json`。排查缺色时检查围栏的语言名、清单、脚本加载顺序和 `applyHighlight()` 转换的 Rouge 类名。高亮前后的文本必须相同，未知语言或着色失败时保留原文。代码块标题、复制按钮、行号和长行滚动均需复测。
+3. 扩充[正文样本](../tests/article.md)与[浏览器用例](../tests/article.mjs)。保留 320 px 窄屏、深浅色、1 至 3 张推荐卡片、图注和脚注双向跳转。封面说明来自 `fields['chirpy_cover_caption']`，空值不生成说明行。脚注只移除解析器生成的额外分隔线，保留目标 ID。
+4. [参照片段](../tests/reference.mjs)使用独立的 Kramdown 和 Rouge 样本。更新时先核对 Jekyll 生产输出，尤其是任务图标后的空白。长文中同一组件截图高度相差 1 px 时，检查报告里的 `article.layout` 起点和实际高度，同时保留原图。
+
+### 评论区排查
+
+- 先核对全站评论开关、文章设置、登录限制和审核开关。[评论模板](../theme/comments.php)使用控制器提供的公开评论树、分页与验证码，沿用核心的 `gid`、`pid` 和 `index.php?action=addcom`。头像取自站内缓存，不向第三方传递邮箱。停用评论后有公开历史记录的文章仍可阅读旧评论。
+- 日常测试覆盖登录态、表单校验、验证码刷新、回复对象、取消回复后保留草稿和手机遮挡。首次按[双站审计步骤](AUDIT.md)准备样本和 ZIP，再运行 `npm run audit:compare -- --comments-only`。该命令在独立临时库提交一条测试回复，核对父评论、审核状态、前台可见性和分页。不要改为向已有站点提交。
+
 ### 升级解析器
 
 三套库的版本在 [markdown.mjs](../scripts/markdown.mjs) 单独固定。确认目标标签对应的完整 Git 提交、PHP 最低版本、许可证路径和依赖约束。Extended 的 v2.3.0 标签内仍声明 `VERSION = '2.2.1'`，以构建清单中的实际提交为准。检查命名空间改写、父类、版本检查与 DOM 类引用，确保全局旧类已加载时也能运行。
@@ -103,7 +115,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 ## 验收与回滚
 
 - 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
-- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及八组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 14 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。

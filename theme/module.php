@@ -206,6 +206,21 @@ function ch_search($posts)
     Output::ok($results);
 }
 
+// Only the build manifest supplies filenames, never a user-provided fence label.
+function ch_prism_packs($body)
+{
+    if (stripos($body, '<pre') === false) return [];
+    $packs = ['prism'=>true];
+    if (preg_match_all('~<(?:pre|code)\b[^>]*\bclass=["\'][^"\']*\blanguage-([\w+#-]+)~i', $body, $matches)) {
+        $map = json_decode(file_get_contents(View::getView('views/prism', '.json')), true);
+        foreach ($matches[1] as $name) {
+            $id = strtolower($name);
+            if (isset($map[$id])) $packs[$map[$id]] = true;
+        }
+    }
+    return array_keys($packs);
+}
+
 function ch_render($kind, $data)
 {
     $cache = Cache::getInstance();
@@ -248,6 +263,7 @@ function ch_render($kind, $data)
     $lastYear = '';
     $isArticle = in_array($kind, ['post','page'], true);
     $image = $isArticle ? ($data['log_cover'] ?? '') : '';
+    $caption = trim((string)($data['fields']['chirpy_cover_caption'] ?? ''));
     $description = $isArticle ? ch_text($data['excerpt'] ?? '', 300) : '';
     $metaDescription = $data['site_description'] ?? $tagline;
     $keywords = $data['site_key'] ?? '';
@@ -313,8 +329,8 @@ function ch_render($kind, $data)
     }
     $documentTitle = $kind === 'home' || $isArticle ? ($data['site_title'] ?? $title) : $title . ' | ' . $name;
     $toc = $kind === 'post' && preg_match('/<h[23]\b/i', $body);
-    $highlight = $isArticle && stripos($body, '<pre') !== false;
-    $mermaid = $highlight && strpos($body, 'language-mermaid') !== false;
+    $prismPacks = $isArticle ? ch_prism_packs($body) : [];
+    $mermaid = $prismPacks && strpos($body, 'language-mermaid') !== false;
     $math = $isArticle && (strpos($body, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $body)
         || strpos($body, '\\(') !== false || strpos($body, '\\[') !== false);
     $tabs = $config['tabs'];

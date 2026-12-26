@@ -13,6 +13,9 @@ set_error_handler(static function ($level, $message, $file, $line) {
 });
 parse_str($argv[2] ?? '', $query);
 define('ISLOGIN', isset($query['preview']));
+class User {
+    public static function haveEditPermission() { return ISLOGIN && isset($GLOBALS['query']['editor']); }
+}
 class Input {
     public static function getStrVar($key) { return $GLOBALS['query'][$key] ?? ''; }
     public static function getIntVar($key) { return (int)self::getStrVar($key); }
@@ -27,6 +30,10 @@ class Option {
             'search'=>'搜索','custom_text'=>'自定义组件'];
     }
     public static function get($key) {
+        $discussion = Input::getStrVar('discussion');
+        if ($key === 'login_comment') return $discussion === 'login' ? 'y' : 'n';
+        if ($key === 'ischkcomment') return $discussion === 'thread' ? 'y' : 'n';
+        if ($key === 'iscomment') return $discussion === 'off' ? 'n' : 'y';
         if ($key === 'widgets1') {
             $mode = Input::getStrVar('widgets');
             if (!$mode || isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Unexpected panel read');
@@ -124,7 +131,9 @@ class Cache {
     }
 }
 class Log_Model {
-    public function getLogsForHome(...$params) { return array_slice($GLOBALS['logs'],1,3); }
+    public function getLogsForHome(...$params) {
+        return array_slice($GLOBALS['logs'],1,(int)($GLOBALS['query']['related'] ?? 3));
+    }
     public function getHotLog($limit) { return array_slice(array_reverse($GLOBALS['logs']),0,$limit); }
 }
 class Twitter_Model {
@@ -352,6 +361,11 @@ if (isset($query['extended'])) $content_raw = <<<'MD'
 
 [^1]: 脚注内容
 MD;
+if (isset($query['components'])) $content_raw = file_get_contents(__DIR__ . '/article.md');
+if (isset($query['banner'])) {
+    $log_cover = BLOG_URL . 'samples/landscape.svg';
+    $fields = ['chirpy_cover_caption'=>$query['banner']];
+}
 $neighborLog = ['nextLog'=>$logs[0],'prevLog'=>$logs[2]];
 $allow_remark = 'y';
 $logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
@@ -360,4 +374,20 @@ foreach ($emHooks['article_content_echo'] as $callback) $callback($logData, $log
 $log_content = $logData['log_content'];
 $excerpt = $logData['excerpt'];
 $comments = ['commentStacks'=>[1],'comments'=>[1=>['poster'=>'访客','date'=>'刚刚','content'=>'谢谢分享。','children'=>[]]]];
+if (isset($query['discussion'])) {
+    $mode = $query['discussion'];
+    if ($mode === 'closed') $allow_remark = 'n';
+    if ($mode === 'empty' || $mode === 'off') $comments = [];
+    if ($mode === 'thread') {
+        $comments = ['commentStacks'=>[31,35], 'comments'=>[
+            31=>['poster'=>'林间','uid'=>0,'date'=>'2 小时前','content'=>'这篇文章的排版很清晰。代码块的配色可以跟随系统切换吗？','children'=>[32]],
+            32=>['poster'=>'Chirpy','uid'=>1,'date'=>'1 小时前','content'=>'@林间：可以，选择「跟随系统」即可。','children'=>[33]],
+            33=>['poster'=>'林间','uid'=>0,'date'=>'45 分钟前','content'=>'@Chirpy：已经找到了，谢谢！','children'=>[]],
+            35=>['poster'=>'小满','uid'=>2,'date'=>'刚刚','content'=>'试了一下，手机上也可以直接复制代码。','children'=>[],
+                'mail'=>'private@example.net','url'=>'javascript:alert(1)']
+        ], 'commentPageUrl'=>'<span>1</span> <a href="?post=2&amp;comment-page=2#comments">2</a>'];
+        $ckname = '读者 &amp; 朋友';
+        $verifyCode = '<img src="/blog/samples/captcha.svg" id="captcha" class="captcha"><input name="imgcode" class="captcha_input" size="5" required>';
+    }
+}
 require View::getView($logid == 9 ? 'page' : 'echo_log');

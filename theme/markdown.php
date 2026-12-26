@@ -41,7 +41,8 @@ final class Renderer extends ParsedownExtended
         if (($inline['function'] ?? '') !== 'lineElements') return $parts;
 
         $done = $lines[0][1] !== ' ';
-        $inline['argument'] = substr($inline['argument'], 3);
+        // Chirpy's icon already supplies the gap. Consume only the marker separator.
+        $inline['argument'] = ltrim(substr($inline['argument'], 3), " \t");
         unset($parts[0]['handler']);
         $parts[0]['elements'] = [
             [
