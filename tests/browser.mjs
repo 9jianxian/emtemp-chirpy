@@ -44,15 +44,15 @@ async function open(viewport, scale=1) {
   });
   return page;
 }
-async function compare(page, referenceHtml, name, header = false) {
-  const list = page.locator(header ? 'main > article > header' : '#post-list');
-  if (!header) assert.equal(await list.locator('article').count(),5);
+async function compare(page, referenceHtml, name, selector = '#post-list') {
+  const list = page.locator(selector);
+  if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const actual = PNG.sync.read(await list.screenshot({animations:'disabled', path:shots+'/'+name+'-emlog.png'}));
   await list.evaluate((node,html)=>{
-    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#post-list' : 'header');
+    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#post-list' : node.localName);
     node.replaceWith(parsed);
   },referenceHtml);
-  if (!header) assert.equal(await list.locator('article').count(),5);
+  if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const expected = PNG.sync.read(await list.screenshot({animations:'disabled',path:shots+'/'+name+'-reference.png'}));
   assert.equal(actual.width,expected.width);
   assert.equal(actual.height,expected.height);
@@ -63,6 +63,31 @@ async function compare(page, referenceHtml, name, header = false) {
   const ratio = different / (actual.width*actual.height);
   console.log(name + ': ' + different + ' different pixels (' + (100*ratio).toFixed(4) + '%)');
   assert(ratio<0.001, 'Visual difference exceeds 0.1%');
+}
+async function checkTasks(page, referenceHtml, post, mode) {
+  await page.goto(host+'?post='+post+'&tasks=1');
+  const selector = 'main .content > ul:first-of-type';
+  const tasks = page.locator(selector);
+  assert.equal(await tasks.locator('> li > i.checked').count(),2);
+  assert.equal(await tasks.locator('> li > i.fa-circle').count(),3);
+  assert.doesNotMatch(await tasks.innerText(), /\[[ xX]\]/);
+  assert.equal(await tasks.locator('del').innerText(),'已取消任务');
+  const mixed = page.locator('main .content > ul:nth-of-type(2)');
+  assert.equal(await mixed.locator('> li > i.checked + strong').count(),1);
+  assert.equal(await mixed.locator('ul > li > i.fa-circle + code').count(),1);
+  assert.equal(await mixed.locator('> li > i.checked + a').count(),1);
+  const bullets = await mixed.locator('li:not(.task-list-item)').all();
+  assert.equal(bullets.length,2);
+  for (const bullet of bullets) {
+    assert.notEqual(await bullet.evaluate(el=>getComputedStyle(el).listStyleType),'none');
+  }
+  assert.equal(await page.locator('main .content > ul:nth-of-type(3) li > p > i').count(),2);
+  const literal = page.locator('main .content > ul:nth-of-type(4)');
+  assert.equal(await literal.locator('i').count(),0);
+  assert.equal(await literal.locator('input:enabled').count(),1);
+  assert.equal(await page.locator('main ol.task-list > li > i').count(),2);
+  assert.equal(await page.locator('.rouge-code').innerText(),'- [x] 保留代码示例');
+  await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
   const original = reference(root,src);
@@ -104,6 +129,7 @@ try {
   await page.keyboard.press('Escape');
   await page.goto(host+'?post=1&plain=1');
   assert.equal(await page.locator('#toc').count(),0);
+  await checkTasks(page,original.tasks,2,'dark');
   await page.close();
   const mobile = await open({width:390,height:844});
   await mobile.goto(host);
@@ -112,16 +138,18 @@ try {
   await mobile.locator('#sidebar-trigger').click();
   await mobile.waitForSelector('body[sidebar-display]');
   await mobile.goto(host+'?post=2');
-  await compare(mobile,original.header,'mobile-article-header',true);
+  await compare(mobile,original.header,'mobile-article-header','main > article > header');
   await mobile.locator('#toc-solo-trigger').click();
   await mobile.waitForSelector('#toc-popup[open] .toc-link');
   await mobile.locator('#toc-popup-close').click();
   await mobile.waitForSelector('#toc-popup',{state:'hidden'});
+  await checkTasks(mobile,original.tasks,9,'mobile');
   await mobile.close();
   const light = await open({width:1440,height:960});
   await light.goto(host+'?post=2');
   await screenshot(light,'article');
-  await compare(light,original.header,'article-header',true);
+  await compare(light,original.header,'article-header','main > article > header');
+  await checkTasks(light,original.tasks,2,'light');
   await light.close();
   const preview = await open({width:1500,height:900},1/3);
   await preview.goto(host);

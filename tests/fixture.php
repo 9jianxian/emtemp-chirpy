@@ -35,6 +35,14 @@ function _g($key) {
     return ['ch_github'=>'9jianxian','ch_email'=>'demo@example.org','ch_twitter'=>'example','ch_cc'=>'1'][$key] ?? '';
 }
 function doAction($name) { echo "<!--hook-$name-->"; }
+function addAction($hook, $callback) { $GLOBALS['emHooks'][$hook][] = $callback; }
+// Already loaded by EMLOG and potentially other plugins.
+class Parsedown { const version = '1.7.4'; }
+class ParsedownExtra extends Parsedown {}
+addAction('article_content_echo', static function ($article, &$result) {
+    $result['log_content'] .= '<!--plugin-preserved-->';
+});
+require View::getView('plugins');
 class Output {
     public static function ok($data) { exit(json_encode(['code'=>0, 'data'=>$data])); }
 }
@@ -111,25 +119,106 @@ $sortid = 2;
 $tags = '1,2';
 $date = $logs[1]['date'];
 $views = 18;
-$excerpt = '代码、表格与公式的排版示例。';
-$log_content = <<<'HTML'
-<h2>准备工作</h2>
-<p>在编辑器中选择 <code>Markdown</code>，先写下文章的标题与摘要。</p>
-<blockquote><p>[!TIP]<br>用简短的小标题组织内容，目录会自动更新。</p></blockquote>
-<h2>代码示例</h2>
-<pre><code class="language-js">const message = 'Hello, Chirpy!';
-console.log(message);</code></pre>
-<h3>整理数据</h3>
-<table><thead><tr><th>项目</th><th>说明</th></tr></thead><tbody><tr><td>标题</td><td>描述主要内容</td></tr></tbody></table>
-<h2>准备工作</h2>
-HTML;
+$excerpt_raw = '代码、表格与公式的排版示例。';
+$content_raw = <<<'MD'
+## 准备工作
+
+在编辑器中选择 `Markdown`，先写下文章的标题与摘要。
+
+> [!TIP]
+> 用简短的小标题组织内容，目录会自动更新。
+
+## 代码示例
+
+```js
+const message = 'Hello, Chirpy!';
+console.log(message);
+```
+
+### 整理数据
+
+| 项目 | 说明 |
+| --- | --- |
+| 标题 | 描述主要内容 |
+
+## 准备工作
+MD;
 if (isset($query['rich'])) {
-    $log_content .= '<p>$$x^2 + y^2 = z^2$$</p><pre><code class="language-mermaid">graph LR; A-->B</code></pre>';
-    $log_content .= '<img alt="Test" src="' . TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png">';
+    $content_raw .= <<<'MD'
+
+
+$$x^2 + y^2 = z^2$$
+
+```mermaid
+graph LR; A-->B
+```
+MD;
+    $content_raw .= "\n\n![Test](" . TEMPLATE_URL . "assets/img/favicons/web-app-manifest-192x192.png)";
 }
-if (isset($query['plain'])) $log_content = '<p>简单的一段话。</p>';
+if (isset($query['plain'])) $content_raw = '简单的一段话。';
+if (isset($query['tasks'])) $content_raw = <<<'MD'
+#### 4.5 任务列表
+
+- [x] 已完成任务
+- [x] 另一个已完成任务
+- [ ] 未完成任务
+- [ ] 另一个未完成任务
+- [ ] ~~已取消任务~~（带删除线）
+
+##### 混合列表
+
+- [X] **加粗**
+  - [ ] `code`
+  - 普通
+- 普通任务
+- [x] [链接](https://example.org/)
+
+##### 空行
+
+- [ ] 第一行
+
+- [x] 第二行
+
+  追加段落
+
+##### 普通列表
+
+- `[x]` 示例
+- [x]无分隔符
+- 中间的 [ ] 标记
+- <input type="checkbox"> 可编辑
+- \[x] 转义
+- [x](https://example.org/)
+
+```
+- [x] 保留代码示例
+```
+
+1. [ ] 待完成
+2. [x] 已完成
+MD;
+if (isset($query['extended'])) $content_raw = <<<'MD'
+<div class="plain">
+
+**普通段落**
+
+</div>
+
+<div markdown="1">
+
+**容器内段落**
+
+</div>
+
+==标记== 与脚注[^1]
+
+[^1]: 脚注内容
+MD;
 $neighborLog = ['nextLog'=>$logs[0],'prevLog'=>$logs[2]];
 $allow_remark = 'y';
-$logData = ['logid'=>$logid];
+$logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
+foreach ($emHooks['article_content_echo'] as $callback) $callback($logData, $logData);
+$log_content = $logData['log_content'];
+$excerpt = $logData['excerpt'];
 $comments = ['commentStacks'=>[1],'comments'=>[1=>['poster'=>'访客','date'=>'刚刚','content'=>'谢谢分享。','children'=>[]]]];
 require View::getView($logid == 9 ? 'page' : 'echo_log');

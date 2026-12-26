@@ -8,6 +8,8 @@ for (const [query,checks] of [
   ['cover=1&page=5',['col-md-7','preview-img shimmer','?page=4','?page=6']],
   ['post=2',['data-toc="true"', 'hook-log_related','id="toc"','id="commentform"', 'id="copy-link"', 'id="related-posts"']],
   ['post=1&plain=1',['data-toc="false"']],['post=2&rich=1',['tex-chtml.js','mermaid.min.js']],
+  ['post=2&extended=1',['<mark>标记</mark>','class="footnotes"','<strong>容器内段落</strong>','<!--plugin-preserved-->']],
+  ['post=9&tasks=1',['<ul class="task-list">','<del>已取消任务</del>','class="fas fa-check-circle fa-fw checked"','class="far fa-circle fa-fw"']],
   ['post=9',['dynamic-title','代码示例']],['chirpy=categories',['card categories','id="l_1"','开发']],
   ['chirpy=archives',['id="archives"','2025','2026']],['chirpy=tags',['id="tags"','?tag=Markdown']],
   ['uc=archives',['id="archives"']],['uc=categories',['card categories']],
@@ -18,7 +20,7 @@ for (const [query,checks] of [
   for (const s of ['hook-index_head','hook-index_footer','id="sidebar"','id="main-wrapper"','id="search-input"',...checks]) {
     assert(html.includes(s), query + ' missing ' + s);
   }
-  assert(!/Warning:|Fatal error|<\?|{{|{%/.test(html));
+  assert(!/Warning:|Fatal error|<\?|{{|{%|legacy-render|legacy-excerpt/.test(html));
   for (const [,asset] of html.matchAll(/(?:src|href)="\/blog\/content\/templates\/chirpy-emlog\/([^"]+)"/g)) {
     assert(fs.existsSync(root+'/'+asset), 'Missing asset ' + asset);
   }
@@ -26,6 +28,8 @@ for (const [query,checks] of [
 assert(!page('private=1').includes('protected-body'));
 assert(!page('tag=%3Cscript%3Ebad').includes('<script>bad'));
 assert(!page('post=1&plain=1').includes('id="toc"'));
+assert.match(page('post=2&extended=1'), /<div class="plain">\s*<p><strong>普通段落<\/strong><\/p>\s*<\/div>/);
+assert.match(page('post=2&rich=1'), /\$\$x\^2 \+ y\^2 = z\^2\$\$\s*<pre><code class="language-mermaid">/);
 assert(!page('keyword=foo&chirpy_results=1&private=1').includes('protected-body'));
 assert.equal(JSON.parse(page('keyword=none&chirpy_results=1')).data.length,0);
 console.log('PHP fixtures and local assets passed.');

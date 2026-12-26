@@ -27,5 +27,12 @@ export function reference(root, source) {
     {site,page:{},paginator:{page:1,per_page:5,total_pages:1,posts}});
   const header = engine.parseAndRenderSync(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
     {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].log_description});
-  return {home,header};
+  // Supply the checkbox markup normally produced by Kramdown to Chirpy itself.
+  const tasks = engine.parseAndRenderSync(read('_includes/refactor-content.html'), {
+    include: {content: '<ul class="task-list">' +
+      ['已完成任务', '另一个已完成任务', '未完成任务', '另一个未完成任务', '<del>已取消任务</del>（带删除线）']
+        .map((label,i) => '<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled="disabled"' +
+          (i < 2 ? ' checked="checked"' : '') + ' /> ' + label + '</li>').join('') + '</ul>'}
+  });
+  return {home,header,tasks};
 }

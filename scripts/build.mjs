@@ -6,6 +6,8 @@ import { unzipSync, zipSync } from 'fflate';
 import * as sass from 'sass';
 import semver from 'semver';
 import { compile } from './compile.mjs';
+import { bundleMarkdown } from './markdown.mjs';
+import { once } from './bindings.mjs';
 
 const root = process.cwd();
 const read = file => fs.readFileSync(file, 'utf8');
@@ -77,12 +79,19 @@ for (const [dep, range] of Object.entries({...pkg.dependencies, ...pkg.devDepend
   }
 }
 fs.cpSync('theme', out, {recursive:true});
+bundleMarkdown(checkout, stage, out);
 const run = (args, cwd = src) => execFileSync(process.execPath, args, {cwd, stdio:'inherit'});
 const bootstrap = '/node_modules/bootstrap/dist/css/bootstrap.min.css';
 put(src + bootstrap, read(root + bootstrap));
 // Tocbot can have no active list item on short mobile articles.
 const mobile = src + '/_javascript/modules/components/toc/toc-mobile.js';
 put(mobile, read(mobile).replace('activeItem.scrollIntoView(', 'activeItem?.scrollIntoView('));
+// Only suppress bullets on actual tasks. Loose list items wrap their first line in <p>.
+const base = src + '/_sass/base/_base.scss';
+let styles = once(read(base), '  ul.task-list {', '  :is(ul, ol).task-list {');
+styles = once(styles, /\n    li \{\s+list-style-type: none;/, '\n    > li.task-list-item {\n      list-style-type: none;');
+styles = once(styles, /\/\* checkbox icon \*\/\s+> i \{/, '> i, > p:first-child > i {');
+put(base, styles);
 run(['purgecss.js']);
 run([root + '/node_modules/rollup/dist/bin/rollup', '-c', '--bundleConfigAsCjs', '--environment', 'BUILD:production', '--silent']);
 const scss = compile(src, out, next);

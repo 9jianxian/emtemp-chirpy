@@ -1,0 +1,97 @@
+<?php
+namespace Chirpy\Markdown;
+
+if (!defined('EMLOG_ROOT')) { exit('error!'); }
+
+require_once \View::getView('lib/markdown/Parsedown');
+require_once \View::getView('lib/markdown/ParsedownExtra');
+require_once \View::getView('lib/markdown/ParsedownExtended');
+
+final class Renderer extends ParsedownExtended
+{
+    public function __construct()
+    {
+        parent::__construct();
+        $this->setBreaksEnabled(true);
+        // Chirpy handles alerts, diagrams, headings and TOC in the browser.
+        $this->config()->set([
+            'alerts' => false, 'diagrams' => false, 'toc' => false,
+            'headings.auto_anchors' => false, 'lists.tasks' => false, 'math' => true,
+        ]);
+    }
+
+    protected function blockListComplete(array $block)
+    {
+        $block = parent::blockListComplete($block);
+        foreach ($block['element']['elements'] as &$item) {
+            $first = $item['handler']['argument'][0] ?? '';
+            if (!preg_match('/^\[[ xX]\](?=[ \t]|$)/', $first)) continue;
+            $block['element']['attributes']['class'] = 'task-list';
+            $item['attributes']['class'] = 'task-list-item';
+            $item['handler']['function'] = 'taskItem';
+        }
+        return $block;
+    }
+
+    // Keep Parsedown's paragraph, nested lists and inline parsing intact.
+    protected function taskItem($lines)
+    {
+        $parts = parent::li($lines);
+        $inline = $parts[0]['handler'] ?? null;
+        if (($inline['function'] ?? '') !== 'lineElements') return $parts;
+
+        $done = $lines[0][1] !== ' ';
+        $inline['argument'] = substr($inline['argument'], 3);
+        unset($parts[0]['handler']);
+        $parts[0]['elements'] = [
+            [
+                'name' => 'i', 'text' => '', 'autobreak' => false,
+                'attributes' => [
+                    'class' => $done ? 'fas fa-check-circle fa-fw checked' : 'far fa-circle fa-fw',
+                    'role' => 'img', 'aria-label' => $done ? '已完成' : '未完成',
+                ],
+            ],
+            ['handler' => $inline],
+        ];
+        return $parts;
+    }
+
+    // Preserve the old theme's HTML block fix. Only explicit markdown="1"
+    // containers should consume blank lines and be rewritten by DOMDocument.
+    protected function blockMarkup($line)
+    {
+        // Extra only recognizes opening tags, including after an interrupted block.
+        if (strpos($line['text'], '</') === 0) {
+            $closing = Parsedown::blockMarkup($line);
+            if ($closing) $closing['closed'] = true;
+            return $closing;
+        }
+        $block = parent::blockMarkup($line);
+        if ($block && preg_match('/^[^>]*\smarkdown\s*=\s*["\x27]?1["\x27]?(?=\s|>)/i', $line['text'])) {
+            $block['markdown'] = true;
+        }
+        return $block;
+    }
+
+    protected function blockMarkupContinue($line, array $block)
+    {
+        if (isset($block['interrupted']) && empty($block['markdown'])) return null;
+        return parent::blockMarkupContinue($line, $block);
+    }
+
+    protected function blockMarkupComplete($block)
+    {
+        return empty($block['markdown']) ? $block : parent::blockMarkupComplete($block);
+    }
+
+    // Extended waits for a second line even if both delimiters are on the first.
+    protected function blockMathNotation($line)
+    {
+        $block = parent::blockMathNotation($line);
+        if ($block && strpos($line['text'], $block['end'], strlen($block['start'])) !== false) {
+            $block['complete'] = true;
+            $block['element']['text'] = $line['text'];
+        }
+        return $block;
+    }
+}

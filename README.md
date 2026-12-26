@@ -8,7 +8,7 @@
 
 ## 安装到 EMLOG
 
-构建完成后，在 EMLOG 后台「外观 → 模板 → 安装模板」中上传 **`dist/chirpy-emlog.zip`**，启用 Chirpy for EMLOG。GitHub 的 Download ZIP 是源码包，不能直接安装。上传受 PHP 大小限制时，可以将安装包解压到 `content/templates/`，检查 `content/templates/chirpy-emlog/header.php` 是否存在。服务器只需要 EMLOG、PHP 7.4+ 和 mbstring，无需 Node、Ruby 或 Jekyll。
+构建完成后，在 EMLOG 后台「外观 → 模板 → 安装模板」中上传 **`dist/chirpy-emlog.zip`**，启用 Chirpy for EMLOG。GitHub 的 Download ZIP 是源码包，不能直接安装。上传受 PHP 大小限制时，可以将安装包解压到 `content/templates/`，检查 `content/templates/chirpy-emlog/header.php` 是否存在。服务器需要 EMLOG、PHP 7.4+ 和 mbstring、DOM、libxml、JSON 扩展，无需 Composer、Node、Ruby 或 Jekyll。
 
 - 站点名和副标题读取 EMLOG 的站点设置。默认使用站长头像，缺省时显示 Chirpy 图标。
 - 启用 EMLOG 的模板设置插件 `tpl_options` 后，可配置头像、署名、GitHub、X、邮箱、关于页面、浏览量和 CC BY 4.0 声明。默认不替文章作者声明授权。
@@ -16,9 +16,27 @@
 - 兼容旧版的 `?uc=archives` 和 `?uc=categories`。本主题不自动写入导航、文章或数据库表。切换前后原主题设置各自独立。
 - 站内搜索沿用 EMLOG 的标题或全文搜索设置。原生评论遵循登录、审核、验证码及文章评论开关。使用二、三级标题生成文章目录，代码块标注语言名即可。Mermaid 使用 `mermaid` 代码块，公式推荐用 `$$...$$`。
 
+## Markdown 与任务列表
+
+主题从 1.1.0 起自带 [Parsedown 1.8.0](https://github.com/erusev/parsedown/tree/1.8.0)、[Parsedown Extra 0.9.0](https://github.com/erusev/parsedown-extra/tree/0.9.0) 和 [Parsedown Extended v2.3.0](https://github.com/BenjaminHoegh/ParsedownExtended/tree/v2.3.0)。[打包脚本](scripts/markdown.mjs) 固定各库的提交号，将三者放入独立的 `Chirpy\Markdown` 命名空间。版本清单和许可证随安装包放在 `lib/markdown/`。同步 Chirpy 时保留这组已验证的版本。
+
+[主题钩子](theme/plugins.php) 在其他正文过滤器之前读取文章和独立页面的 Markdown 原文，用[主题解析器](theme/markdown.php) 生成正文和详情页摘要。旧文章保留原文即可生效，无需重新保存。EMLOG 核心文件、数据库内容和后台编辑器预览保持原样。首页和搜索列表沿用 EMLOG 提供的摘要及其密码保护逻辑。
+
+任务标记和文字之间留一个空格。`[x]` 和 `[X]` 表示已完成，`[ ]` 表示未完成。和 Chirpy 一样，图标仅展示状态。支持嵌套、混排、删除线及其他行内格式。
+
+```md
+- [x] 已完成任务
+- [x] 另一个已完成任务
+- [ ] 未完成任务
+- [ ] 另一个未完成任务
+- [ ] ~~已取消任务~~（带删除线）
+```
+
+![深色模式下的任务列表](docs/tasks-dark.png)
+
 ## 构建与跟踪更新
 
-开发机使用 Git、Node.js 22.14+、npm、PHP CLI（含 mbstring）。推荐 Node 24。首次使用执行以下命令。
+开发机使用 Git、Node.js 22.14+、npm、PHP CLI（扩展同上）。推荐 Node 24。首次使用执行以下命令。
 
 ```sh
 git clone --branch feat/chirpy-upstream-sync --single-branch https://github.com/9jianxian/emtemp-chirpy.git
@@ -53,9 +71,9 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 
 ## 验证范围与差异
 
-浏览器测试在同一 Chromium 和同一套编译样式中，用上游 Liquid 片段生成参照，比较桌面浅色、桌面深色和手机首页的文章列表，以及桌面和手机文章页的头部。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表和评论回复。
+浏览器测试在同一 Chromium 和同一套编译样式中，用上游 Liquid 片段生成参照，比较桌面浅色、桌面深色和手机上的首页文章列表及任务列表，以及桌面和手机文章页的头部。任务列表用上述五条 Markdown 与上游 `refactor-content.html` 处理复选框后的结果作对照。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表和评论回复。
 
-这些检查没有覆盖整个 Jekyll 站点。示例图使用测试内容。EMLOG 使用自己的 Markdown 解析器、搜索、分页和评论，代码使用 Prism 并映射到 Chirpy 的高亮样式。最近更新默认取 EMLOG 最近发布的文章，热门标签从其标签缓存选取。文章数据有 `last_modified_at` 时间戳时才显示更新时间。Jekyll 专用 Liquid 短代码、静态搜索索引、PWA 离线缓存、第三方评论与统计服务未移植。旧版额外的倒计时组件和设置不自动迁移。
+这些检查没有覆盖整个 Jekyll 站点。示例图使用测试内容。正文使用主题打包的 Markdown 解析器，语法与 Jekyll 的 Kramdown 存在差异。搜索、分页和评论由 EMLOG 提供，代码使用 Prism 并映射到 Chirpy 的高亮样式。最近更新默认取 EMLOG 最近发布的文章，热门标签从其标签缓存选取。文章数据有 `last_modified_at` 时间戳时才显示更新时间。Jekyll 专用 Liquid 短代码、静态搜索索引、PWA 离线缓存、第三方评论与统计服务未移植。旧版额外的倒计时组件和设置不自动迁移。
 
 ## 来源
 
