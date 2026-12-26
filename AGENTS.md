@@ -23,6 +23,7 @@
 | 上游版本、静态资源、Sass、Rollup | [build.mjs](scripts/build.mjs)、[upstream.lock.json](upstream.lock.json) | 提交固定、构建入口校验、资源本地化、测试通过再打包 |
 | Liquid 布局和运行时分支 | [compile.mjs](scripts/compile.mjs)、[bindings.mjs](scripts/bindings.mjs) | 静态结构来自上游。动态值绑定到 PHP。上游结构变化时明确报错 |
 | 路由、卡片、摘要、搜索 | [module.php](theme/module.php) | 复用 EMLOG 授权、检索与分页。卡片使用统一的纯文本摘要 |
+| 可选边栏 | [设置](theme/options.php)、[数据](theme/widgets.php)、[模板](theme/side.php)、[样式](theme/assets/css/widgets.css)、[交互](theme/assets/js/widgets.js) | 只在显式开启时读取组件。沿用 EMLOG 的排序、标题和权限，复用 Chirpy 面板样式，移动端共用同一份内容 |
 | 正文、任务列表、Markdown 库 | [plugins.php](theme/plugins.php)、[markdown.php](theme/markdown.php)、[markdown.mjs](scripts/markdown.mjs) | 从原文解析、命名空间隔离、保留后续正文过滤器 |
 | 目录、搜索交互与正文增强 | [emlog.js](theme/assets/js/emlog.js) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
 | 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
@@ -37,6 +38,7 @@
 5. 首页、搜索结果页、实时搜索和相关文章共用 `ch_summary()`。HTML 在模板输出时转义，搜索结果用 `textContent` 插入。禁止把正文 HTML、密码、原始行或插件私有字段直接写入搜索 JSON。
 6. 任务状态在 Markdown 列表结构中识别。修改时检查普通列表、嵌套列表、空行、转义、行内代码、链接和代码围栏。保留原版图标类名及文字辅助标签。
 7. 标签页、热门标签和手机搜索提示共用已发布文章与标签的双向关联，禁止从最近 50 个标签的缓存推算全站排行。文章和实时搜索只显示各自的有效标签，保留文章顺序，搜索只批量查询本页所需标签。链接使用数据库原名编码一次，展示时区分 HTML 与纯文本。
+8. 边栏模式默认关闭。缺少模板设置插件或关闭扩展时保持上游面板，不加载组件资源或执行组件查询。开启时使用 `Option::get()` 的组件组合，保留 `diff_side` 钩子。仅管理员自定义区块允许原生 HTML，微语使用独立安全模式，最新评论核对关联文章权限。修改边栏后按维护手册做独立插件回归。
 
 ## 同步和验证
 

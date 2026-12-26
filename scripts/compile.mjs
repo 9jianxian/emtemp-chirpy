@@ -62,7 +62,10 @@ export function compile(src, out, version) {
     post:item, tab:{...link('tab'),icon:"<?= ch_e($tab['icon']) ?>"}, tag:link('tag'), category:link('category')};
   const render = (text, vars = {}) => engine.parseAndRenderSync(normalize(text), {...context,...vars});
   for (const name of ['origin-type','lang','favicons','jsdelivr-combine','search-results','datetime',
-    'post-summary','post-sharing','post-edit','topbar']) write(name,include(name));
+    'post-summary','post-sharing','post-edit']) write(name,include(name));
+  const trigger = '<button type="button" id="search-trigger"';
+  write('topbar',once(include('topbar'),trigger,
+    '<?php if ($widgetHtml !== ""): ?><button type="button" id="ch-widget-trigger" class="btn btn-link" aria-label="打开边栏" aria-haspopup="dialog" aria-expanded="false"><i class="fas fa-list fa-fw" aria-hidden="true"></i></button><?php endif; ?>' + trigger));
   write('post-paginator',paginator(include('post-paginator')));
   write('post-nav', bind(include('post-nav'),{'if page.previous.url':'$previous', 'if page.next.url':'$next'}));
   write('read-time',once(once(include('read-time'), '{{ words }}', '<?= $words ?>'), '{{- read_time -}}','<?= $minutes ?>'));
@@ -77,6 +80,8 @@ export function compile(src, out, version) {
     <meta property="og:title" content="<?= ch_e($title) ?>">
     <?php if ($image): ?><meta property="og:image" content="<?= ch_e($image) ?>"><?php endif; ?>`);
   head = once(head, /<title>[\s\S]*?<\/title>/, '<title><?= ch_e($documentTitle) ?></title>');
+  head = once(head, '</head>', '<?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
+    'assets/css/widgets.css"><script defer src="' + path + 'assets/js/widgets.js"></script><?php endif; ?></head>');
   write('head',head);
   let js = bind(include('js-selector'), {'if page.math':'$math'});
   js = once(js, '{% assign urls = site.data.origin[type].search.js %}', "{% assign urls = '' %}");
@@ -145,6 +150,11 @@ export function compile(src, out, version) {
     let body = render(text, {...vars, content:'<?= $body ?>'});
     if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
     let shell = strip(layout('default'));
+    const access = /<div class="access">\s*{% include_cached update-list\.html lang=lang %}\s*{% include_cached trending-tags\.html lang=lang %}\s*<\/div>/;
+    const originalPanel = shell.match(access);
+    if (!originalPanel) throw Error('Review upstream panel layout');
+    shell = once(shell,access,'<?php if ($emSidebar): ?><?= $widgetHtml ?><?php else: ?>' +
+      originalPanel[0] + '\n<?php endif; ?>');
     shell = shell.replace(/{% for _include in layout\.(\w+)_includes %}[\s\S]*?{% endfor %}/g, (_,area) => {
       if (area === 'script') return '';
       const parts = isPost ? article[area+'_includes'] : [];

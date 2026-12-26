@@ -9,6 +9,7 @@ import {unzipSync} from 'fflate';
 import assert from 'node:assert/strict';
 import {compare} from './compare.mjs';
 import {verifyTags} from './tags.mjs';
+import {verifyWidgets} from './widgets.mjs';
 
 const core = 'e64b8f67c31f098ab05b87ae509417680fafa794';
 const base = path.resolve('.work/audit');
@@ -74,8 +75,9 @@ async function waitFor(child,number) {
 const key=()=>randomBytes(26).toString('hex');
 const dbPort=await port();
 const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
+const widgetsOnly=process.argv.includes('--widgets-only');
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
-  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url})
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly})
 });
 const init=tmp+'/init.sql';
 const server=process.env.CHIRPY_MYSQLD||'mysqld';
@@ -97,7 +99,7 @@ try {
     '--init-file='+init,'--socket='+tmp+'/mysql.sock'],tmp,process.env,'mysql');
   await waitFor(db,dbPort);
   const tagsOnly=process.argv.includes('--tags-only');
-  const ports=tagsOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
+  const ports=tagsOnly||widgetsOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
   const urls=Object.fromEntries(Object.entries(ports).map(([key,n])=>[key,'http://'+host+':'+n]));
   seed('seed',urls.emlog);
   fs.unlinkSync(init);
@@ -109,9 +111,13 @@ try {
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
-  if (!tagsOnly) await compare({urls,site,core,version,result});
-  seed('tags');
-  await verifyTags(urls.emlog);
+  if (widgetsOnly) {
+    await verifyWidgets(urls.emlog,()=>seed('enable-widgets'));
+  } else {
+    if (!tagsOnly) await compare({urls,site,core,version,result});
+    seed('tags');
+    await verifyTags(urls.emlog);
+  }
 } finally {
   if (fs.existsSync(init)) fs.unlinkSync(init);
   if(db && db.exitCode===null) {

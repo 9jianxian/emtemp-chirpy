@@ -21,7 +21,26 @@ class View {
     public static function getView($name, $ext = '.php') { return TEMPLATE_PATH . $name . $ext; }
 }
 class Option {
+    public static function getWidgetTitle() {
+        return ['blogger'=>'个人资料','calendar'=>'日历','tag'=>'标签','twitter'=>'微语','sort'=>'分类',
+            'archive'=>'存档','newcomm'=>'最新评论','newlog'=>'最新文章','hotlog'=>'热门文章','link'=>'链接',
+            'search'=>'搜索','custom_text'=>'自定义组件'];
+    }
     public static function get($key) {
+        if ($key === 'widgets1') {
+            $mode = Input::getStrVar('widgets');
+            if (!$mode || isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Unexpected panel read');
+            if ($mode === 'empty') return [];
+            if ($mode === 'short') return ['search','newlog','custom_wg_2'];
+            return ['newlog','tag','calendar','blogger','sort','archive','newcomm','hotlog','link','twitter','search',
+                'custom_wg_2','custom_wg_5','custom_wg_9','unknown','link'];
+        }
+        if ($key === 'widget_title') return ['newlog'=>'最新文章 (最近更新)','tag'=>'标签 (热门标签)','link'=>'链接 (友人 & 站点)','twitter'=>'微语 (<动态>)'];
+        if ($key === 'custom_widget') return [
+            'custom_wg_2'=>['title'=>'站点公告','content'=>'<strong>欢迎阅读</strong>'],
+            'custom_wg_5'=>['title'=>'','content'=>'<a href="/blog/">回到首页</a>']
+        ];
+        if ($key === 'index_newlognum' || $key === 'index_hotlognum' || $key === 'index_newtwnum') return '2';
         return ['blogname'=>'Chirpy', 'bloginfo'=>'记录技术与生活', 'login_comment'=>'n'][$key] ?? '';
     }
 }
@@ -30,11 +49,18 @@ class Url {
     public static function sort($id) { return BLOG_URL . '?sort=' . $id; }
     public static function tag($name) { return BLOG_URL . '?tag=' . $name; }
     public static function author($id) { return BLOG_URL . '?author=' . $id; }
+    public static function record($date) { return BLOG_URL . '?record=' . $date; }
+    public static function comment($gid,$page,$cid) { return self::log($gid) . '&comment-page=' . $page . '#' . $cid; }
 }
 function _g($key) {
+    if ($key === 'ch_sidebar') return isset($GLOBALS['query']['widgets']) ? '1' : '';
     return ['ch_github'=>'9jianxian','ch_email'=>'demo@example.org','ch_twitter'=>'example','ch_cc'=>'1'][$key] ?? '';
 }
-function doAction($name) { echo "<!--hook-$name-->"; }
+function doAction($name) {
+    if ($name === 'diff_side' && Input::getStrVar('widgets') !== 'all') return;
+    echo "<!--hook-$name-->";
+}
+function smartDate($date) { return '昨天'; }
 function addAction($hook, $callback) { $GLOBALS['emHooks'][$hook][] = $callback; }
 // Already loaded by EMLOG and potentially other plugins.
 class Parsedown { const version = '1.7.4'; }
@@ -52,6 +78,14 @@ class Cache {
         return [
             'user'=>[1=>['name'=>'Chirpy', 'des_orig'=>'一本关于技术与生活的笔记。']],
             'tags'=>[['tagname'=>'过期缓存标签', 'usenum'=>999]],
+            'link'=>[
+                ['link'=>'技术手记','url'=>'https://example.org/?a=2&amp;b=3','des'=>'开发者博客','icon'=>''],
+                ['link'=>'危险地址','url'=>'javascript:alert(1)']
+            ],
+            'comment'=>[
+                ['cid'=>23,'gid'=>2,'uid'=>0,'name'=>'小明','mail'=>'private@example.net','date'=>123,'page'=>2,'content'=>'感谢分享！'],
+                ['cid'=>24,'gid'=>3,'uid'=>1,'name'=>'作者','date'=>124,'page'=>1,'content'=>'受保护评论']
+            ],
             'sort'=>[
                 1=>['pid'=>0,'sortname'=>'技术笔记','lognum'=>2,'children'=>[2]],
                 2=>['pid'=>1,'sortname'=>'开发','lognum'=>2,'children'=>[]],
@@ -63,10 +97,27 @@ class Cache {
 }
 class Log_Model {
     public function getLogsForHome(...$params) { return array_slice($GLOBALS['logs'],1,3); }
+    public function getHotLog($limit) { return array_slice(array_reverse($GLOBALS['logs']),0,$limit); }
+}
+class Twitter_Model {
+    public function getTwitters($uid,$page,$limit,$private) {
+        if ($private || $limit !== 2) throw new Exception('Unexpected note scope');
+        return [
+            ['author'=>1,'date'=>'昨天','private'=>'n','t_raw'=>'一条**公开动态**','t'=>'旧版微语'],
+            ['author'=>1,'date'=>'昨天','private'=>'y','t_raw'=>'隐藏微语']
+        ];
+    }
 }
 class Database {
     public static function getInstance() { return new self; }
     public function query($statement) {
+        if (strpos($statement, 'SELECT date FROM test_blog ') === 0) {
+            static $read = false;
+            if ($read || Input::getStrVar('widgets') !== 'all') throw new Exception('Unexpected date query');
+            $read = true;
+            return $GLOBALS['published'];
+        }
+        if (strpos($statement, 'SELECT c.cid,c.gid FROM test_comment ') === 0) return [['gid'=>2,'cid'=>23]];
         if (strpos($statement, 'SELECT gid,title,date FROM test_blog ') === 0) return $GLOBALS['logs'];
         if (strpos($statement, 'SELECT gid,tags FROM test_blog ') === 0) {
             if (isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Search scanned the blog');
@@ -165,6 +216,7 @@ if (isset($query['keyword'])) {
 }
 if (isset($query['sort'])) $sortName = '技术笔记';
 if (isset($query['tag'])) { $tag_detail = []; $tag = $query['tag']; }
+if (isset($query['record'])) $record = $query['record'];
 if (isset($query['missing'])) { require View::getView('404'); exit; }
 if (isset($query['uc'])) { $routerPath = $query['uc']; require View::getView('user'); exit; }
 if (isset($query['pw'])) { $logid = 8; require View::getView('pw'); exit; }

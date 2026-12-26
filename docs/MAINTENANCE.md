@@ -71,6 +71,14 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 4. 检查 `Url::tag()` 得到的链接。中文、空格、`C++`、`#` 和 `&` 应一次解码还原数据库原名。区分数据中原本的 `&amp;` 字符串与 HTML 转义的 `&`。搜索 JSON 返回纯文本。
 5. 日常使用 `npm test`。按[审计复现](AUDIT.md)准备好环境后，执行 `npm run audit:compare -- --tags-only` 在临时 EMLOG 上验证已打包的 ZIP。完整审计还会在截图完成后自动执行同一测试。
 
+### 边栏设置和回归
+
+1. 核对[模板选项](../theme/options.php)的 `ch_sidebar`。只有值为 `1` 时加载[组件数据](../theme/widgets.php)和[视图](../theme/side.php)。没有插件或未开启时，继续用上游 `update-list` 和 `trending-tags`。开启后即使后台组合为空也尊重空配置。
+2. 后台 `admin/widgets.php` 保存 `widgets1`、`widget_title`、`custom_widget`。使用 `Option::get()` 读取数组，支持「原名 (新名)」、空标题和多个 `custom_wg_N`。过期编号和重复项忽略。自定义内容按 EMLOG 原生 HTML 输出，只交给可信管理员维护。第三方插件通过 `diff_side` 输出的内容由插件负责。
+3. 最新文章和链接读取 EMLOG 缓存。热门文章使用 `getHotLog()` 读取 `index_hotlog_sort`，支持 `views` 和 `comments`。微语按 `index_newtwnum` 读取公开原文。最新评论使用核心缓存中的页码、显示条数和截断长度，批量检查评论和文章状态，过滤后可能少于设置条数。日历和存档只查询一次已发布的文章日期，按站点时区分组，并用 `Url::record()` 跳转。
+4. [编译器](../scripts/compile.mjs)保持原始面板和目录的绑定。仅有组件输出时才引入[独立样式](../theme/assets/css/widgets.css)、[交互](../theme/assets/js/widgets.js)和移动端入口。若上游修改 `xl` 断点，核对 CSS、弹层关闭逻辑与 `_sass/abstracts/_breakpoints.scss`。切换桌面和小屏时只移动同一份组件节点。
+5. `npm test` 执行[边栏浏览器测试](../tests/widgets.mjs)，核对默认资源、标题和标签样式、年月切换、滚动、平板宽度切换、手机搜索与弹层。截图位于 `.work/screenshots/widgets*.png`。按[审计说明](AUDIT.md)准备环境后另行运行 `npm run audit:compare -- --widgets-only`，在独立 EMLOG 中核对真实插件和数据库。两次测试均不使用个人站点。
+
 ### 摘要处理顺序
 
 1. 先检查文章密码。只要设置了密码就显示统一提示，即使当前访客已在详情页解锁也如此。EMLOG 可能只遮盖了摘要字段，列表行仍包含正文。

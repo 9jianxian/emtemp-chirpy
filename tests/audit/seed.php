@@ -11,6 +11,13 @@ if ($argv[1] === 'stop') {
     $db->query('SHUTDOWN');
     exit;
 }
+if ($argv[1] === 'enable-widgets') {
+    $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog','ch_sidebar',?)");
+    $enabled = serialize('1');
+    $stmt->bind_param('s',$enabled);
+    $stmt->execute();
+    exit;
+}
 if ($argv[1] === 'tags') {
     // Extra data for the EMLOG regression only, after the paired screenshots.
     $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,tags,hide,checked,type) VALUES
@@ -48,6 +55,29 @@ $options = array_replace($options, [
     'nonce_templet'=>'chirpy-emlog', 'language'=>'zh_CN', 'index_lognum'=>$config['paginate'],
     'active_plugins'=>'', 'widget_title'=>'', 'widgets1'=>'', 'apikey'=>'', 'footer_info'=>''
 ]);
+if (!empty($site['widgetsOnly'])) {
+    // Use the real template settings plugin with the same serialized options as admin/widgets.php.
+    $options = array_replace($options, [
+        'active_plugins'=>serialize(['tpl_options/tpl_options.php']),
+        'widgets1'=>serialize(['search','newlog','hotlog','tag','sort','archive','calendar','blogger','newcomm',
+            'twitter','link','custom_wg_3','custom_wg_7']),
+        'widget_title'=>serialize(['hotlog'=>'热门文章 (读者热议)','link'=>'链接 (我的书签)']),
+        'custom_widget'=>serialize(['custom_wg_3'=>['title'=>'栏目一','content'=>'<strong>本周更新</strong>'],
+            'custom_wg_7'=>['title'=>'栏目二','content'=>'第二个组件']]),
+        'index_newtwnum'=>'1','index_hotlog_sort'=>'comments','index_hotlognum'=>'1','index_newlognum'=>'2',
+        'index_comnum'=>'5','comment_subnum'=>'12'
+    ]);
+    $db->query("INSERT INTO audit_twitter (content,date,private) VALUES
+        ('**保留的公开微语**',123,'n'),('**第一条微语**',124,'n'),('私密微语',125,'y')");
+    $db->query("INSERT INTO audit_link (sitename,siteurl,hide) VALUES
+        ('测试链接','https://example.org','n'),('隐藏链接','https://example.net','y')");
+    $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,views,comnum,hide,password) VALUES
+        (201,'浏览最多',200,'','',30,0,'n',''),(202,'讨论最多',300,'','',0,12,'n',''),
+        (203,'草稿',400,'','',40,40,'y',''),(204,'加密文章',500,'','',0,1,'n','test')");
+    $db->query("INSERT INTO audit_comment (cid,gid,poster,comment,date,hide) VALUES
+        (31,202,'读者','这条评论来自公开文章，后半部分需要被截断',123,'n'),
+        (32,203,'甲','草稿评论',124,'n'),(33,204,'乙','加密评论',125,'n'),(34,202,'丙','未审核评论',126,'y')");
+}
 $stmt = $db->prepare('INSERT INTO audit_options (option_name,option_value) VALUES (?,?)');
 foreach ($options as $name=>$value) {
     $stmt->bind_param('ss', $name, $value);

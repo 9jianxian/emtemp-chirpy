@@ -335,7 +335,14 @@ function ch_render($kind, $data)
         else continue;
         $contacts[] = $entry;
     }
-    $recent = array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
+    $emSidebar = ch_option('sidebar') === '1';
+    $widgetHtml = '';
+    if ($emSidebar) {
+        require_once View::getView('widgets');
+        $widgetHtml = ch_widgets($catalog, $sorts, $users, $avatar, $data['record'] ?? '');
+    } else {
+        $recent = array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
+    }
     unset($catalog);
     require View::getView('views/' . $view);
 }

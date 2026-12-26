@@ -26,6 +26,22 @@ for (const [query,checks] of [
   }
 }
 const tagPage=page('chirpy=tags&tagcase=1');
+const widgetIds=html=>[...html.matchAll(/data-widget="([^"]+)"/g)].map(m=>m[1]);
+for (const path of ['','post=1','chirpy=tags','missing=1','pw=1']) {
+  const defaultPanel=page(path);
+  assert.match(defaultPanel,/id="access-lastmod"/);
+  assert.doesNotMatch(defaultPanel,/ch-widget|widgets\.(css|js)|hook-diff_side|data-widget=/);
+}
+const full=page('widgets=all&record=202602');
+assert.deepEqual(widgetIds(full),['newlog','tag','calendar','blogger','sort','archive','newcomm','hotlog','link',
+  'twitter','search','custom_wg_2','custom_wg_5']);
+for (const part of ['hook-diff_side','<strong>欢迎阅读</strong>','<strong>公开动态</strong>','友人 &amp; 站点',
+  '&lt;动态&gt;', 'href="/blog/?post=2&amp;comment-page=2#23"','href="/blog/?record=202602"',
+  'href="https://example.org/?a=2&amp;b=3"','assets/css/widgets.css','assets/js/widgets.js']) assert(full.includes(part),part);
+assert.doesNotMatch(full,/受保护评论|private@example.net|危险地址|隐藏微语|旧版微语|过期缓存标签|<动态>/);
+assert.deepEqual(widgetIds(page('widgets=short&post=2')),['search','newlog','custom_wg_2']);
+assert.doesNotMatch(page('widgets=empty'),/id="access-lastmod"|ch-widget|widgets\.(css|js)|data-widget=/);
+assert.deepEqual(JSON.parse(page('widgets=all&keyword=probe&chirpy_results=1')),JSON.parse(page('keyword=probe&chirpy_results=1')));
 assert.doesNotMatch(tagPage,/过期缓存标签|未发布|无关联|错位|错误编号/);
 const tagCounts=[...tagPage.matchAll(/<a class="tag" href="([^"]+)">\s*([^<]+)<span class="text-muted">(\d+)<\/span>/g)];
 assert.equal(tagCounts.length,11);

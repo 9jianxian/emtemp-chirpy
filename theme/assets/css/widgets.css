@@ -1,0 +1,117 @@
+/* The original .access, .panel-heading and .post-tag rules come from Chirpy. */
+#ch-widget-trigger, #sidebar-trigger.d-none ~ #ch-widget-trigger { display: none; }
+@media (max-width: 1199px) {
+  #ch-widget-trigger { display: block; flex-shrink: 0; }
+  #topbar-title:has(~ #ch-widget-trigger) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+@media (min-width: 1200px) {
+  #panel-wrapper .ch-widgets {
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--search-icon-color) transparent;
+    scroll-padding-block: 1.5rem;
+    mask-image: linear-gradient(to bottom, transparent, black var(--ch-top, 0px), black calc(100% - var(--ch-end, 0px)), transparent);
+  }
+  .ch-widgets.ch-scroll-up { --ch-top: 1.4rem; }
+  .ch-widgets.ch-scroll-down { --ch-end: 1.4rem; }
+  #panel-wrapper:has(#toc-wrapper) .ch-widgets { max-height: 52vh; }
+}
+body:has(#ch-widget-dialog[open]) { overflow: hidden; }
+#ch-widget-dialog {
+  width: min(23rem, 92vw);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  padding: 0 1rem 0 1.25rem;
+  margin: 0 0 0 auto;
+  border: 0;
+  border-left: 1px solid var(--sidebar-border-color);
+  color: var(--text-muted-color);
+  background: var(--main-bg);
+  overscroll-behavior: contain;
+}
+#ch-widget-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+#ch-widget-dialog .ch-widget-close {
+  position: sticky;
+  display: block;
+  top: 0.7rem;
+  margin: 0.7rem 0 0 auto;
+  z-index: 1;
+  width: 2.35rem;
+  height: 2.35rem;
+  background: var(--button-bg);
+  border-radius: 50%;
+  border: 1px solid var(--btn-border-color);
+  color: var(--text-muted-color);
+}
+#ch-widget-dialog .ch-widgets { margin: 0.4rem 0 3rem; }
+#ch-widget-dialog .panel-heading { color: var(--label-color); font: inherit; font-weight: 600; }
+#ch-widget-dialog .post-tag {
+  font-size: 0.85rem;
+  line-height: 1.05rem;
+  border-radius: 0.8rem;
+  padding: 0.3rem 0.5rem;
+  margin: 0 0.35rem 0.5rem 0;
+}
+.ch-widgets > section { padding-right: 0.65rem; overflow-wrap: anywhere; }
+.ch-widgets :is(.ch-calendar, .ch-profile, .ch-custom) { margin-top: 0.5rem; }
+.ch-widgets :is(.ch-calendar, .ch-profile, .ch-custom, .ch-note) { line-height: 1.65; }
+.ch-widgets > section :is(ul, p):last-child { margin-bottom: 0; }
+.ch-widgets img { object-fit: cover; max-width: 100%; }
+.ch-widgets .content :is(a, a:visited) { color: inherit; border: none; }
+.ch-widgets .content a:hover { color: #d2603a; text-decoration: underline; text-underline-offset: 0.2em; }
+.ch-widgets [data-widget="link"] img { margin-right: 0.35rem; border-radius: 0.25rem; }
+.ch-widgets .ch-profile a, .ch-widgets .ch-byline { display: flex; align-items: center; gap: 0.6rem; }
+.ch-widgets .ch-profile img { border: 2px solid var(--avatar-border-color); }
+.ch-widgets .ch-profile p { margin-top: 0.65rem; }
+.ch-widgets strong { font-weight: 600; color: var(--label-color); }
+.ch-widgets .ch-counts a { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; line-height: 2; }
+.ch-widgets .ch-counts ul { padding-left: 1rem; margin: 0; border-left: 1px solid var(--main-border-color); }
+.ch-widgets small { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-muted-color); }
+.ch-widgets .ch-feed li + li { margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--main-border-color); }
+.ch-widgets .ch-byline { margin-bottom: 0.3rem; font-size: 0.85rem; }
+.ch-widgets .ch-byline small { margin-left: auto; }
+.ch-widgets :is(.ch-note, .ch-custom) { overflow-x: auto; }
+.ch-widgets :is(.ch-note, .ch-custom) a { color: var(--link-color); }
+.ch-widgets :is(.ch-note, .ch-custom) :is(img, video, iframe) { max-width: 100%; }
+.ch-widgets .ch-note img { height: auto; border-radius: 0.5rem; }
+.ch-widgets .ch-note p { margin-bottom: 0.4rem; }
+.ch-widgets .ch-search {
+  display: flex;
+  border: 1px solid var(--search-border-color);
+  background: var(--main-bg);
+  border-radius: 1rem;
+  padding: 0.18rem 0.5rem;
+}
+.ch-widgets .ch-search:focus-within { border-color: var(--input-focus-border-color); }
+.ch-widgets .ch-search input {
+  background: transparent;
+  color: var(--text-color);
+  border: 0;
+  outline: 0;
+  min-width: 0;
+  width: 100%;
+  padding: 0 0.3rem;
+  font-size: 0.95rem;
+}
+.ch-widgets button { background: transparent; border: 0; padding: 0; color: inherit; }
+.ch-widgets .ch-search button { color: var(--search-icon-color); font-size: 0.9rem; }
+.ch-widgets .ch-month, .ch-widgets .ch-week, .ch-widgets .ch-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 2rem;
+}
+.ch-widgets .ch-month { grid-template-columns: 1fr 1fr 5fr 1fr 1fr; align-items: center; }
+.ch-widgets .ch-month strong { font-size: 0.85rem; }
+.ch-widgets .ch-month button { font-size: 1.15rem; }
+.ch-widgets .ch-week { font-size: 0.8rem; border-bottom: 1px solid var(--main-border-color); }
+.ch-widgets .ch-days { margin-top: 0.25rem; font-size: 0.85rem; }
+.ch-widgets .ch-calendar .ch-days a { color: var(--link-color); font-weight: 600; text-decoration: underline; text-underline-offset: 0.24em; }
+.ch-widgets .ch-days [aria-current], .ch-widgets .ch-month button:hover, .ch-widgets .ch-days a:hover {
+  background: var(--sidebar-hover-bg);
+  color: var(--text-color);
+  border-radius: 0.5rem;
+}

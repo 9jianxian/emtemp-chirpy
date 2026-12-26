@@ -5,6 +5,7 @@ import { PNG } from 'pngjs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { reference } from './reference.mjs';
+import { checkWidgets } from './widgets.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -90,6 +91,7 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
+  await checkWidgets(open,host,screenshot);
   const original = reference(root,src);
   const page = await open({width:1440,height:960});
   await page.goto(host);
