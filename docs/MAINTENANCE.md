@@ -1,0 +1,85 @@
+# 移植维护与排查手册
+
+[返回项目首页](../README.md) · [协作约束](../AGENTS.md) · [版本记录](../CHANGELOG.md)
+
+## 复现一次构建
+
+在仓库根目录执行。需要 Git、Node.js 22.14+、npm、PHP CLI 7.4+，并启用 mbstring、DOM、libxml、JSON。Windows PowerShell 如禁止执行 npm.ps1，请用 `npm.cmd` 和 `npx.cmd`。
+
+```sh
+git status -sb
+git remote -v
+node --version
+php -v
+php -m
+npm ci --ignore-scripts
+npx playwright install chromium
+npm test
+```
+
+`npm test` 使用仓库锁定的版本。首次构建需要联网获取 Git 快照及依赖，后续可复用 `.work/` 下的 Git 缓存。测试通过后，部署对象是 `dist/chirpy-emlog.zip`。出现错误时，已有 ZIP 可能仍是上次成功构建的版本。
+
+| 需要核对的对象 | 仓库中的依据 | 安装包内的依据 |
+| --- | --- | --- |
+| EMLOG 主题版本 | [header.php](../theme/header.php)、[package.json](../package.json) | `header.php` 的 `Version` |
+| Chirpy 和静态资源提交 | [upstream.lock.json](../upstream.lock.json) | `upstream.json` |
+| 解析器版本和来源 | [markdown.mjs](../scripts/markdown.mjs) | `lib/markdown/versions.json` 和各库许可证 |
+| 构建工具版本 | [package-lock.json](../package-lock.json) | 构建工具只在开发机与 CI 使用 |
+
+## 跟进上游
+
+1. 记录当前分支、提交及锁文件。用 `npm run check` 查询 Chirpy 的 `master`。仅修复本地适配时用 `npm test`，保持已验证的上游基线。
+2. 执行 `npm run sync` 跟踪最新提交，或用 `npm run sync -- <标签或完整提交号>` 指定目标。脚本从该提交读取 `assets/lib` 的子模块提交。两者一起构建，验证通过后更新锁文件。
+3. 用 `git diff -- upstream.lock.json` 查看变更。核对布局、资源版本、许可证和屏幕截图。将必须的适配变更与锁文件一起提交，避免协作者只能在已有缓存上构建。
+4. 持续跟踪可用 `npm run watch -- 10`。它每十分钟检查一次。上游未变化且已有 ZIP 时会跳过构建，本地代码修改后需另行运行测试。避免多个进程同时更新同一份安装包。
+
+### 同步失败时
+
+| 报错或症状 | 排查位置 | 处理方法 |
+| --- | --- | --- |
+| `Review upstream changes` | [build.mjs](../scripts/build.mjs) 中的入口校验 | 比较新旧 `purgecss.js`、`rollup.config.js` 或 `_includes/refactor-content.html`。确认构建行为与正文结构，完成适配后再更新对应校验值 |
+| `Expected one match`、`Unmatched Liquid block` | [bindings.mjs](../scripts/bindings.mjs)、[compile.mjs](../scripts/compile.mjs) | 对照新布局修正匹配条件和动态绑定。保留缺失及重复匹配检测 |
+| `Update locked dependency`、MathJax 字体验证失败 | 上游依赖范围、静态资源及本地 npm 锁文件 | 对齐依赖版本，重新执行干净安装和全量测试 |
+| 视觉差异超限 | `.work/screenshots/` 的同名 `-emlog.png` 和 `-reference.png` | 先对齐字体、浏览器和视口，再比较 DOM 层级、类名、样式与动态字段 |
+| 页面仍有旧效果 | 安装目录和缓存 | 核实启用的是 `chirpy-emlog`，确认包内版本和解析器清单，检查页面缓存、CDN 和 PHP OPcache |
+
+已缓存两个提交时，可在本地查看上游原始差异。
+
+```sh
+git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _javascript rollup.config.js purgecss.js
+```
+
+## 原文到页面的路径
+
+当前字段对照基于 EMLOG Pro 2.6.41。升级 EMLOG 时重新检查 `include/model/log_model.php`、`include/controller/log_controller.php`、`include/controller/search_controller.php` 与 `init.php`。
+
+| 入口 | 数据流 | 结果 |
+| --- | --- | --- |
+| 文章、独立页面 | `getOneLogForHome()` → `article_content_echo` → [plugins.php](../theme/plugins.php) | 读取 `content_raw`、`excerpt_raw`。正文交给后续插件继续过滤，详情页摘要提取最多 300 字符 |
+| 首页、普通搜索、作者及月份列表 | `getLogsForHome()` → `ch_cards()` → `ch_summary()` | 摘要经 HTML 转义进入卡片 |
+| 实时搜索 | 同一组卡片 → `ch_search()` → `Output::ok()` | JSON 的 `content` 是摘要。前端用 `textContent` 显示 |
+| 相关文章 | `ch_related()` → `ch_cards()` | 使用相同摘要规则 |
+| 分类和标签详情 | `ch_cards(..., false)` | 上游只展示标题和日期，跳过原文解析 |
+
+列表记录通常直接包含原始 `excerpt` 和 `content`。同时提供 `excerpt_raw` 或 `content_raw` 时优先使用对应的原文字段。旧控制器缺少详情正文原文时，仅详情钩子可按文章 ID 用 `getDetail()` 补取。列表缺少两份原文时显示空摘要。
+
+### 摘要处理顺序
+
+1. 先检查文章密码。只要设置了密码就显示统一提示，即使当前访客已在详情页解锁也如此。EMLOG 可能只遮盖了摘要字段，列表行仍包含正文。
+2. 选择非空白的手写摘要，否则选择正文。使用独立的 [Renderer](../theme/markdown.php) 实例解析完整 Markdown，再截取文本，避免截断链接和格式标记。
+3. 移除常见短代码标签，保留代码示例中的方括号。去掉脚本、样式和 HTML 标记，在块级边界分隔文本，解码实体并合并空白。超过 200 个字符时保留前 197 个字符并添加 `...`。
+4. 分别在 HTML 和浏览器文本节点输出。EMLOG 内部可能仍会构造旧版 HTML，主题列表完全忽略 `log_description`。搜索范围及命中顺序由 EMLOG 决定。
+
+**插件可见性。** 清理短代码标签只能改善展示，无法判断标签内的访问权限。列表不会重放正文插件。启用受限内容插件时，使用可公开的手写摘要，并用未登录访客检查首页、搜索 JSON 和相关文章。需要适配具体插件时，先查明它的可见性接口，在读取原文前判断权限，并补充受限内容的回归测试。
+
+### 升级解析器
+
+三套库的版本在 [markdown.mjs](../scripts/markdown.mjs) 单独固定。确认目标标签对应的完整 Git 提交、PHP 最低版本、许可证路径和依赖约束。Extended 的 v2.3.0 标签内仍声明 `VERSION = '2.2.1'`，以构建清单中的实际提交为准。检查命名空间改写、父类、版本检查与 DOM 类引用，确保全局旧类已加载时也能运行。
+
+## 验收与回滚
+
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及八组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
+- 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
+- 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。
+- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`、`screenshots`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。

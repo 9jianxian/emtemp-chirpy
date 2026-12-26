@@ -102,9 +102,16 @@ try {
   await page.waitForSelector('html[data-bs-theme=dark]');
   await screenshot(page,'dark');
   await compare(page,original.home,'dark');
-  await page.locator('#search-input').fill('escape');
+  await page.goto(host+'?summaries=1');
+  const summaries = await page.locator('#post-list .card-text p').allTextContents();
+  assert.deepEqual(summaries.slice(0,3),['手写摘要与重点、链接 & 旧字','正文回退 [code] 与 任务','此文章受密码保护。']);
+  await page.locator('#search-input').fill('summaries');
   await page.waitForSelector('#search-results article');
+  assert.deepEqual(await page.locator('#search-results article p').allTextContents(),summaries);
+  await page.locator('#search-input').fill('escape');
+  await page.locator('#search-results h2').filter({hasText:'<img'}).waitFor();
   assert.equal(await page.locator('#search-results img').count(),0);
+  assert.equal(await page.locator('#search-results article p').first().innerText(),'<img src=x onerror=alert(1)>');
   assert.match(await page.locator('#search-results h2').first().innerText(),/^<img/);
   await page.locator('#search-input').fill('none');
   await page.waitForSelector('#search-results > p');

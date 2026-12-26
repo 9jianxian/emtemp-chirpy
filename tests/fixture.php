@@ -85,7 +85,8 @@ foreach ([
     ['周末，整理旧照片', '按拍摄日期重新整理照片，也给每段旅程留下一点文字。']
 ] as $i => $pair) {
     $id = $i + 1;
-    $logs[] = ['gid'=>$id,'title'=>$pair[0],'log_title'=>$pair[0],'log_description'=>$pair[1],
+    $logs[] = ['gid'=>$id,'title'=>$pair[0],'log_title'=>$pair[0],'log_description'=>'legacy-summary',
+        'excerpt'=>$pair[1],'content'=>'unused-body','password'=>'',
         'log_url'=>Url::log($id),'sortid'=>[2,1,2,1,3][$i],'top'=>$i ? 'n':'y','tags'=>'1,2',
         'date'=>strtotime('2026-02-18 10:00:00') - 86400 * $i * 23];
 }
@@ -94,7 +95,25 @@ if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/f
 if (isset($query['empty'])) $logs = [];
 if (isset($query['private'])) {
     $logs[0]['password'] = 'secret';
-    $logs[0]['log_description'] = 'protected-body';
+    $logs[0]['excerpt'] = 'protected-excerpt';
+    $logs[0]['content'] = 'protected-body';
+}
+if (isset($query['summaries']) || ($query['keyword'] ?? '') === 'summaries') {
+    $logs[0]['excerpt'] = '==手写摘要==与**重点**、[链接](https://example.org/) &amp; ~~旧字~~ [player id=7]';
+    $logs[1]['excerpt'] = "  \n";
+    $logs[1]['content'] = "- [x] ==正文回退==\n- [ ] `[code]` 与 **任务**\n\n<style>style-noise</style>\n\n<script>script-noise</script>";
+    $logs[2]['password'] = '0';
+    $logs[2]['excerpt'] = 'protected-excerpt';
+    $logs[2]['content'] = 'protected-body';
+    $logs[3]['excerpt'] = '0';
+    $logs[4]['excerpt'] = '';
+    $logs[4]['content'] = '**' . str_repeat('汉', 210) . '**';
+}
+if (isset($query['sources'])) {
+    $logs[0]['excerpt_raw'] = '==原始摘要==';
+    $logs[1]['excerpt_raw'] = '';
+    $logs[1]['content_raw'] = '==原始正文==';
+    unset($logs[2]['excerpt'], $logs[2]['content']);
 }
 $lognum = 47;
 $page = (int)($query['page'] ?? 1);
@@ -103,7 +122,10 @@ $pageurl = BLOG_URL . '?page=';
 if (isset($query['keyword'])) {
     $keyword = $query['keyword'];
     if ($keyword === 'none') $logs = [];
-    if ($keyword === 'escape') $logs[0]['log_title'] = '&lt;img src=x onerror=alert(1)&gt;';
+    if ($keyword === 'escape') {
+        $logs[0]['log_title'] = '&lt;img src=x onerror=alert(1)&gt;';
+        $logs[0]['excerpt'] = '`<img src=x onerror=alert(1)>`';
+    }
 }
 if (isset($query['sort'])) $sortName = '技术笔记';
 if (isset($query['tag'])) { $tag_detail = []; $tag = $query['tag']; }

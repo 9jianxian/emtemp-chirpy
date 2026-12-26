@@ -17,7 +17,7 @@ export function reference(root, source) {
   engine.registerFilter('divided_by', (words,wpm)=>Math.floor(words/wpm));
   engine.registerFilter('number_of_words', text=>text.match(/[\p{Script=Han}]|[\w]+/gu)?.length || 0);
   const posts = logs.map(row=>({
-    title: row.log_title, url:row.log_url, pin:row.top==='y',description:row.log_description,
+    title: row.log_title, url:row.log_url, pin:row.top==='y',description:row.excerpt,
     date:new Date(row.date*1000).toISOString(),
     categories:[[],['技术笔记'],['技术笔记','开发'],['随笔']][row.sortid]
   }));
@@ -26,7 +26,7 @@ export function reference(root, source) {
   const home = engine.parseAndRenderSync(read('_layouts/home.html').replace(/^---[\s\S]*?---/,''),
     {site,page:{},paginator:{page:1,per_page:5,total_pages:1,posts}});
   const header = engine.parseAndRenderSync(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
-    {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].log_description});
+    {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].excerpt});
   // Supply the checkbox markup normally produced by Kramdown to Chirpy itself.
   const tasks = engine.parseAndRenderSync(read('_includes/refactor-content.html'), {
     include: {content: '<ul class="task-list">' +

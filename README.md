@@ -6,6 +6,8 @@
 
 [深色模式](docs/dark.png) · [手机首页](docs/mobile.png) · [文章页](docs/article.png)
 
+[协作约束](AGENTS.md) · [维护与排查手册](docs/MAINTENANCE.md) · [版本记录](CHANGELOG.md)
+
 ## 安装到 EMLOG
 
 构建完成后，在 EMLOG 后台「外观 → 模板 → 安装模板」中上传 **`dist/chirpy-emlog.zip`**，启用 Chirpy for EMLOG。GitHub 的 Download ZIP 是源码包，不能直接安装。上传受 PHP 大小限制时，可以将安装包解压到 `content/templates/`，检查 `content/templates/chirpy-emlog/header.php` 是否存在。服务器需要 EMLOG、PHP 7.4+ 和 mbstring、DOM、libxml、JSON 扩展，无需 Composer、Node、Ruby 或 Jekyll。
@@ -20,7 +22,11 @@
 
 主题从 1.1.0 起自带 [Parsedown 1.8.0](https://github.com/erusev/parsedown/tree/1.8.0)、[Parsedown Extra 0.9.0](https://github.com/erusev/parsedown-extra/tree/0.9.0) 和 [Parsedown Extended v2.3.0](https://github.com/BenjaminHoegh/ParsedownExtended/tree/v2.3.0)。[打包脚本](scripts/markdown.mjs) 固定各库的提交号，将三者放入独立的 `Chirpy\Markdown` 命名空间。版本清单和许可证随安装包放在 `lib/markdown/`。同步 Chirpy 时保留这组已验证的版本。
 
-[主题钩子](theme/plugins.php) 在其他正文过滤器之前读取文章和独立页面的 Markdown 原文，用[主题解析器](theme/markdown.php) 生成正文和详情页摘要。旧文章保留原文即可生效，无需重新保存。EMLOG 核心文件、数据库内容和后台编辑器预览保持原样。首页和搜索列表沿用 EMLOG 提供的摘要及其密码保护逻辑。
+[主题钩子](theme/plugins.php) 在其他正文过滤器之前读取文章和独立页面的 Markdown 原文，用[主题解析器](theme/markdown.php) 生成正文和详情页摘要。旧文章保留原文即可生效，无需重新保存。EMLOG 核心文件、数据库内容和后台编辑器预览保持原样。
+
+从 1.2.0 起，首页、搜索结果页、实时搜索和相关文章卡片共用[同一套摘要逻辑](theme/module.php)。主题优先解析手写摘要。摘要留空时解析正文，提取最多 200 个字符的纯文本，保留链接文字、去掉格式标记。加密文章统一显示「此文章受密码保护。」。EMLOG 仍然决定搜索命中和分页，主题不读取它预生成的 `log_description`。
+
+列表不执行正文插件。使用会员、付费或回复可见插件时，请为文章填写可公开的手写摘要，并检查搜索结果。主题识别 EMLOG 的文章密码，无法推断每个插件的可见性规则。
 
 任务标记和文字之间留一个空格。`[x]` 和 `[X]` 表示已完成，`[ ]` 表示未完成。和 Chirpy 一样，图标仅展示状态。支持嵌套、混排、删除线及其他行内格式。
 

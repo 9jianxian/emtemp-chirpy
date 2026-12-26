@@ -13,9 +13,28 @@ function ch_option($name)
 
 function ch_text($html, $limit = 200)
 {
-    $text = html_entity_decode(strip_tags(str_replace('<', ' <', (string)$html)), ENT_QUOTES, 'UTF-8');
+    // Separate blocks without adding spaces around inline emphasis or links.
+    $html = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', ' ', (string)$html);
+    $html = preg_replace('~</?(?:p|br|hr|h[1-6]|div|li|pre|blockquote|td|th|dt|dd|section|article)\b[^>]*>~i', ' ', $html);
+    $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
     $text = trim(preg_replace('/\s+/u', ' ', $text));
-    return mb_strlen($text) > $limit ? mb_substr($text, 0, $limit - 3) . '...' : $text;
+    return mb_strlen($text, 'UTF-8') > $limit ? mb_substr($text, 0, $limit - 3, 'UTF-8') . '...' : $text;
+}
+
+function ch_summary($row)
+{
+    // getLogsForHome keeps the raw body even when EMLOG masks the excerpt.
+    if ((string)($row['password'] ?? '') !== '') return '此文章受密码保护。';
+    $source = $row['excerpt_raw'] ?? $row['excerpt'] ?? '';
+    if (trim($source) === '') $source = $row['content_raw'] ?? $row['content'] ?? '';
+    if ($source === '') return '';
+
+    require_once View::getView('markdown');
+    $html = (new \Chirpy\Markdown\Renderer())->text($source);
+    // Strip plugin shortcode tags only after Markdown has resolved links and tasks.
+    // Keep bracketed code examples intact and never run article hooks for a card.
+    $html = preg_replace('~<code\b[^>]*>.*?</code>(*SKIP)(*F)|\[/?[a-z][\w-]*(?:[ =][^\]\r\n]*)?\]~is', '', $html);
+    return ch_text($html);
 }
 
 function ch_categories($sorts, $sid)
@@ -54,14 +73,14 @@ function ch_entry($row)
     return ['url'=>Url::log((int)$row['gid']), 'title'=>$row['title'], 'date'=>(int)($row['date'] ?? 0)];
 }
 
-function ch_cards($logs, $sorts)
+function ch_cards($logs, $sorts, $withSummary = true)
 {
     $cards = [];
     foreach ($logs as $row) {
         $cards[] = [
             'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$row['log_cover'] ?? '',
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
-            'summary'=>empty($row['password']) ? ch_text($row['log_description']) : '此文章受密码保护。',
+            'summary'=>$withSummary ? ch_summary($row) : '',
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
             'tagIds'=>array_filter(array_map('intval', explode(',', $row['tags'] ?? '')))
         ];
@@ -138,9 +157,8 @@ function ch_render($kind, $data)
 {
     $cache = Cache::getInstance();
     $sorts = $cache->readCache('sort') ?: [];
-    $posts = ch_cards($data['logs'] ?? [], $sorts);
     if ($kind === 'home' && isset($data['keyword']) && Input::getIntVar('chirpy_results') === 1) {
-        ch_search($posts);
+        ch_search(ch_cards($data['logs'] ?? [], $sorts));
         return;
     }
     $config = json_decode(file_get_contents(View::getView('views/config', '.json')), true);
@@ -156,7 +174,7 @@ function ch_render($kind, $data)
     $about = (int)ch_option('about');
     $logid = (int)($data['logid'] ?? 0);
     $current = max(1, (int)($data['page'] ?? 1));
-    $total = (int)($data['lognum'] ?? count($posts));
+    $total = (int)($data['lognum'] ?? count($data['logs'] ?? []));
     $pages = max(1, (int)($data['total_pages'] ?? 1));
     $numbers = ch_numbers($current, $pages);
     $base = $data['pageurl'] ?? '';
@@ -191,6 +209,8 @@ function ch_render($kind, $data)
         } elseif (isset($data['keyword']) || isset($data['record']) || isset($data['author_name'])) {
             $title = $data['keyword'] ?? $data['record'] ?? $data['author_name'];
         }
+        // The upstream category and tag lists display only titles and dates.
+        $posts = ch_cards($data['logs'] ?? [], $sorts, $view === 'home');
     } elseif ($kind === 'categories') {
         $groups = ch_groups($sorts);
     } elseif ($kind === 'tags') {

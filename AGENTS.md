@@ -1,0 +1,42 @@
+# Chirpy for EMLOG 协作约束
+
+适用于本仓库的开发、评审与自动化维护。先读 [README](README.md) 了解安装和使用方式，再按 [维护手册](docs/MAINTENANCE.md) 复现问题。[版本记录](CHANGELOG.md) 保存已交付行为和兼容性变化。
+
+## 分支与改动范围
+
+- 日常移植工作在 `feat/chirpy-upstream-sync` 进行。`main` 保留旧版。开始时检查 `git status -sb`、当前分支、远端地址和用户已有改动。切勿覆盖无关修改。
+- 推送前核对目标仓库 `9jianxian/emtemp-chirpy`、目标分支及暂存文件，只推送任务指定的分支。保留提交历史，不强推。同步上游、推送代码和部署网站是三个独立操作。
+- 修改源码和测试。构建会重建 `dist/`，并使用 `.work/` 存放缓存和截图。不要将生成的 PHP 视图、安装 ZIP、依赖目录、站点配置、真实文章或数据库凭据提交到 Git。
+
+## 改动应放在哪里
+
+| 需求 | 首选文件 | 需要保留的行为 |
+| --- | --- | --- |
+| 上游版本、静态资源、Sass、Rollup | [build.mjs](scripts/build.mjs)、[upstream.lock.json](upstream.lock.json) | 提交固定、构建入口校验、资源本地化、测试通过再打包 |
+| Liquid 布局和运行时分支 | [compile.mjs](scripts/compile.mjs)、[bindings.mjs](scripts/bindings.mjs) | 静态结构来自上游。动态值绑定到 PHP。上游结构变化时明确报错 |
+| 路由、卡片、摘要、搜索 | [module.php](theme/module.php) | 复用 EMLOG 授权、检索与分页。卡片使用统一的纯文本摘要 |
+| 正文、任务列表、Markdown 库 | [plugins.php](theme/plugins.php)、[markdown.php](theme/markdown.php)、[markdown.mjs](scripts/markdown.mjs) | 从原文解析、命名空间隔离、保留后续正文过滤器 |
+| 目录、搜索交互与正文增强 | [emlog.js](theme/assets/js/emlog.js) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
+| 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
+
+## 渲染与数据边界
+
+1. 运行时 PHP 保持 7.4 语法兼容。主题 PHP 文件检查 `EMLOG_ROOT`，包含文件使用 `View::getView()`。请求参数经 `Input` 读取，搜索接口使用 `Output::ok()`。CLI 测试只允许命令行运行。
+2. 站点端直接安装 ZIP，保持 CSS、脚本、字体和解析器随包提供。使用 EMLOG 常量和 URL 方法，避免硬编码网站域名、安装目录或数据库前缀。
+3. 正文、独立页面和摘要统一使用 `Chirpy\Markdown\Renderer`。禁止引入全局 `Parsedown`、替换 EMLOG 核心类或把旧的 `log_description` 当作摘要兜底。每份原文独立解析，避免脚注和链接定义串到其他文章。
+4. 卡片先判断密码，再读取原文。优先手写摘要，只有空白时才用正文。字符串 `0` 是有效摘要。两份原文都缺失时返回空文本。列表禁止逐篇查库或重放正文插件钩子。只显示标题和日期的视图跳过摘要解析。
+5. 首页、搜索结果页、实时搜索和相关文章共用 `ch_summary()`。HTML 在模板输出时转义，搜索结果用 `textContent` 插入。禁止把正文 HTML、密码、原始行或插件私有字段直接写入搜索 JSON。
+6. 任务状态在 Markdown 列表结构中识别。修改时检查普通列表、嵌套列表、空行、转义、行内代码、链接和代码围栏。保留原版图标类名及文字辅助标签。
+
+## 同步和验证
+
+- 复现当前版本用 `npm test`。跟进上游时先用 `npm run check`，需要更新时再运行 `npm run sync`。检查锁文件差异，记录旧提交和新提交。只改本地适配时保留原锁文件。
+- 上游入口校验、模板匹配、依赖版本或像素测试失败时，先定位上游变化。禁止通过跳过测试、放宽阈值、让参考页面读取待测结果或只改哈希值来消除失败。
+- 修改 PHP、模板、构建或交互时，补覆盖该行为的测试并执行 `npm test`。涉及 Markdown 或数据权限时，还要验证解压后的安装包和 PHP 7.4 兼容性。纯文档修改检查相对链接、命令、版本记录和 `git diff --check`。
+- 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
+
+## 交付和记录
+
+- 行为或安装要求变化时同步更新 [README](README.md)。改变长期约束时更新本文件，改变实施步骤或测试方法时更新 [维护手册](docs/MAINTENANCE.md)。
+- 可见变更记入 [CHANGELOG.md](CHANGELOG.md)。记录版本、日期、影响范围、迁移要求和验证范围。版本号在 `theme/header.php`、`package.json` 与 `package-lock.json` 的根包中保持一致。上游版本由锁文件单独管理。
+- 提交前查看 `git diff --cached --check` 和暂存差异。交付时列明实测结果、未覆盖范围、安装包位置。若已推送，核实远端提交和 Actions 状态。没有部署到真实站点时要明确区分本地验证与线上结果。
