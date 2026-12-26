@@ -68,6 +68,16 @@ export async function checkWidgets(open,host,screenshot) {
   await mobile.waitForSelector('#ch-widget-dialog[open] .ch-days a');
   assert.equal(await mobile.locator('#ch-widget-trigger').getAttribute('aria-expanded'),'true');
   await screenshot(mobile,'widgets-mobile');
+  const closed=await mobile.evaluate(()=>{
+    const trigger=document.getElementById('ch-widget-trigger');
+    document.querySelector('.ch-widget-close').click();
+    const state=[trigger.getAttribute('aria-expanded'),document.querySelector('.ch-widgets').parentNode.id];
+    trigger.click();
+    return state;
+  });
+  assert.deepEqual(closed,['false','panel-wrapper']);
+  await mobile.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  assert.equal(await mobile.locator('#ch-widget-dialog[open] .ch-widgets').count(),1);
   await mobile.locator('.ch-widget-close').click();
   await mobile.waitForSelector('#ch-widget-dialog',{state:'hidden'});
   assert.equal(await mobile.locator('#ch-widget-trigger').getAttribute('aria-expanded'),'false');

@@ -66,15 +66,27 @@
     dialog.showModal();
     trigger.setAttribute('aria-expanded', 'true');
   });
-  close.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dialog.close();
-  });
-  dialog.addEventListener('close', () => {
+  // Native close events are queued. Restore synchronously and ignore stale
+  // events if someone opens the drawer again before the event is delivered.
+  function restore() {
+    if (dialog.open || panel.parentNode !== dialog) return;
     host.prepend(panel);
     trigger.setAttribute('aria-expanded', 'false');
+  }
+  function dismiss() {
+    dialog.close();
+    restore();
+  }
+  close.addEventListener('click', dismiss);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
   });
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dismiss();
+  });
+  dialog.addEventListener('close', restore);
   matchMedia('(min-width: 1200px)').addEventListener('change', event => {
-    if (event.matches && dialog.open) dialog.close();
+    if (event.matches && dialog.open) dismiss();
   });
 })();
