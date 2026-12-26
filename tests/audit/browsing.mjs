@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {chromium} from 'playwright';
+
+export async function verifyBrowsing(origin,key) {
+  assert.equal(new URL(origin).hostname,'127.0.0.1');
+  const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
+  const browser=await chromium.launch({executablePath});
+  try {
+    const page=await browser.newPage({viewport:{width:1440,height:960}});
+    page.setDefaultTimeout(6000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const visit=async path=>{
+      const res=await page.goto(origin+'/'+path);
+      assert.equal(res.status(),200,path);
+      assert.doesNotMatch(await page.content(),/Fatal error|Warning:|Notice:|Deprecated:|绝密正文|保密内容|搜索演示 (草稿|定时|待审核)/);
+    };
+    const menu=page.locator('.ch-menu');
+    const latest=page.locator('#access-lastmod a').first();
+    const heading=page.locator('.ch-list-heading h1');
+    const next=page.locator('[aria-label=next-page]');
+    await visit('');
+    assert.deepEqual(await menu.locator(':scope > li > a span,:scope > li > div > a span').allTextContents(),
+      ['首页','文集','专题','作者简介','友链']);
+    assert.equal(await menu.locator('.fa-book').count(),1);
+    assert.equal(await menu.locator('[target=_blank]').count(),1);
+    assert.equal(await page.locator('.sidebar-bottom a[aria-label=gitlab]').count(),1);
+    assert.doesNotMatch(await latest.innerText(),/很久以前/);
+    await menu.locator('button').first().click();
+    await menu.getByText('Demo').click();
+    await page.waitForURL('**/?sort=2');
+    assert.equal((await menu.locator('[aria-current]').textContent()).trim(),'Demo');
+    assert.equal(await menu.locator('button').first().getAttribute('aria-expanded'),'true');
+    await next.click();
+    await page.waitForURL('**/?sort=2&page=2');
+    assert.equal((await menu.locator('[aria-current]').textContent()).trim(),'Demo');
+    await menu.locator('button').last().click();
+    await menu.getByText('标签').click();
+    await page.waitForURL('**/?chirpy=tags');
+    assert.equal((await menu.locator('[aria-current]').textContent()).trim(),'标签');
+    await page.locator('#tags a').filter({hasText:'技术 C++ & C#'}).click();
+    await next.click();
+    await page.waitForURL(url=>url.searchParams.get('tag')==='技术 C++ & C#' && url.searchParams.get('page')==='2');
+    assert.equal(await page.locator('#page-tag li a').innerText(),'搜索演示 一');
+    await menu.getByText('作者简介').click();
+    await page.waitForURL('**/?post=320');
+    assert.match(await page.locator('main').innerText(),/独立页面内容/);
+    assert.match(await menu.locator('[aria-current]').innerText(),/作者简介/);
+    console.log('Native navigation, category, tag and custom page passed.');
+    await visit('?keyword=搜索演示&sid=2');
+    assert.match(await heading.innerText(),/搜索演示.*4/s);
+    assert.equal(await page.locator('#post-list article').count(),3);
+    assert.match(await page.locator('main').innerText(),/受密码保护/);
+    await next.click();
+    await page.waitForURL(url=>url.searchParams.get('sid')==='2' && url.searchParams.get('page')==='2');
+    assert.deepEqual(await page.locator('#post-list h1').allInnerTexts(),['搜索演示 一']);
+    await page.locator('#search-input').fill('正文独有词');
+    await page.getByText('查看全部搜索结果').click();
+    await page.waitForURL(url=>url.searchParams.get('keyword')==='正文独有词');
+    assert.equal(await page.locator('#post-list h1').innerText(),'搜索演示 一');
+    await visit('?keyword=不存在的查询');
+    await page.locator('.ch-empty').waitFor();
+    await visit('?author=1');
+    assert.match(await heading.innerText(),/Cotes Chung/);
+    await visit('?record=202101');
+    assert.match(await heading.innerText(),/2021 年 1 月/);
+    await next.click();
+    await page.waitForURL('**/?record=202101&page=2');
+    await visit('?record=20210101');
+    assert.match(await heading.innerText(),/2021 年 1 月 1 日/);
+    await visit('?post=305');
+    assert.equal(await page.locator('#ch-password').getAttribute('action'),origin+'/?post=305');
+    await page.locator('#ch-password input').fill('x');
+    await Promise.all([page.waitForNavigation(),page.locator('#ch-password button').click()]);
+    assert.match(await page.locator('main article .content').innerText(),/绝密正文/);
+    await page.context().clearCookies();
+    await visit('?post=305');
+    assert.equal(await page.locator('#ch-password').count(),1);
+    console.log('EMLOG full-text search, visibility, filters, password, dates and pagination passed.');
+    const save=async ()=>{
+      const res=await page.request.post(origin+'/test-edit',{headers:{'X-Audit-Key':key},form:{as_logid:'301'},maxRedirects:0});
+      assert.equal(res.status(),200);
+      return (await res.json()).data;
+    };
+    const stamp=await save();
+    assert(stamp>1609459205);
+    await visit('?post=301');
+    assert.equal(await latest.innerText(),'旧文已编辑');
+    assert(await page.locator('main header time').count()>=2);
+    await page.waitForTimeout(1050);
+    assert.equal(await save(),stamp,'Saving unchanged content must not move the timestamp');
+    assert.deepEqual(errors,[]);
+    console.log('Published edit, unchanged resave, update ordering and article timestamp passed.');
+  } finally {await browser.close();}
+}

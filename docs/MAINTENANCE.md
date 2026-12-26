@@ -63,6 +63,21 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 列表记录通常直接包含原始 `excerpt` 和 `content`。同时提供 `excerpt_raw` 或 `content_raw` 时优先使用对应的原文字段。旧控制器缺少详情正文原文时，仅详情钩子可按文章 ID 用 `getDetail()` 补取。列表缺少两份原文时显示空摘要。
 
+### 搜索、翻页和左侧导航
+
+1. 搜索数量不符时，先确认 EMLOG 是否开启全文搜索。检查 `?keyword=关键词` 与同条件的 `&chirpy_results=1`，实时结果只返回本页允许展示的卡片。接口异常时前端保留普通搜索链接。不要把站内全文预先发送给浏览器。
+2. 核对 `Search_Controller` 提供的关键词、`sid`、总数和页数。控制器的 `pageurl` 未保留分类筛选，主题还原转义后的关键词再编码。标签使用原名编码一次交给 `Url::tag()`。用 `C++ & C#` 检查第二页和回到第一页的链接。
+3. 检查 `tpl_options` 里的 `ch_navigation` 和 EMLOG 的 `navi` 缓存。仅启用时读菜单，按顺序处理顶层、`children` 中的分类及 `childnavi` 中的自定义子项。子项不再单独展示。核对当前页、分页、父级展开、隐藏项和新窗口。无有效项目时应恢复原版菜单。切换右侧边栏不应改变左侧导航。
+4. 图标为空时检查 `ch_icons` 和 `ch_links` 的分隔符、名称和随包提供的图标。未配置社交链接时保留默认 RSS。只有二维码或有效的 EMLOG 菜单需要加载导航脚本。长站点名和副标题允许换行，额外页脚文字按纯文本输出。
+
+[浏览器测试](../tests/browsing.mjs)使用子目录地址，模拟中文输入法、慢请求、清空、切换关键词、HTTP 503 和取消。日志中两次模拟的 503 分别对应桌面和手机，均须出现进入普通搜索的链接。测试还检查默认导航、菜单键盘操作、二维码焦点、28 页分页和 320 至 1920 px 布局。首次按[审计步骤](AUDIT.md)准备样本，运行 `npm run audit:compare -- --browsing-only` 验证原生检索、密码表单和导航缓存。
+
+### 旧文章没有出现在最近更新
+
+默认面板使用 `newlog`。开启 `ch_updates` 后，[编辑钩子](../theme/plugins.php)在 `pre_save_log` 按 `as_logid` 取已发布文章快照，在 `save_log` 用实际文章 ID 复查。标题、摘要、正文或封面改变后才把时间写入 `chirpy_edits` 的 `edit_文章ID`。快照只在当前请求中使用。
+
+确认编辑发生在开关开启之后，保存前后文章均公开且已到发布时间。[排序查询](../theme/updates.php)使用有效编辑时间，缺失时按发布日期，取前五篇。检查当前右栏是否为 Chirpy 默认面板。独立专项会修改一篇旧文并原样再保存，验证排序和时间。它不模拟后台账号登录，也无法覆盖绕过保存钩子的插件。
+
 ### 标签缺失、数量不符或点开后没有文章
 
 1. 先区分右栏和手机提示的热门前 10、`?chirpy=tags` 的全部已用标签、文章底部和搜索结果的单篇标签。EMLOG Pro 2.6.41 的 `Cache::mc_tags()` 只取最新 50 个标签，按逗号估算次数，可包含未使用的标签。1.3.1 起这几个入口均不依赖该缓存。
@@ -116,7 +131,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 ## 验收与回滚
 
 - 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
-- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 14 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 29 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。

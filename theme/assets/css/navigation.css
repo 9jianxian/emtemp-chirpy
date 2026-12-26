@@ -1,0 +1,38 @@
+#sidebar .profile-wrapper .site-title { max-width: 100%; overflow-wrap: anywhere; }
+#sidebar .profile-wrapper .site-subtitle { min-height: 3rem; height: auto; overflow-wrap: anywhere; }
+/* Keep the same nav-link, active and hover styles as upstream. */
+#sidebar .ch-menu a.nav-link span { min-width: 0; overflow-wrap: anywhere; }
+.ch-menu-row { display: flex; align-items: center; }
+.ch-menu-row a { flex: 1; min-width: 0; }
+.ch-menu-row button {
+  background: transparent;
+  color: var(--sidebar-muted-color);
+  border: 0;
+  border-radius: .75rem;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.ch-menu-row button:hover { color: var(--sidebar-active-color); background: var(--sidebar-hover-bg); }
+.ch-menu-row button[aria-expanded="true"] i { transform: rotate(90deg); }
+#sidebar .ch-submenu {
+  margin: .3rem 0 .5rem 1.55rem;
+  padding-left: .65rem;
+  border-left: 1px solid var(--sidebar-border-color);
+  list-style: none;
+}
+#sidebar .ch-submenu a.nav-link { font-size: .94rem; padding: .55rem .65rem; }
+#sidebar .ch-submenu a.nav-link i { margin-right: .75rem; }
+#sidebar .ch-submenu a.nav-link:not([aria-current]):not(:hover) { color: var(--sidebar-muted-color); background: none; }
+#sidebar .ch-submenu a[aria-current] { color: var(--sidebar-active-color); background: var(--sidebar-hover-bg); }
+.ch-wechat {
+  width: min(18rem,90vw);
+  background: var(--card-bg);
+  color: var(--text-color);
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--main-border-color);
+  border-radius: .85rem;
+  text-align: center;
+}
+.ch-wechat::backdrop { background: rgb(0 0 0 / 50%); }
+.ch-wechat img { display: block; width: 100%; max-height: 65vh; object-fit: contain; }
+.ch-wechat button { border: 0; color: var(--link-color); background: transparent; padding: .7rem 1rem 0; }

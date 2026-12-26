@@ -224,7 +224,13 @@
 
   const input = $('#search-input');
   const results = $('#search-results');
-  let timer, active;
+  const cancel = $('#search-cancel');
+  const trigger = $('#search-trigger');
+  results.setAttribute('aria-live','polite');
+  results.setAttribute('aria-atomic','true');
+  input.setAttribute('aria-controls',results.id);
+  input.setAttribute('enterkeyhint','search');
+  let timer, active, composing = false;
   function resultCard(post) {
     const fragment = $('#em-search-card').content.cloneNode(true);
     const a = $('h2 a',fragment);
@@ -244,30 +250,81 @@
   function reset() {
     clearTimeout(timer);
     active?.abort();
+    active = null;
+    results.removeAttribute('aria-busy');
     results.replaceChildren();
   }
-  $('#search-cancel').addEventListener('click',reset);
-  input.addEventListener('input', () => {
-    reset();
-    const query = input.value.trim();
-    if (!query) return;
+  function searchUrl(query) {
     const url = new URL($('#avatar').href);
     url.searchParams.set('keyword',query);
+    return url;
+  }
+  function fullResults(url, label) {
+    const link = element('a','mt-3 mb-4',label);
+    link.href = url.href;
+    const row = element('div','w-100 text-center mt-3 mb-4');
+    row.append(link);
+    return row;
+  }
+  cancel.addEventListener('click',()=>{
+    composing = false;
+    input.value = '';
+    reset();
+  });
+  input.addEventListener('keydown',event=>{
+    if (composing || event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (query) location.assign(searchUrl(query).href);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      const mobile = cancel.classList.contains('d-block');
+      cancel.click();
+      if (mobile) trigger.focus();
+      else input.blur();
+    }
+  });
+  input.addEventListener('compositionstart',()=>{ composing = true; reset(); });
+  input.addEventListener('compositionend',()=>{
+    composing = false;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  // Run before Chirpy toggles its search overlay so spaces act like an empty query.
+  input.addEventListener('input', event => {
+    reset();
+    if (composing || event.isComposing) return;
+    const query = input.value.trim();
+    if (!query) { input.value = ''; return; }
+    const url = searchUrl(query);
     timer = setTimeout(async () => {
-      active = new AbortController();
+      const request = active = new AbortController();
+      results.setAttribute('aria-busy','true');
+      const loading = setTimeout(()=>{
+        if (active === request) results.replaceChildren(element('div','mt-5','正在搜索…'));
+      },200);
+      const timeout = setTimeout(()=>request.abort(),10000);
       try {
-        const response = await fetch(url.href + '&chirpy_results=1', {signal:active.signal});
-        const {data} = await response.json();
-        if (!Array.isArray(data)) throw Error('Search unavailable');
+        const response = await fetch(url.href + '&chirpy_results=1', {signal:request.signal});
+        if (!response.ok) throw Error('Search unavailable');
+        const {code,data} = await response.json();
+        if (active !== request) return;
+        if (code !== 0 || !Array.isArray(data)) throw Error('Search unavailable');
         results.replaceChildren(...data.map(resultCard));
-        if (!data.length) results.append($('#em-search-empty').content.cloneNode(true));
-      } catch (e) {
-        if (e.name !== 'AbortError') {
-          const fallback = element('a','mt-5','查看站内搜索结果');
-          fallback.href = url.href;
-          results.replaceChildren(fallback);
+        if (data.length) results.append(fullResults(url,'查看全部搜索结果'));
+        else results.append($('#em-search-empty').content.cloneNode(true));
+      } catch {
+        if (active === request) {
+          results.replaceChildren(element('p','mt-5','暂时无法加载搜索结果'),fullResults(url,'查看站内搜索结果'));
+        }
+      } finally {
+        clearTimeout(loading);
+        clearTimeout(timeout);
+        if (active === request) {
+          active = null;
+          results.removeAttribute('aria-busy');
         }
       }
     },180);
-  });
+  },true);
 })();

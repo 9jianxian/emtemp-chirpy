@@ -231,14 +231,20 @@ function ch_render($kind, $data)
     }
     $config = json_decode(file_get_contents(View::getView('views/config', '.json')), true);
     $users = $cache->readCache('user') ?: [];
-    $name = Option::get('blogname');
-    $tagline = Option::get('bloginfo');
+    $profileTitle = trim(ch_option('title'));
+    $profileSubtitle = trim(ch_option('subtitle'));
+    $name = $profileTitle !== '' ? $profileTitle : Option::get('blogname');
+    $tagline = $profileSubtitle !== '' ? $profileSubtitle : Option::get('bloginfo');
     $owner = ch_option('owner') ?: ($users[1]['name'] ?? $name);
     $avatar = ch_option('avatar') ?: ($users[1]['avatar'] ?? '');
     if ($avatar && !preg_match('~^(?:https?://|/)~i', $avatar)) $avatar = BLOG_URL . ltrim($avatar, './');
     if (!$avatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
     $showViews = ch_option('views') === '1';
     $ccBy = ch_option('cc') === '1';
+    $since = trim(ch_option('since'));
+    $years = (preg_match('/^[1-9]\d{3}$/D', $since) && $since < date('Y') ? $since . '–' : '') . date('Y');
+    $tracking = ch_option('updates') === '1';
+    if ($tracking) require_once View::getView('updates');
     $about = (int)ch_option('about');
     $logid = (int)($data['logid'] ?? 0);
     $current = max(1, (int)($data['page'] ?? 1));
@@ -246,8 +252,17 @@ function ch_render($kind, $data)
     $pages = max(1, (int)($data['total_pages'] ?? 1));
     $numbers = ch_numbers($current, $pages);
     $base = $data['pageurl'] ?? '';
+    if ($kind === 'home' && isset($data['keyword'])) {
+        // Search_Controller omits the optional category filter from pageurl.
+        $sid = (int)($data['sid'] ?? 0);
+        $base = BLOG_URL . '?keyword=' . rawurlencode(html_entity_decode($data['keyword'], ENT_QUOTES, 'UTF-8'))
+            . ($sid > 0 ? '&sid=' . $sid : '') . '&page=';
+    } elseif (isset($data['tag_detail'], $data['tag'])) {
+        $base = Url::tag(rawurlencode(stripslashes($data['tag'])), 'page');
+    }
     $pageLink = static function ($n) use ($base, $pages) {
         if ($n < 1 || $n > $pages) return '#';
+        if ($n === 1 && $base === BLOG_URL . 'page/') return BLOG_URL;
         if ($n === 1) return preg_replace('~(?:[?&]page=|/page/)$~', '', $base) ?: BLOG_URL;
         return $base . $n;
     };
@@ -258,6 +273,9 @@ function ch_render($kind, $data)
         $kind = $route;
     }
     $view = $kind;
+    $section = '';
+    $listIcon = '';
+    $isAbout = $kind === 'page' && $about && $about === $logid;
     $title = $config['labels'][$kind] ?? ($data['log_title'] ?? $name);
     $body = '';
     $lastYear = '';
@@ -277,8 +295,21 @@ function ch_render($kind, $data)
         } elseif (isset($data['tag_detail'])) {
             $view = 'tag';
             $title = $data['tag_detail']['tagname'] ?? stripslashes($data['tag']);
-        } elseif (isset($data['keyword']) || isset($data['record']) || isset($data['author_name'])) {
-            $title = $data['keyword'] ?? $data['record'] ?? $data['author_name'];
+        } elseif (isset($data['keyword'])) {
+            $section = '搜索结果';
+            $listIcon = 'fas fa-search';
+            $title = '搜索「' . $data['keyword'] . '」';
+        } elseif (isset($data['record'])) {
+            $section = '归档';
+            $listIcon = 'far fa-calendar';
+            $record = (string)$data['record'];
+            $title = preg_match('/^(\d{4})(\d\d)(\d\d)?$/D', $record, $parts)
+                ? $parts[1] . ' 年 ' . (int)$parts[2] . ' 月' . (isset($parts[3]) ? ' ' . (int)$parts[3] . ' 日' : '')
+                : $record;
+        } elseif (isset($data['author_name'])) {
+            $section = '作者';
+            $listIcon = 'far fa-user';
+            $title = $data['author_name'];
         }
         // The upstream category and tag lists display only titles and dates.
         $posts = ch_cards($data['logs'] ?? [], $sorts, $view === 'home');
@@ -290,21 +321,25 @@ function ch_render($kind, $data)
         $archive = ch_archive();
     } elseif ($kind === 'about') {
         $view = 'page';
-        $body = '<p>' . nl2br(ch_e(($users[1]['des_orig'] ?? '') ?: ($tagline ?: $name))) . '</p>';
+        $intro = trim(ch_option('intro')) ?: ($users[1]['des_orig'] ?? '');
+        $body = '<p>' . nl2br(ch_e($intro ?: ($tagline ?: $name))) . '</p>';
     } elseif ($kind === 'missing') {
         $view = 'page';
         $title = $config['notFound'];
         ob_start();
         require View::getView('views/missing');
-        $body = ob_get_clean();
+        $body = ob_get_clean() . '<p><a href="' . ch_e(BLOG_URL) . '">返回首页</a></p>';
     } elseif ($kind === 'password') {
         $view = 'page';
         $title = '请输入文章访问密码';
-        $body = '<form method="post" action="' . ch_e(Url::log($logid)) . '"><input class="form-control" type="password" name="logpwd" autocomplete="current-password" required><button class="btn btn-outline-primary mt-3">访问文章</button></form>';
+        ob_start();
+        require View::getView('password');
+        $body = ob_get_clean();
     } elseif ($isArticle) {
         $body = $data['log_content'] ?? '';
         $date = (int)$data['date'];
         $modified = (int)($data['last_modified_at'] ?? 0);
+        if ($tracking && $kind === 'post') $modified = ChirpyUpdates::modified($logid, $date, $modified);
         $views = (int)($data['views'] ?? 0);
         $author = (int)$data['author'];
         $authorName = $users[$author]['name'] ?? $owner;
@@ -328,6 +363,10 @@ function ch_render($kind, $data)
         }
     }
     $documentTitle = $kind === 'home' || $isArticle ? ($data['site_title'] ?? $title) : $title . ' | ' . $name;
+    if ($section !== '') $documentTitle = $title . ' | ' . $name;
+    $empty = ($kind === 'home' && !$posts) || ($kind === 'tags' && !$allTags)
+        || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive);
+    if ($empty) $pages = 1;
     $toc = $kind === 'post' && preg_match('/<h[23]\b/i', $body);
     $prismPacks = $isArticle ? ch_prism_packs($body) : [];
     $mermaid = $prismPacks && strpos($body, 'language-mermaid') !== false;
@@ -338,18 +377,17 @@ function ch_render($kind, $data)
         $key = $tab['key'];
         $customAbout = $key === 'about' && $about;
         $tab['url'] = $customAbout ? Url::log($about) : BLOG_URL . '?chirpy=' . $key;
-        $tab['active'] = $key === $kind || ($customAbout && $about === $logid);
+        $tab['active'] = $key === $kind || ($key === 'about' && $isAbout)
+            || ($key === 'archives' && $section === '归档');
     }
     unset($tab);
-    $contacts = [];
-    foreach ($config['contact'] as $entry) {
-        $type = $entry['type'];
-        $value = ch_option($type);
-        if ($type === 'rss') $entry['url'] = BLOG_URL . 'rss.php';
-        elseif ($type === 'email' && filter_var($value, FILTER_VALIDATE_EMAIL)) $entry['url'] = 'mailto:' . $value;
-        elseif (in_array($type, ['github','twitter'], true) && $value) $entry['url'] = 'https://' . $type . '.com/' . rawurlencode($value);
-        else continue;
-        $contacts[] = $entry;
+    require_once View::getView('navigation');
+    [$contacts, $qr] = ch_contacts($config['contact']);
+    $navigation = [];
+    if (ch_option('navigation') === '1') {
+        $currentUrl = BLOG_URL . ltrim(Dispatcher::setPath(), '/');
+        $navigation = ch_navigation($cache->readCache('navi') ?: [], $sorts, $currentUrl, $kind,
+            $view === 'category' ? (int)($data['sortid'] ?? 0) : 0, $logid);
     }
     $emSidebar = ch_option('sidebar') === '1';
     $widgetHtml = '';
@@ -357,7 +395,8 @@ function ch_render($kind, $data)
         require_once View::getView('widgets');
         $widgetHtml = ch_widgets($catalog, $sorts, $users, $avatar, $data['record'] ?? '');
     } else {
-        $recent = array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
+        $recent = $tracking ? ChirpyUpdates::recent()
+            : array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
     }
     unset($catalog);
     require View::getView('views/' . $view);

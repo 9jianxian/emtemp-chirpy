@@ -26,6 +26,33 @@ for (const [query,checks] of [
   }
 }
 const tagPage=page('chirpy=tags&tagcase=1');
+for (const path of ['','menu=empty','post=1','chirpy=about','widgets=all']) {
+  assert.doesNotMatch(page(path),/navigation\.(js|css)|ch-menu|data-ch-qr/);
+}
+const linksPage=page('menu=1&profile=1&post=9');
+assert.match(linksPage,/class="nav ch-menu"/);
+assert.equal(linksPage.match(/<span>读书<\/span>/g)?.length,1);
+assert.match(linksPage,/fa-fw fas fa-book/);
+assert.match(linksPage,/href="\/blog\/\?post=9" aria-current="page"/);
+assert.match(linksPage,/href="https:\/\/example.org\/\?x=1&amp;y=2" target="_blank" rel="noopener noreferrer"/);
+assert.doesNotMatch(linksPage,/bad class|javascript:alert|危险菜单|隐藏菜单|aria-label="rss"/);
+for(const text of ['山间小记','在代码与山水间','2021–','京公网安备','作品集','微信二维码','fab fa-discord','与大家分享 &lt;心得&gt;']) assert(linksPage.includes(text),text);
+assert.match(page('profile=1&chirpy=about'),/你好 &amp; 欢迎<br[^>]*>\s*&lt;script&gt;/);
+assert.match(page('bound=1&post=9'),/nav-item active">\s*<a href="\/blog\/\?post=9"/);
+assert.match(page('keyword=none'),/没有找到相关文章/);
+assert.doesNotMatch(page('keyword=none'),/class="pagination/);
+assert.match(page('author=1'),/林间\s*<span class="lead/);
+assert.match(page('record=20240506'),/2024 年 5 月 6 日/);
+assert.match(page('keyword=%3Ctest%3E&sid=5&page=2'),/href="\/blog\/\?keyword=%3Ctest%3E&amp;sid=5"/);
+assert.match(page('tag=C%2B%2B%20%26%20C%23&rewrite=1&page=3'),/href="\/blog\/tag\/C%2B%2B%20%26%20C%23\/page\/4"/);
+assert.match(page('tag=C%2B%2B%20%26%20C%23&page=2'),/href="\/blog\/\?tag=C%2B%2B%20%26%20C%23"/);
+assert.match(page('record=202405&many=1&page=28'),/href="\/blog\/\?record=202405&amp;page=27"/);
+assert.match(page('keyword=0'),/搜索「0」/);
+assert.match(page('rewrite=1&page=2'),/class="page-link"\s+href="\/blog\/"/);
+assert.equal((page('chirpy=archives&archivecase=1').match(/<span class="date day"/g)||[]).length,125);
+assert.match(page('chirpy=tags&untagged=1'),/ch-empty/);
+assert.match(page('missing=1'),/返回首页/);
+assert.deepEqual(JSON.parse(page('menu=1&profile=1&keyword=probe&chirpy_results=1')),JSON.parse(page('keyword=probe&chirpy_results=1')));
 const widgetIds=html=>[...html.matchAll(/data-widget="([^"]+)"/g)].map(m=>m[1]);
 for (const path of ['','post=1','chirpy=tags','missing=1','pw=1']) {
   const defaultPanel=page(path);

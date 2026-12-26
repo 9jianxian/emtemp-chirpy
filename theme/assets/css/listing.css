@@ -1,0 +1,29 @@
+.ch-list-heading { margin: 0 .25rem 1.5rem; overflow-wrap: anywhere; }
+.ch-list-heading h1 { font-size: 1.75rem; line-height: 1.4; }
+.ch-list-heading i { font-size: 1.2rem; }
+.ch-empty { text-align: center; margin: 3.5rem auto; line-height: 1.8; }
+.ch-empty i { font-size: 2rem; margin-bottom: 1rem; color: var(--text-muted-color); }
+.ch-empty a { color: var(--link-color); }
+#ch-password {
+  background: var(--card-bg);
+  border-radius: .8rem;
+  box-shadow: var(--card-shadow);
+  max-width: 30rem;
+  padding: 1.25rem;
+}
+#ch-password label { color: var(--text-muted-color); }
+#ch-password div { margin-top: .8rem; display: flex; gap: .8rem; }
+#ch-password input, #ch-password button {
+  border-radius: .55rem;
+  border: 1px solid var(--btn-border-color);
+  padding: .5rem .75rem;
+  font-size: 1rem;
+}
+#ch-password input { flex: 1; min-width: 0; color: var(--text-color); background: var(--main-bg); }
+#ch-password input:focus { outline: 1px solid var(--input-focus-border-color); }
+#ch-password button { color: var(--link-color); background: var(--button-bg); }
+#ch-password button:hover { background: var(--sidebar-hover-bg); }
+@media (max-width: 575px) {
+  .ch-list-heading h1 { font-size: 1.4rem; }
+  #ch-password div { flex-direction: column; }
+}

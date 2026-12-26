@@ -53,7 +53,7 @@ export function compile(src, out, version) {
   engine.registerFilter('url_encode', value => value);
   engine.registerFilter('date_to_xmlschema', value => "<?= date('c', " + value + ") ?>");
   engine.registerFilter('date', (value, pattern) => {
-    if (value === 'now') return "<?= date('Y') ?>";
+    if (value === 'now') return "<?= ch_e($years) ?>";
     if (pattern === '%s') return "<?= (int)" + value + " ?>";
     return "<?= date('Y/m/d', " + value + ") ?>";
   });
@@ -64,7 +64,13 @@ export function compile(src, out, version) {
   for (const name of ['origin-type','lang','favicons','jsdelivr-combine','search-results','datetime',
     'post-summary','post-sharing','post-edit']) write(name,include(name));
   const trigger = '<button type="button" id="search-trigger"';
-  write('topbar',once(include('topbar'),trigger,
+  let topbar = once(include('topbar'),'<span>{{ site.data.locales[include.lang].tabs.home | capitalize }}</span>',
+    `<?php if ($section !== ''): ?><span><a href="${blog}">{{ site.data.locales[include.lang].tabs.home }}</a></span>
+      <?php if ($section === '归档'): ?><span><a href="${blog}?chirpy=archives"><?= ch_e($section) ?></a></span><?php endif; ?>
+      <span><?= ch_e($title) ?></span><?php else: ?><span>{{ site.data.locales[include.lang].tabs.home | capitalize }}</span><?php endif; ?>`);
+  topbar = once(topbar,'{{- site.data.locales[include.lang].title | default: site.title -}}',
+    "<?= ch_e($section !== '' ? $section : $name) ?>");
+  write('topbar',once(topbar,trigger,
     '<?php if ($widgetHtml !== ""): ?><button type="button" id="ch-widget-trigger" class="btn btn-link" aria-label="打开边栏" aria-haspopup="dialog" aria-expanded="false"><i class="fas fa-list fa-fw" aria-hidden="true"></i></button><?php endif; ?>' + trigger));
   write('post-paginator',paginator(include('post-paginator')));
   write('post-nav', bind(include('post-nav'),{'if page.previous.url':'$previous', 'if page.next.url':'$next'}));
@@ -80,7 +86,10 @@ export function compile(src, out, version) {
     <meta property="og:title" content="<?= ch_e($title) ?>">
     <?php if ($image): ?><meta property="og:image" content="<?= ch_e($image) ?>"><?php endif; ?>`);
   head = once(head, /<title>[\s\S]*?<\/title>/, '<title><?= ch_e($documentTitle) ?></title>');
-  head = once(head, '</head>', '<?php if ($isArticle): ?><link rel="stylesheet" href="' + path +
+  head = once(head, '</head>', `<?php if ($navigation || $qr || $profileTitle !== '' || $profileSubtitle !== ''): ?><link rel="stylesheet" href="${path}assets/css/navigation.css"><?php endif; ?>
+    <?php if ($navigation || $qr): ?><script defer src="${path}assets/js/navigation.js"></script><?php endif; ?>
+    <?php if ($section !== '' || $kind === 'password' || $empty): ?><link rel="stylesheet" href="${path}assets/css/listing.css"><?php endif; ?>` +
+    '<?php if ($isArticle): ?><link rel="stylesheet" href="' + path +
     'assets/css/article.css"><?php endif; ?><?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
     'assets/css/widgets.css"><script defer src="' + path + 'assets/js/widgets.js"></script><?php endif; ?></head>');
   write('head',head);
@@ -95,6 +104,12 @@ export function compile(src, out, version) {
     <script defer src="{{ script | relative_url }}"></script>`);
   write('js-selector', js);
   let side = once(include('sidebar'), /{% capture tab_name %}[\s\S]*?{% endcapture %}/,'');
+  side = once(side,'<ul class="nav">','<?php if ($navigation): require View::getView("menu"); else: ?><ul class="nav">');
+  side = once(side,'</nav>','<?php endif; ?></nav>');
+  side = once(side,`{% if page.layout == 'home' %}{{ " active" }}{% endif %}`,
+    `{% if page.layout == 'home' %}<?php if ($section === ''): ?> active<?php endif; ?>{% endif %}`);
+  side = once(side,'<span class="icon-border"></span>','<?php if ($contacts): ?><span class="icon-border"></span><?php endif; ?>');
+  side = once(side,'aria-label="{{ entry.type }}"','aria-label="{{ entry.type }}"<?php if (!empty($entry["qr"])): ?> data-ch-qr aria-haspopup="dialog"<?php endif; ?>');
   side = once(side, /{{ site.data.locales\[include.lang\].tabs.\[tab_name\].*?}}/, '{{ tab.title }}');
   side = once(side, /{% case entry.type %}[\s\S]*?{% endcase %}/, '{% assign url = entry.url %}');
   side = once(side, '{% for entry in site.data.contact %}', '{% for entry in contacts %}');
@@ -149,6 +164,14 @@ export function compile(src, out, version) {
     else if (isPost) text = post(text);
     else if (name !== 'page') text = collections(name, text);
     let body = render(text, {...vars, content:'<?= $body ?>'});
+    if (name === 'home') {
+      const heading = layout('category').match(/<h1 [\s\S]+?<\/h1>/)?.[0];
+      if (!heading) throw Error('Review upstream category heading');
+      const title = once(once(heading,'far fa-folder-open','<?= ch_e($listIcon) ?>'),
+        '{{ page.posts | size }}','<?= $total ?>');
+      body = `<?php if ($section !== ''): ?><header class="ch-list-heading">${render(title,vars)}</header><?php endif; ?>` + body;
+    }
+    if (name !== 'page' && !isPost) body += '<?php if ($empty): require View::getView("empty"); endif; ?>';
     if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
     let shell = strip(layout('default'));
     const access = /<div class="access">\s*{% include_cached update-list\.html lang=lang %}\s*{% include_cached trending-tags\.html lang=lang %}\s*<\/div>/;

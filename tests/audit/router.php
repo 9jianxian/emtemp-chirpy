@@ -2,6 +2,17 @@
 // Restrict the temporary PHP server to the front controller and theme assets.
 if (PHP_SAPI !== 'cli-server') exit;
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Exercise real hooks without exposing an admin session or accepting article text.
+if ($path === '/test-edit' && $_SERVER['REQUEST_METHOD'] === 'POST' && getenv('AUDIT_EDIT_KEY')
+    && hash_equals(getenv('AUDIT_EDIT_KEY'), $_SERVER['HTTP_X_AUDIT_KEY'] ?? '')) {
+    require getcwd().'/init.php';
+    if (DB_NAME !== 'chirpy_test' || DB_PREFIX !== 'audit_' || Input::postIntVar('as_logid') !== 301) exit;
+    $row = ['title'=>'旧文已编辑'];
+    doMultiAction('pre_save_log', $row, $row);
+    Database::getInstance()->query("UPDATE audit_blog SET title='旧文已编辑' WHERE gid=301");
+    doAction('save_log', 301, '', $row);
+    Output::ok((int)Storage::getInstance('chirpy_edits')->getValue('edit_301'));
+}
 if (preg_match('~^/content/templates/chirpy-emlog/assets/[\w./@+-]+$~', $path)
     && strpos($path, '..') === false && is_file('.'.$path)) return false;
 if ($path === '/' || (getenv('AUDIT_COMMENTS') === '1' && $_SERVER['REQUEST_METHOD'] === 'POST'

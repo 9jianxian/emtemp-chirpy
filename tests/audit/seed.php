@@ -62,6 +62,33 @@ $options = array_replace($options, [
     'nonce_templet'=>'chirpy-emlog', 'language'=>'zh_CN', 'index_lognum'=>$config['paginate'],
     'active_plugins'=>'', 'widget_title'=>'', 'widgets1'=>'', 'apikey'=>'', 'footer_info'=>''
 ]);
+if (!empty($site['browsingOnly'])) {
+    $options['active_plugins'] = serialize(['tpl_options/tpl_options.php']);
+    $options['isfullsearch'] = 'y';
+    $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
+    foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',
+        'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
+        $setting = serialize($value);
+        $stmt->bind_param('ss',$name,$setting);
+        $stmt->execute();
+    }
+    $db->query("INSERT INTO audit_navi (id,naviname,url,taxis,pid,type,type_id,hide,newtab) VALUES
+        (1,'首页','',1,0,1,0,'n','n'), (2,'文集','',2,0,4,1,'n','n'), (3,'专题','#',3,0,0,0,'n','n'),
+        (4,'标签','?chirpy=tags',1,3,0,0,'n','n'), (5,'作者简介','',4,0,5,320,'n','n'),
+        (6,'隐藏项','?chirpy=archives',5,0,0,0,'y','n'), (7,'友链','https://example.org/',6,0,0,0,'n','y')");
+    $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,author,sortid,hide,checked,type,password,tags) VALUES
+        (301,'很久以前',100,'旧文章','','1',2,'n','y','blog','',''),
+        (302,'搜索演示 一',1609459201,'正文独有词','','1',2,'n','y','blog','','80'),
+        (303,'搜索演示 二',1609459202,'普通正文','','1',2,'n','y','blog','','80'),
+        (304,'搜索演示 三',1609459203,'普通正文','','1',2,'n','y','blog','','80'),
+        (305,'搜索演示 四',1609459204,'绝密正文','保密内容','1',2,'n','y','blog','x','80'),
+        (306,'搜索演示 其他分类',1609459205,'普通正文','','1',3,'n','y','blog','',''),
+        (307,'搜索演示 草稿',1609459206,'','','1',2,'y','y','blog','',''),
+        (308,'搜索演示 定时',4102444800,'','','1',2,'n','y','blog','',''),
+        (309,'搜索演示 待审核',1609459207,'','','1',2,'n','n','blog','',''),
+        (320,'个人简介',1609459210,'独立页面内容','','1',0,'n','y','page','','')");
+    $db->query("INSERT INTO audit_tag (tid,tagname,gid) VALUES (80,'技术 C++ & C#','302,303,304,305')");
+}
 if (!empty($site['commentsOnly'])) {
     $options = array_replace($options, [
         'ischkcomment'=>'y','iscomment'=>'y','login_comment'=>'n','comment_code'=>'n','comment_paging'=>'y',

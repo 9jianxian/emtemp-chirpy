@@ -48,5 +48,28 @@ export function reference(root, source) {
     '<span class="dl">\'</span><span class="s1">Chirpy</span><span class="dl">\'</span><span class="p">;</span>\n'+
     '<span class="nx">console</span><span class="p">.</span><span class="nf">log</span><span class="p">(</span>'+
     '<span class="nx">label</span><span class="p">);</span>\n</pre></td></tr></tbody></table></code></div></div>'}});
-  return {home,header,tasks,notes,code};
+  // Keep original Liquid loops for navigation, pagination, tags and archives.
+  const tabs=fs.readdirSync(source+'/_tabs').filter(f=>f.endsWith('.md')).map(file=>{
+    const key=file.slice(0,-3);
+    const {order,icon}=parse(read('_tabs/'+file).split('---\n')[1]);
+    return {url:'/'+key+'/',order,icon,title:site.data.locales[site.lang].tabs[key]};
+  }).sort((a,b)=>a.order-b.order);
+  const nav=engine.parseAndRenderSync(read('_includes/sidebar.html').match(/<nav [\s\S]+?<\/nav>/)[0]
+    .replace('.[tab_name]','[tab_name]'),{site:{...site,tabs},page:{layout:'home'},include:{lang:site.lang}});
+  const pagination=engine.parseAndRenderSync(read('_includes/post-paginator.html'),{
+    site:{paginate_path:'/page/:num/'},paginator:{page:5,total_pages:28,previous_page:4,previous_page_path:'/page/4/',next_page_path:'/page/6/'}});
+  engine.registerFilter('date',(date,pattern)=>{
+    const [year,month,day]=date.slice(0,10).split('-');
+    return {'%Y':year,'%s':Date.parse(date)/1000,'%d':day,'/ %m':'/ '+month}[pattern];
+  });
+  const archives=engine.parseAndRenderSync(read('_layouts/archives.html').replace(/^---[\s\S]+?---/,''),
+    {site,lang:site.lang});
+  const tags=Object.fromEntries(['EMLOG','Git','JavaScript','Markdown','MySQL','PHP','写作','工具','开源','设计'].map(t=>[t,[1,2]]));
+  const tagIndex=engine.parseAndRenderSync(read('_layouts/tags.html').replace(/^---[\s\S]+?---/,''),
+    {site:{...site,tags}});
+  const search=engine.parseAndRenderSync(read('_includes/search-loader.html').match(/{% capture result_elem %}([\s\S]+?){% endcapture %}/)[1],
+    {site,include:{lang:site.lang}}).replace('{title}',posts[0].title).replace('{content}',posts[0].description)
+    .replace('{url}',posts[0].url).replace('{categories}','<div class="me-sm-4"><i class="far fa-folder fa-fw"></i>技术笔记, 开发</div>')
+    .replace('{tags}','<div><i class="fa fa-tag fa-fw"></i>写作, Markdown</div>');
+  return {home,header,tasks,notes,code,nav,pagination,archives,tagIndex,search};
 }

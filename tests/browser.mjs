@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { reference } from './reference.mjs';
 import { checkWidgets } from './widgets.mjs';
 import { checkArticle, sampleImage } from './article.mjs';
+import { checkBrowsing } from './browsing.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -55,7 +56,8 @@ async function compare(page, referenceHtml, name, selector = '#post-list') {
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const actual = PNG.sync.read(await list.screenshot({animations:'disabled', path:shots+'/'+name+'-emlog.png'}));
   await list.evaluate((node,html)=>{
-    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#post-list' : node.localName);
+    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#'+node.id : node.localName);
+    if (!parsed) throw Error('Missing reference for '+node.localName+'#'+node.id);
     node.replaceWith(parsed);
   },referenceHtml);
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
@@ -98,6 +100,7 @@ async function checkTasks(page, referenceHtml, post, mode) {
 try {
   await checkWidgets(open,host,screenshot);
   const original = reference(root,src);
+  await checkBrowsing(open,host,screenshot,compare,original);
   await checkArticle(open,host,screenshot,compare,original);
   const page = await open({width:1440,height:960});
   await page.goto(host);

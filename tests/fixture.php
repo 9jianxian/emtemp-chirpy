@@ -19,6 +19,16 @@ class User {
 class Input {
     public static function getStrVar($key) { return $GLOBALS['query'][$key] ?? ''; }
     public static function getIntVar($key) { return (int)self::getStrVar($key); }
+    public static function postIntVar($key) { return (int)self::getStrVar($key); }
+}
+class Dispatcher {
+    public static function setPath() {
+        $params = array_intersect_key($GLOBALS['query'],array_flip(['page','chirpy','sort','tag','post','record','keyword','author']));
+        return $params ? '/?' . http_build_query($params) : '/';
+    }
+}
+class Navi_Model {
+    const navitype_home=1, navitype_t=2, navitype_admin=3, navitype_sort=4, navitype_page=5;
 }
 class View {
     public static function getView($name, $ext = '.php') { return TEMPLATE_PATH . $name . $ext; }
@@ -62,12 +72,27 @@ class Option {
 class Url {
     public static function log($id) { return BLOG_URL . '?post=' . $id; }
     public static function sort($id) { return BLOG_URL . '?sort=' . $id; }
-    public static function tag($name) { return BLOG_URL . '?tag=' . $name; }
+    public static function tag($name,$page = null) {
+        if (isset($GLOBALS['query']['rewrite'])) return BLOG_URL.'tag/'.$name.($page ? '/page/' : '');
+        return BLOG_URL . '?tag=' . $name . ($page ? '&page=' : '');
+    }
     public static function author($id) { return BLOG_URL . '?author=' . $id; }
     public static function record($date) { return BLOG_URL . '?record=' . $date; }
     public static function comment($gid,$page,$cid) { return self::log($gid) . '&comment-page=' . $page . '#' . $cid; }
 }
 function _g($key) {
+    if ($key === 'ch_navigation') return isset($GLOBALS['query']['menu']) ? '1' : '';
+    if ($key === 'ch_icons') return "读书|fas fa-book\n专栏|bad class";
+    if ($key === 'ch_about' && isset($GLOBALS['query']['bound'])) return '9';
+    if (isset($GLOBALS['query']['profile'])) {
+        $profile = ['ch_title'=>'山间小记','ch_subtitle'=>'在代码与山水间，记录日常。','ch_intro'=>"你好 & 欢迎\n<script>不执行</script>",
+            'ch_since'=>'2021','ch_owner'=>'林间','ch_police'=>'京公网安备 11000000000000 号','ch_footnote'=>'与大家分享 <心得>',
+            'ch_wechat'=>BLOG_URL.'samples/icon.svg','ch_links'=>"作品集|https://example.org|fas fa-camera\n错误|javascript:alert(1)|fas fa-ban",
+            'ch_rss'=>'0'];
+        if (isset($profile[$key])) return $profile[$key];
+        if (in_array($key,['ch_gitee','ch_gitlab','ch_bilibili','ch_zhihu','ch_weibo','ch_telegram','ch_discord'],true))
+            return 'https://example.org/' . substr($key,3);
+    }
     if ($key === 'ch_sidebar') return isset($GLOBALS['query']['widgets']) ? '1' : '';
     return ['ch_github'=>'9jianxian','ch_email'=>'demo@example.org','ch_twitter'=>'example','ch_cc'=>'1'][$key] ?? '';
 }
@@ -110,6 +135,21 @@ class Output {
 class Cache {
     public static function getInstance() { return new self; }
     public function readCache($name) {
+        if ($name === 'navi') {
+            if (!isset($GLOBALS['query']['menu']) || isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Unexpected navigation read');
+            if ($GLOBALS['query']['menu'] === 'empty') return [];
+            $child=['pid'=>3,'url'=>'?chirpy=archives','naviname'=>'读书'];
+            return [
+                ['type'=>1, 'url'=>'', 'naviname'=>'首页'],
+                ['type'=>4,'typeId'=>1,'url'=>Url::sort(1),'naviname'=>'技术笔记','children'=>[['sid'=>2]]],
+                ['url'=>'#','naviname'=>'专栏','childnavi'=>[$child,['url'=>'?chirpy=tags','naviname'=>'标签']]],
+                ['type'=>5,'typeId'=>9,'url'=>Url::log(9),'naviname'=>'关于'],
+                ['url'=>'https://example.org/?x=1&amp;y=2','newtab'=>'y','naviname'=>'友链'],
+                ['url'=>'javascript:alert(1)','naviname'=>'危险菜单'],
+                ['url'=>'?chirpy=tags','naviname'=>'隐藏菜单','hide'=>'y'],
+                $child
+            ];
+        }
         return [
             'user'=>[1=>['name'=>'Chirpy', 'des_orig'=>'一本关于技术与生活的笔记。']],
             'tags'=>[['tagname'=>'过期缓存标签', 'usenum'=>999]],
@@ -242,18 +282,25 @@ if (isset($query['sources'])) {
 $lognum = 47;
 $page = (int)($query['page'] ?? 1);
 $total_pages = 10;
-$pageurl = BLOG_URL . '?page=';
+$pageurl = BLOG_URL . (isset($query['rewrite']) ? 'page/' : '?page=');
 if (isset($query['keyword'])) {
     $keyword = $query['keyword'];
-    if ($keyword === 'none') $logs = [];
+    $sid = (int)($query['sid'] ?? 0);
+    if ($keyword === 'only') $logs = [$logs[0]];
+    if ($keyword === 'none') { $logs = []; $lognum = 0; $total_pages=0; }
     if ($keyword === 'escape') {
         $logs[0]['log_title'] = '&lt;img src=x onerror=alert(1)&gt;';
         $logs[0]['excerpt'] = '`<img src=x onerror=alert(1)>`';
     }
 }
-if (isset($query['sort'])) $sortName = '技术笔记';
+if (isset($query['sort'])) { $sortid = (int)$query['sort']; $sortName = $sortid === 2 ? '开发' : '技术笔记'; $pageurl = Url::sort($sortid).'&page='; }
 if (isset($query['tag'])) { $tag_detail = []; $tag = $query['tag']; }
-if (isset($query['record'])) $record = $query['record'];
+if (isset($query['record'])) { $record = $query['record']; $pageurl = Url::record($record).'&page='; }
+if (isset($query['author'])) { $author_name = '林间'; $pageurl = Url::author((int)$query['author']).'&page='; }
+if (isset($query['many'])) $total_pages = 28;
+if (isset($query['archivecase'])) {
+    for ($idx=0;$idx<120;$idx++) $logs[] = ['gid'=>50+$idx,'title'=>'历史记录 '.$idx,'date'=>strtotime('2025-11-01')-86400*16*$idx];
+}
 if (isset($query['missing'])) { require View::getView('404'); exit; }
 if (isset($query['uc'])) { $routerPath = $query['uc']; require View::getView('user'); exit; }
 if (isset($query['pw'])) { $logid = 8; require View::getView('pw'); exit; }

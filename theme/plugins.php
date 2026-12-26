@@ -25,3 +25,27 @@ if (empty($emHooks['article_content_echo'])) {
 } else {
     array_unshift($emHooks['article_content_echo'], 'chirpy_render_markdown');
 }
+
+// Read settings only on editor actions. Normal visits never write edit history.
+function chirpy_watch_edit()
+{
+    if (!function_exists('_g') || (string)_g('ch_updates') !== '1') return;
+    require_once View::getView('updates');
+    ChirpyUpdates::before((int)Input::postIntVar('as_logid'));
+}
+
+function chirpy_save_edit($id)
+{
+    if (class_exists('ChirpyUpdates', false)) ChirpyUpdates::after((int)$id);
+}
+
+function chirpy_remove_edit($id)
+{
+    if (!function_exists('_g') || (string)_g('ch_updates') !== '1') return;
+    require_once View::getView('updates');
+    ChirpyUpdates::forget((int)$id);
+}
+
+addAction('pre_save_log', 'chirpy_watch_edit');
+addAction('save_log', 'chirpy_save_edit');
+addAction('del_log', 'chirpy_remove_edit');
