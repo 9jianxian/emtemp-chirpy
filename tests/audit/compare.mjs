@@ -10,8 +10,11 @@ const views=[
   ['dark',1440,960,'dark'],['mobile-dark',390,844,'dark'],['tablet',820,1180,'light'],
   ['compact',320,640,'light'],['landscape',844,390,'dark'],['wide',1920,1080,'light']
 ];
-const filters=new Set(['home','baseline','typography']);
+const filters=new Set(['home','baseline','typography','guide']);
 const regions={
+  guide:{tip:'.prompt-tip',info:'.prompt-info',warning:'.prompt-warning',danger:'.prompt-danger',
+    quote:'main .content > blockquote:nth-of-type(5)',details:'main details',keyboard:'main p:has(kbd)',
+    definitions:'main dl',video:'main video',audio:'main audio',frame:'main iframe'},
   home:{cards:'#post-list',pinned:'#post-list article:first-child'},
   categories:{list:'main .content'},tags:{list:'#tags'},archives:{list:'#archives'},
   baseline:{tasks:'.content .task-list',code:'.content .highlighter-rouge:has(.code-header)',table:'.content .table-wrapper',
@@ -28,7 +31,8 @@ function routes(posts) {
     ['categories','/categories/','/?chirpy=categories'],['parent','/categories/blogging/','/?sort=1'],
     ['category','/categories/demo/','/?sort=2'],['tags','/tags/','/?chirpy=tags'],
     ['tag','/tags/typography/','/?tag=typography'],['archives','/archives/','/?chirpy=archives'],
-    ['about','/about/','/?chirpy=about'],['missing','/404.html','/?post=99999']
+    ['about','/about/','/?chirpy=about'],['missing','/404.html','/?post=99999'],
+    ['guide','/guide/','/?post=800']
   ];
 }
 
@@ -105,7 +109,7 @@ async function load(browser,url,view,id,name,result) {
   for (let i=0;i<first.data.length;i+=4)
     if (first.data.readUInt32LE(i)!==repeat.data.readUInt32LE(i)) values.repeatPixels++;
   if(mode==='desktop'||mode==='mobile') {
-    if(['baseline','typography'].includes(id)) {
+    if(['baseline','typography','guide'].includes(id)) {
       // A hidden dark-mode alternative may never be requested by native lazy loading.
       const visible=page.locator('main img:visible');
       for(const img of await visible.all()) {
@@ -123,7 +127,12 @@ async function load(browser,url,view,id,name,result) {
     }
     for(const [part,selector] of Object.entries(regions[id]||{})) {
       const el=page.locator(selector).first();
+      if (id==='guide') assert(await el.isVisible(),name+' guide: '+part);
       if(await el.isVisible()) await snap(part,el);
+    }
+    if (id==='guide') {
+      await page.locator('main details summary').click();
+      await snap('expanded',page.locator('main details[open]'));
     }
   }
   if (mode==='mobile' && ['baseline','typography'].includes(id)) {
@@ -162,7 +171,7 @@ export async function compare({urls,site,core,version,result}) {
   const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
   const browser=await chromium.launch({executablePath,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
   const report={version,upstream:site.lock,core,browser:browser.version(),views,
-    inputs:site.posts.map(({slug,hash})=>({slug,hash})),records:[]};
+    inputs:[...site.posts,...site.guides].map(({slug,hash})=>({slug,hash})),records:[]};
   try {
     for(const view of views) for(const [id,...paths] of routes(site.posts)) {
       const mode=view[0];
@@ -196,6 +205,16 @@ export async function compare({urls,site,core,version,result}) {
 function review({jekyll:a,emlog:b,shots}) {
   const differs=(x,y)=>JSON.stringify(x)!==JSON.stringify(y);
   const notes=[];
+  if(a.components && b.components) {
+    for (const [name,first] of Object.entries(a.components)) {
+      const second=b.components[name];
+      if (!first || !second) continue;
+      const changes=Object.keys(first).filter(k=>k!=='top' && first[k]!==second[k]);
+      if (changes.length) notes.push('组件属性 · '+name+' 需检查 '+changes.join('、'));
+      else if (first.top!==second.top) notes.push('纵向位置 · '+name+' 的尺寸和样式相同，起点相差 '+Math.abs(first.top-second.top).toFixed(2)+' px');
+      else if (shots[name]?.pixels) notes.push('像素待核 · '+name+' 的位置、尺寸和采样样式相同，检查文字、图标及栅格化');
+    }
+  }
   if (a.repeatPixels||b.repeatPixels)
     notes.push('渲染时序 · 同页再次截图有变化，原版 '+a.repeatPixels+' 像素，移植版 '+b.repeatPixels+' 像素');
   if (differs(a.contacts,b.contacts)||a.footer!==b.footer||a.article?.comments!==b.article?.comments)

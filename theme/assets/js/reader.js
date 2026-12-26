@@ -6,6 +6,19 @@
   const desktop = matchMedia('(min-width:1200px)');
   const toc = $('#toc-wrapper');
   const popup = $('#toc-popup');
+  // Keep the original position until the floating control overlaps an action.
+  const back = $('#back-to-top');
+  if (back && 'IntersectionObserver' in window) {
+    const visible = new Set();
+    const observe = new IntersectionObserver(entries=>{
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target);
+        else visible.delete(entry.target);
+      }
+      back.classList.toggle('ch-over-actions',visible.size>0);
+    },{rootMargin:'0px 0px -1px'});
+    for (const target of document.querySelectorAll('.post-navigation, .share-wrapper')) observe.observe(target);
+  }
   const qrURL = new URL('../lib/qr.js',document.currentScript.src);
   const headings = [...content.querySelectorAll('h2,h3,h4,h5,h6')];
   const targetByHash = () => {

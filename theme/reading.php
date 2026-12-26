@@ -3,11 +3,14 @@ if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
 // A cover can be used on both the list and the article. Never run article
 // filters or fetch a missing row to obtain a card image.
-function ch_first_image($source)
+function ch_first_image($source, $rendered = null)
 {
     if ($source === '' || (strpos($source, '![') === false && stripos($source, '<img') === false)) return '';
-    require_once View::getView('markdown');
-    $html = (new \Chirpy\Markdown\Renderer())->text($source);
+    if ($rendered === null) {
+        require_once View::getView('markdown');
+        $rendered = (new \Chirpy\Markdown\Renderer())->text($source);
+    }
+    $html = $rendered;
     if (stripos($html, '<img') === false) return '';
     $doc = new DOMDocument();
     $doc->loadHTML('<meta charset="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -19,13 +22,13 @@ function ch_first_image($source)
     return '';
 }
 
-function ch_cover($row)
+function ch_cover($row, $rendered = null)
 {
     $src = (string)($row['log_cover'] ?? '');
     $fields = $row['fields'] ?? [];
     if ((string)($row['password'] ?? '') !== '') return [$src, '', ''];
     if ($src === '' && ch_option('first_image') === '1') {
-        $src = ch_first_image($row['content_raw'] ?? $row['content'] ?? '');
+        $src = ch_first_image($row['content_raw'] ?? $row['content'] ?? '', $rendered);
     }
     if ($src === '') return ['', '', ''];
     $attrs = '';

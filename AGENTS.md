@@ -36,6 +36,8 @@
 | 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
 | 整站差异审计 | [独立构建](tests/audit/prepare.mjs)、[临时站点](tests/audit/run.mjs)、[测量](tests/audit/compare.mjs)、[审计说明](docs/AUDIT.md) | 原版使用 Jekyll 生产构建，移植版运行真实 EMLOG。禁止混用两边生成的 CSS、JS、HTML |
 
+正文组件和资源按需加载的用例见 [复杂正文](tests/complex.mjs)、[性能基线](tests/performance.mjs)与[双站对照](tests/audit/compare.mjs)。新增样本需分别保存两端原始输入，保留可见内容一致的样本和直接迁入上游原文的样本。
+
 ## 渲染与数据边界
 
 1. 运行时 PHP 保持 7.4 语法兼容。主题 PHP 文件检查 `EMLOG_ROOT`，包含文件使用 `View::getView()`。请求参数经 `Input` 读取，搜索接口使用 `Output::ok()`。CLI 测试只允许命令行运行。
@@ -53,12 +55,15 @@
 13. 从正文取封面和记住阅读位置默认关闭，禁止对密码文章提取首图或保存进度。列表只用已有原文，不回查单篇。进度仅保存在浏览器本地，锚点和浏览器历史优先。切换深浅主题后，封面、灯箱和失败回退保持一致。
 14. 调整上游交互只在构建临时目录做唯一匹配替换。微信、微博、QQ、QQ 空间、系统分享各自独立，默认关闭。测试使用模拟分享接口，不能实际发送。
 
+15. 提示框只在 Parsedown 引用结构内识别首行标记，保留普通引用、嵌套、转义和代码。正文摘要和首图可以复用同一行的解析结果。禁止跨文章共享有状态的解析器、把手写摘要作为封面来源或让 Mermaid 图表源码进入摘要。
+16. 图表放大、音视频倍速单独配置，默认关闭。只为对应内容加载资源。保留浏览器原生控件和作者指定的媒体权限。自动化用本地占位内容。变动加载条件时核对空页面、纯文本、仅图表、含图、长目录和混合页面，保留未使用资源的反向断言。
+
 ## 同步和验证
 
 - 复现当前版本用 `npm test`。跟进上游时先用 `npm run check`，需要更新时再运行 `npm run sync`。检查锁文件差异，记录旧提交和新提交。只改本地适配时保留原锁文件。
 - 上游入口校验、模板匹配、依赖版本或像素测试失败时，先定位上游变化。禁止通过跳过测试、放宽阈值、让参考页面读取待测结果或只改哈希值来消除失败。
 - 修改 PHP、模板、构建或交互时，补覆盖该行为的测试并执行 `npm test`。涉及 Markdown 或数据权限时，还要验证解压后的安装包和 PHP 7.4 兼容性。纯文档修改检查相对链接、命令、版本记录和 `git diff --check`。
-- 核对 53 组组件对照及相关交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。改动搜索、列表、左侧导航、编辑记录或阅读设置时另行执行 `npm run audit:compare -- --browsing-only`。阅读交互用 `npm run test:engines` 补测 Firefox 与 WebKit。只在隔离临时站验证表单和编辑保存，禁止向个人站点或外部服务提交测试内容。
+- 核对 86 组组件对照及相关交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。改动搜索、列表、左侧导航、编辑记录或阅读设置时另行执行 `npm run audit:compare -- --browsing-only`。阅读交互用 `npm run test:engines` 补测 Firefox 与 WebKit。只在隔离临时站验证表单和编辑保存，禁止向个人站点或外部服务提交测试内容。
 - 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
 - 整站对照运行 `npm run audit`。将已测事实、归因推断和未测范围分开写。保留原始尺寸，不能用单一的全页相似度替代功能验证。`npm test` 的组件对比与双站报告分别记录。
 

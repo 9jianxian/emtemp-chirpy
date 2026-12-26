@@ -9,6 +9,8 @@ import { checkWidgets } from './widgets.mjs';
 import { checkArticle, sampleImage } from './article.mjs';
 import { checkBrowsing } from './browsing.mjs';
 import { checkReading, checkEngine } from './reading.mjs';
+import { checkComplex, checkEmbeds } from './complex.mjs';
+import { checkPerformance } from './performance.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -36,6 +38,9 @@ async function open(viewport, scale=1, hasTouch=false) {
   page.on('console',e=>{if(e.type()==='error') console.error(e.text())});
   await page.route('**/*',async route=>{
     const url = new URL(route.request().url());
+    // WebKit's native media controls create same-origin blob URLs for their icons.
+    if (engine==='webkit' && url.protocol==='blob:' && url.origin===new URL(host).origin &&
+        ['image','xhr'].includes(route.request().resourceType())) return route.continue();
     if (url.href.startsWith(host+'samples/')) {
       const name=url.pathname.split('/').pop().split('.')[0];
       if (name==='broken') return route.fulfill({body:'',contentType:'image/svg+xml'});
@@ -105,10 +110,16 @@ async function checkTasks(page, referenceHtml, post, mode) {
 try {
   if (engine!=='chromium') {
     await checkEngine(open,host,engine);
+    await checkEmbeds(open,host);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='perf') {
+    await checkPerformance(open,host,root);
     assert.deepEqual(errors,[]);
   } else {
     const original = reference(root,src);
+    await checkComplex(open,host,screenshot,compare,src);
     await checkReading(open,host,screenshot,compare,original);
+    if (!process.argv[3]) await checkPerformance(open,host,root);
     if (!process.argv[3]) await checkExisting(original);
     assert.deepEqual(errors,[]);
   }

@@ -68,6 +68,7 @@ if (!empty($site['browsingOnly'])) {
     $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
     foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',
         'ch_progress'=>'1','ch_resume'=>'1','ch_first_image'=>'1','ch_share_wechat'=>'1','ch_toc_depth'=>'3',
+        'ch_playback'=>'1','ch_diagram_zoom'=>'1',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);
@@ -87,7 +88,13 @@ if (!empty($site['browsingOnly'])) {
 #### 细节
 
 旧文章','','1',2,'n','y','blog','',''),
-        (302,'搜索演示 一',1609459201,'正文独有词','','1',2,'n','y','blog','','80'),
+        (302,'搜索演示 一',1609459201,'```mermaid
+graph LR
+A --> B
+```
+
+> [!TIP]
+> 正文独有词','','1',2,'n','y','blog','','80'),
         (303,'搜索演示 二',1609459202,'普通正文','','1',2,'n','y','blog','','80'),
         (304,'搜索演示 三',1609459203,'普通正文','','1',2,'n','y','blog','','80'),
         (305,'搜索演示 四',1609459204,'绝密正文','保密内容','1',2,'n','y','blog','x','80'),
@@ -148,6 +155,15 @@ $db->query("INSERT INTO audit_user (uid,username,nickname,role,create_time,updat
 $db->query("INSERT INTO audit_sort (sid,sortname,pid,description) VALUES
     (1,'Blogging',0,''),(2,'Demo',1,''),(3,'Tutorial',1,'')");
 $tags = [];
+$guide = file_get_contents(__DIR__.'/guide-emlog.md');
+if (hash('sha256',$guide) !== $site['guides'][1]['hash']) throw new RuntimeException('Rebuild the audit fixtures');
+$stmt = $db->prepare("INSERT INTO audit_blog (gid,title,date,content,excerpt,author,sortid,hide,checked,type)
+    VALUES (800,'组件手册',1609459201,?,'',1,0,'n','y','page')");
+$stmt->bind_param('s',$guide);
+$stmt->execute();
+if ($db->query('SELECT content FROM audit_blog WHERE gid=800')->fetch_row()[0] !== $guide) {
+    throw new RuntimeException('Standalone page body mismatch');
+}
 $stmt = $db->prepare('INSERT INTO audit_blog (gid,title,date,content,excerpt,cover,sortid,top,tags)
     VALUES (?,?,?,?,?,?,?,?,?)');
 foreach ($site['posts'] as $p) {

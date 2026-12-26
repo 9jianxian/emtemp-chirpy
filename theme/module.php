@@ -21,20 +21,50 @@ function ch_text($html, $limit = 200)
     return mb_strlen($text, 'UTF-8') > $limit ? mb_substr($text, 0, $limit - 3, 'UTF-8') . '...' : $text;
 }
 
-function ch_summary($row)
+// Plain text for article descriptions and cards. Prefer prose to standalone
+// code, tables and display math. Keep inline examples and literal brackets.
+function ch_preview_text($html, $limit = 200)
 {
+    $fallback = '';
+    $html = preg_replace('~<(script|style|iframe|audio|video|svg)\b[^>]*>.*?</\1\s*>~is', ' ', $html);
+    $html = preg_replace_callback(
+        '~<code\b[^>]*>.*?</code>(*SKIP)(*F)|<(pre|table)\b[^>]*>.*?</\1>|<img\b[^>]*>|\$\$.*?\$\$~is',
+        static function ($m) use (&$fallback) {
+            if ($fallback !== '' || strpos($m[0], 'language-mermaid') !== false) return ' ';
+            if (stripos($m[0], '<img') === 0) {
+                if (preg_match('~\salt=(["\x27])(.*?)\1~is', $m[0], $alt)) $fallback = $alt[2];
+            } else {
+                $fallback = $m[0];
+            }
+            return ' ';
+        }, $html
+    ) ?? $html;
+    // Keep shortcode-like literals in code, never replay article hooks on a list.
+    $html = preg_replace('~<code\b[^>]*>.*?</code>(*SKIP)(*F)|\[/?[a-z][\w-]*(?:[ =][^\]\r\n]*)?\]~is', '', $html);
+    $text = ch_text($html, PHP_INT_MAX);
+    if ($text === '') $text = ch_text($fallback, PHP_INT_MAX);
+    if (mb_strlen($text, 'UTF-8') <= $limit) return $text;
+    $prefix = mb_substr($text, 0, $limit - 3, 'UTF-8');
+    if (preg_match('/[a-z0-9]/i', mb_substr($text, $limit - 3, 1, 'UTF-8'))) {
+        $prefix = preg_replace('/\s+[a-z0-9]{1,16}$/i', '', $prefix);
+    }
+    return rtrim($prefix, " \t\n\r,.;:") . '...';
+}
+
+function ch_summary($row, &$renderedBody = null)
+{
+    $renderedBody = null;
     // getLogsForHome keeps the raw body even when EMLOG masks the excerpt.
     if ((string)($row['password'] ?? '') !== '') return '此文章受密码保护。';
     $source = $row['excerpt_raw'] ?? $row['excerpt'] ?? '';
-    if (trim($source) === '') $source = $row['content_raw'] ?? $row['content'] ?? '';
+    $useBody = trim($source) === '';
+    if ($useBody) $source = $row['content_raw'] ?? $row['content'] ?? '';
     if ($source === '') return '';
 
     require_once View::getView('markdown');
     $html = (new \Chirpy\Markdown\Renderer())->text($source);
-    // Strip plugin shortcode tags only after Markdown has resolved links and tasks.
-    // Keep bracketed code examples intact and never run article hooks for a card.
-    $html = preg_replace('~<code\b[^>]*>.*?</code>(*SKIP)(*F)|\[/?[a-z][\w-]*(?:[ =][^\]\r\n]*)?\]~is', '', $html);
-    return ch_text($html);
+    if ($useBody) $renderedBody = $html;
+    return ch_preview_text($html);
 }
 
 function ch_categories($sorts, $sid)
@@ -77,12 +107,14 @@ function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
 {
     $cards = [];
     foreach ($logs as $row) {
-        [$image, $caption, $attrs] = $covers ? ch_cover($row) : ['', '', ''];
+        $rendered = null;
+        $summary = $withSummary ? ch_summary($row, $rendered) : '';
+        [$image, $caption, $attrs] = $covers ? ch_cover($row, $rendered) : ['', '', ''];
         $cards[] = [
             'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$image,
             'image_attrs'=>$attrs, 'alt'=>$caption !== '' ? $caption : $row['log_title'],
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
-            'summary'=>$withSummary ? ch_summary($row) : '',
+            'summary'=>$summary,
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
             'gid'=>(int)$row['gid'], 'tagIds'=>ch_tag_ids($row['tags'] ?? '')
         ];
@@ -289,12 +321,12 @@ function ch_render($kind, $data)
     $progress = $resume = false;
     if ($kind === 'post') {
         $raw = $data['logData'] ?? [];
-        [$image, $caption, $imageAttrs] = ch_cover($raw + $data);
+        [$image, $caption, $imageAttrs] = ch_cover($raw + $data, $data['log_content'] ?? null);
         $progress = ch_option('progress') === '1';
         $resume = ch_option('resume') === '1' && (string)($raw['password'] ?? '') === '' && (string)($data['password'] ?? '') === ''
             && ($raw['hide'] ?? 'n') === 'n' && ($raw['checked'] ?? 'y') === 'y' && (int)$data['date'] <= time();
     }
-    $description = $isArticle ? ch_text($data['excerpt'] ?? '', 300) : '';
+    $description = $isArticle ? ch_preview_text($data['excerpt'] ?? '', 300) : '';
     $metaDescription = $data['site_description'] ?? $tagline;
     $keywords = $data['site_key'] ?? '';
     $logData = $isArticle ? ($data['logData'] ?? []) : [];
@@ -380,10 +412,17 @@ function ch_render($kind, $data)
         || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive);
     if ($empty) $pages = 1;
     $toc = $kind === 'post' ? ch_toc_depth($body, $data['fields'] ?? []) : 0;
-    $prismPacks = $isArticle ? ch_prism_packs($body) : [];
-    $mermaid = $prismPacks && strpos($body, 'language-mermaid') !== false;
-    $math = $isArticle && (strpos($body, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $body)
-        || strpos($body, '\\(') !== false || strpos($body, '\\[') !== false);
+    $mermaid = $isArticle && strpos($body, 'language-mermaid') !== false;
+    $zoom = $mermaid && ch_option('diagram_zoom') === '1';
+    $playback = $isArticle && ch_option('playback') === '1' && preg_match('~<(?:audio|video)\b[^>]*\scontrols\b~i', $body);
+    $codeBody = $mermaid ? preg_replace('~<pre\b[^>]*>\s*<code class="language-mermaid">.*?</code>\s*</pre>~is', '', $body) : $body;
+    $prismPacks = $isArticle ? ch_prism_packs($codeBody ?? $body) : [];
+    $math = false;
+    if ($isArticle && strpbrk($body, '$\\') !== false) {
+        $prose = preg_replace('~<(pre|code|script|style)\b[^>]*>.*?</\1>~is', '', $body) ?? $body;
+        $math = strpos($prose, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $prose)
+            || strpos($prose, '\\(') !== false || strpos($prose, '\\[') !== false;
+    }
     $tabs = $config['tabs'];
     foreach ($tabs as &$tab) {
         $key = $tab['key'];
@@ -410,5 +449,8 @@ function ch_render($kind, $data)
             : array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
     }
     unset($catalog);
+    $lightbox = ($kind === 'post' && $image !== '') || stripos($body, '<img') !== false
+        || strpos($body, 'popup') !== false || strpos($widgetHtml, 'popup') !== false;
+    $clipboard = $prismPacks || strpos($body, 'code-header') !== false || strpos($widgetHtml, 'code-header') !== false;
     require View::getView('views/' . $view);
 }

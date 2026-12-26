@@ -13,11 +13,25 @@ final class Renderer extends ParsedownExtended
     {
         parent::__construct();
         $this->setBreaksEnabled(true);
-        // Chirpy handles alerts, diagrams, headings and TOC in the browser.
+        // Keep Parsedown's quote and list structure. Map only explicit markers.
         $this->config()->set([
             'alerts' => false, 'diagrams' => false, 'toc' => false,
             'headings.auto_anchors' => false, 'lists.tasks' => false, 'math' => true,
         ]);
+    }
+
+    protected function blockQuote($line)
+    {
+        $block = parent::blockQuote($line);
+        $first = $block['element']['handler']['argument'][0] ?? '';
+        if (!preg_match('/^\[!(TIP|NOTE|IMPORTANT|WARNING|CAUTION)\](?:[ \t]+|$)/i', $first, $m)) {
+            return $block;
+        }
+        $types = ['TIP'=>'tip', 'NOTE'=>'info', 'IMPORTANT'=>'info', 'WARNING'=>'warning', 'CAUTION'=>'danger'];
+        $block['element']['attributes']['class'] = 'prompt-' . $types[strtoupper($m[1])];
+        $text = substr($first, strlen($m[0]));
+        $block['element']['handler']['argument'] = $text === '' ? [] : [$text];
+        return $block;
     }
 
     protected function blockListComplete(array $block)

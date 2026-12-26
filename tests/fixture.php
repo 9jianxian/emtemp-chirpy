@@ -31,7 +31,11 @@ class Navi_Model {
     const navitype_home=1, navitype_t=2, navitype_admin=3, navitype_sort=4, navitype_page=5;
 }
 class View {
-    public static function getView($name, $ext = '.php') { return TEMPLATE_PATH . $name . $ext; }
+    public static $markdownLoads = 0;
+    public static function getView($name, $ext = '.php') {
+        if ($name === 'markdown') self::$markdownLoads++;
+        return TEMPLATE_PATH . $name . $ext;
+    }
 }
 class Option {
     public static function getWidgetTitle() {
@@ -82,6 +86,8 @@ class Url {
 }
 function _g($key) {
     $q = $GLOBALS['query'];
+    if ($key === 'ch_diagram_zoom') return isset($q['zoom']) ? '1' : '0';
+    if ($key === 'ch_playback') return isset($q['speed']) ? '1' : '0';
     if ($key === 'ch_toc_depth') return $q['depth'] ?? '';
     if ($key === 'ch_cc' && isset($q['noCC'])) return '0';
     if (isset($q['reader']) && in_array($key,['ch_resume','ch_progress','ch_first_image'],true)) return '1';
@@ -260,6 +266,29 @@ if (isset($query['untagged'])) {
 }
 $published = $logs;
 if (isset($query['fixture'])) exit(json_encode($logs));
+if (isset($query['benchmark'])) {
+    foreach (['module','navigation','reading'] as $view) require_once View::getView($view);
+    $sample = file_get_contents(__DIR__.'/reading.md');
+    $rows = array_fill(0,20,$logs[0]);
+    foreach ($rows as $id=>&$row) {
+        $row['excerpt']='';
+        $row['content']=$id."\n\n".$sample;
+    }
+    unset($row);
+    $stats=[];
+    foreach (['titles'=>[false,false],'text'=>[true,false],'withImage'=>[true,true]] as $name=>$flags) {
+        $times=[];
+        for ($round=0;$round<=7;$round++) {
+            View::$markdownLoads=0;
+            $start=hrtime(true);
+            $cards=ch_cards($rows,[],...$flags);
+            if ($round) $times[]=(hrtime(true)-$start)/1000000;
+        }
+        sort($times);
+        $stats[$name]=['ms'=>round($times[3],2),'rendererLoads'=>View::$markdownLoads,'images'=>count(array_filter(array_column($cards,'image')))];
+    }
+    exit(json_encode($stats));
+}
 if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-512x512.png';
 if (isset($query['media'])) {
     $logs[0]['log_cover'] = BLOG_URL.'samples/landscape.svg';
@@ -288,6 +317,19 @@ if (isset($query['summaries']) || ($query['keyword'] ?? '') === 'summaries') {
     $logs[3]['excerpt'] = '0';
     $logs[4]['excerpt'] = '';
     $logs[4]['content'] = '**' . str_repeat('汉', 210) . '**';
+}
+if (isset($query['complexCards'])) {
+    $sources = [
+        "> [!TIP]\n> **排版**与 `[!TIP]` 示例。",
+        "```mermaid\ngraph LR\nA --> B\n```\n\n> [!WARNING]\n> 记得备份。",
+        "```js\nconst x=42;\n```\n\n\$\$A=B\$\$\n\n正文内容。",
+        "![图片](/blog/samples/portrait.svg)\n\n|甲|乙|\n|---|---|\n|单元|格|\n\n表格说明。",
+        "```mermaid\ngraph LR\nA --> B\n```"
+    ];
+    foreach ($sources as $i=>$source) {
+        $logs[$i]['excerpt'] = $i === 0 ? $source : '';
+        $logs[$i]['content'] = $i === 0 ? 'unused-body' : $source;
+    }
 }
 if (isset($query['sources'])) {
     $logs[0]['excerpt_raw'] = '==原始摘要==';
@@ -425,6 +467,15 @@ if (isset($query['extended'])) $content_raw = <<<'MD'
 [^1]: 脚注内容
 MD;
 if (isset($query['components'])) $content_raw = file_get_contents(__DIR__ . '/article.md');
+if (isset($query['complex'])) $content_raw = file_get_contents(__DIR__.'/complex.md');
+if (isset($query['guide'])) $content_raw = file_get_contents(__DIR__.'/audit/guide-emlog.md');
+if (isset($query['justDiagram'])) $content_raw = "```mermaid\ngraph LR\nA-->B\n```";
+if (isset($query['literalMath'])) $content_raw = '`$$x$$`';
+if (isset($query['headings'])) {
+    $content_raw = '';
+    for ($i=1;$i<=160;$i++) $content_raw .= "\n\n## 第 ".$i." 节\n\n".str_repeat('长文排版与锚点。',10);
+}
+if (isset($query['longTitle'])) $log_title = str_repeat('LongTitle中文MixedWord',12);
 if (isset($query['banner'])) {
     $log_cover = BLOG_URL . 'samples/landscape.svg';
     $fields = ['chirpy_cover_caption'=>$query['banner']];

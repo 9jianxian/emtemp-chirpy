@@ -193,7 +193,26 @@ export function compile(src, out, version) {
       return parts.map(key=>'{% include ' + key + '.html lang=lang %}').join('\n') +
         (area === 'tail' && (isPost || name === 'page') ? "<?php require View::getView('comments'); ?>" : '');
     });
-    const html = render(shell, {page,layout:{layout:'default'}, content:body});
+    let html = render(shell, {page,layout:{layout:'default'}, content:body});
+    if (isPost || name === 'page') {
+      // Keep the original asset paths and ordering. A new upstream tag must be reviewed.
+      const gate = (file, condition) => {
+        const url = path + file.slice(1);
+        const tag = file.endsWith('.css') ? '<link rel="stylesheet" href="' + url + '">' :
+          '<script defer src="' + url + '"></script>';
+        html = once(html, tag, '<?php if (' + condition + '): ?>' + tag + '<?php endif; ?>');
+      };
+      for (const type of ['css','js']) {
+        if (isPost) gate(origin.toc[type], '$toc');
+        gate(origin.glightbox[type], '$lightbox');
+      }
+      gate(origin.clipboard.js, '$clipboard');
+      const bundle = '<script defer src="'+path+'assets/js/emlog.js"></script>';
+      const extras = [['$zoom','diagram'],['$playback','playback']].map(([condition,file])=>
+        '\n    <?php if (' + condition + '): ?><link rel="stylesheet" href="' + path +
+        'assets/css/'+file+'.css"><script defer src="' + path + 'assets/js/'+file+'.js"></script><?php endif; ?>');
+      html = once(html,bundle,bundle + extras.join(''));
+    }
     writeView(name, html);
   }
   const math = render(strip(read('assets/js/data/mathjax.js')));

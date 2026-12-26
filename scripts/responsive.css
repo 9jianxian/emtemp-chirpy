@@ -22,10 +22,18 @@ article .ch-img-error::before {
 }
 article .preview-img.ch-img-error { display: flex; }
 @media (max-width: 991.98px) {
+  #search-results { max-height: var(--ch-search-height,none); overflow-y: auto; overscroll-behavior-y: contain; }
+  #sidebar .sidebar-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  #back-to-top { margin-bottom: env(safe-area-inset-bottom); }
+  #search-input:focus { font-size: max(1rem,16px); }
   html:has(body[sidebar-display]), body[sidebar-display] { overflow: hidden; }
   #sidebar { height: 100dvh; overscroll-behavior: contain; }
   #topbar-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+main article > .dynamic-title, #post-list .card-title, .post-preview .card-text, .post-navigation a {
+  overflow-wrap: anywhere;
+}
+main article > .content > :is(p,ul,ol) { overflow-wrap: anywhere; }
 html:has(dialog.ch-wechat[open],#ch-widget-dialog[open],#ch-share-dialog[open]) { overflow: hidden; }
 #ch-widget-dialog, dialog.ch-wechat { max-height: 100dvh; overscroll-behavior: contain; }
 @media (prefers-reduced-motion: reduce) {

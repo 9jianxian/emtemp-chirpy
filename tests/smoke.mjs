@@ -136,6 +136,31 @@ const search = query => {
   return JSON.parse(response).data.map(row=>row.content);
 };
 assert.deepEqual(search('summaries'), summaries);
+const mixed=['排版与 [!TIP] 示例。','记得备份。','正文内容。','表格说明。',''];
+assert.deepEqual(search('x&complexCards=1'), mixed);
+for (const q of ['complexCards=1','keyword=x&complexCards=1','post=1&complexCards=1']) {
+  const html=page(q);
+  for (const line of mixed.slice(1,4)) assert(html.includes('<p>'+line+'</p>'),q+' '+line);
+  assert.doesNotMatch(html,/graph LR|单元|const x=42|unused-body/);
+}
+assert.match(page('complexCards=1&reader=1'),/samples\/portrait\.svg/);
+for (const q of ['post=9&complex=1','post=2&complex=1']) {
+  const html=page(q);
+  assert.match(html,/<blockquote class="prompt-tip">\s*<p>试试 <code>Tab/);
+  assert.match(html,/<blockquote class="prompt-info">\s*<p>第一段。<\/p>\s*<p>第二段/);
+  assert.match(html,/<p>\[!TIP\] 保留示例/);
+  assert.match(html,/<code>\[!WARNING\]<\/code>/);
+  assert.doesNotMatch(html,/assets\/(?:js|css)\/diagram\./);
+}
+for (const q of ['post=2&plain=1&zoom=1','post=9&literalMath=1','pw=1','missing=1','']) {
+  assert.doesNotMatch(page(q),/\/(?:tocbot|glightbox|clipboard|mermaid|mathjax|prism)\/|\/diagram\.(js|css)/,q);
+}
+assert.doesNotMatch(page('post=9&justDiagram=1'),/\/prism\/|\/mathjax\/|\/diagram\.(js|css)/);
+assert.match(page('post=9&justDiagram=1&zoom=1'),/\/diagram\.js/);
+assert.doesNotMatch(page('post=2&justDiagram=1&speed=1'),/\/playback\./);
+assert.doesNotMatch(page('post=9&guide=1&zoom=1'),/\/(?:diagram|playback)\./);
+assert.match(page('post=9&guide=1&speed=1'),/\/playback\.js/);
+assert.doesNotMatch(page('post=2&toc=off'),/\/tocbot\//);
 assert.deepEqual(search('foo&sources=1').slice(0,3),['原始摘要','原始正文','']);
 assert.equal(search('foo&private=1')[0], '此文章受密码保护。');
 assert.doesNotMatch(page('private=1'), /protected-(body|excerpt)/);
