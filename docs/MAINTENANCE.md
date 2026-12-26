@@ -102,6 +102,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 2. `ch_prism_packs()` 只对含 `<pre>` 的文章和页面读取 `views/prism.json`。排查缺色时检查围栏的语言名、清单、脚本加载顺序和 `applyHighlight()` 转换的 Rouge 类名。高亮前后的文本必须相同，未知语言或着色失败时保留原文。代码块标题、复制按钮、行号和长行滚动均需复测。
 3. 扩充[正文样本](../tests/article.md)与[浏览器用例](../tests/article.mjs)。保留 320 px 窄屏、深浅色、1 至 3 张推荐卡片、图注和脚注双向跳转。封面说明来自 `fields['chirpy_cover_caption']`，空值不生成说明行。脚注只移除解析器生成的额外分隔线，保留目标 ID。
 4. [参照片段](../tests/reference.mjs)使用独立的 Kramdown 和 Rouge 样本。更新时先核对 Jekyll 生产输出，尤其是任务图标后的空白。长文中同一组件截图高度相差 1 px 时，检查报告里的 `article.layout` 起点和实际高度，同时保留原图。
+5. 如果 JavaScript 示例只有个别字符边缘出现差异，核对标识符与空格的分词。浏览器对每段文字分别取整，字符串起点差 1/64 px 也可能只在某个平台上改变像素。日常测试同时比较字符串起点与整块截图，保留原始浮点值。
 
 ### 评论区排查
 

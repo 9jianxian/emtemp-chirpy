@@ -9,7 +9,7 @@
 - 修正任务图标和首字的间距、脚注分隔线及回链样式。支持独立图片下的斜体图注。文章可用自定义字段 `chirpy_cover_caption` 设置封面说明，未填写时不留空行。
 - [代码块](docs/highlights-dark.png)沿用 Chirpy 的语言标题和深浅色配色，按文章加载本地 Prism 语言包。新增 Sass、SCSS、Nginx、Dockerfile、INI、Lua、Kotlin、Dart 等支持，Vue 采用 HTML、JavaScript 和 CSS 高亮。未知语言仍可阅读和复制。
 - [桌面](docs/discussion-dark.png)与[手机](docs/discussion-mobile.png)评论区沿用 EMLOG 的评论树、权限、分页和审核。显示站内头像或昵称首字、博主与作者标识、回复对象、审核提示和验证码刷新按钮。取消回复保留草稿，手机端避免悬浮按钮遮挡表单。
-- 补充[正文组件回归](tests/article.mjs)和[原生评论专项](tests/audit/comments.mjs)，记录[双站复测](docs/COMPATIBILITY.md)。保留原有 Parsedown 渲染链及 Chirpy 7.6.0 锁定提交。
+- 补充[正文组件回归](tests/article.mjs)和[原生评论专项](tests/audit/comments.mjs)，记录[双站复测](docs/COMPATIBILITY.md)。单独检查 JavaScript 标识符后字符串的起点，避免 Linux 上的字符偏移。保留原有 Parsedown 渲染链及 Chirpy 7.6.0 锁定提交。
 
 **升级说明**　从 1.4.x 升级请完整替换模板并清理页面和静态资源缓存，无需改表或重存文章。封面说明可选，评论开关沿用站点和文章设置。
 

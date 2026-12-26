@@ -14,7 +14,7 @@
     string:'s', char:'s', 'attr-value':'s', 'template-string':'s', number:'m', function:'nf',
     operator:'o', boolean:'kc', property:'na', 'attr-name':'na', tag:'nt', builtin:'nb',
     variable:'nv', 'class-name':'nc', constant:'no', punctuation:'p', regex:'sr',
-    symbol:'ss', namespace:'nn', important:'k', inserted:'gi', deleted:'gd'
+    symbol:'ss', namespace:'nn', identifier:'nx', important:'k', inserted:'gi', deleted:'gd'
   };
 
   function applyHighlight(lines, source, language) {
@@ -24,14 +24,20 @@
     const id = names[language];
     if (id === 'plaintext' || !prism.languages[id]) return;
     try {
-      const html = prism.highlight(source,prism.languages[id],id);
+      const js = /^(javascript|typescript|jsx|tsx)$/.test(id);
+      // Rouge separates identifiers from spaces. Keeping them in one text node
+      // changes fractional glyph positions on Linux. Match only unclaimed text.
+      const grammar = js ? {
+        ...prism.languages[id], identifier:/[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/u
+      } : prism.languages[id];
+      const html = prism.highlight(source,grammar,id);
       const result = element('span');
       result.innerHTML = html;
       if (result.textContent !== source) return;
       for (const token of result.querySelectorAll('.token')) {
         const kind = token.classList[1];
         // Rouge separates JS quote delimiters from the string token.
-        if (kind === 'string' && !token.childElementCount && /^(javascript|typescript|jsx|tsx)$/.test(id)) {
+        if (kind === 'string' && !token.childElementCount && js) {
           const text = token.textContent;
           if (/^(['"])[\s\S]*\1$/.test(text)) {
             token.replaceWith(element('span','token dl',text[0]),

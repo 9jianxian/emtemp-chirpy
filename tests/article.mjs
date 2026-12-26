@@ -146,7 +146,12 @@ export async function checkArticle(open,host,screenshot,compare,reference) {
     await checkDiscussion(page,host,name,screenshot);
     if (name!=='narrow') {
       await compare(page,reference.notes,'footnotes-'+name,content+' > .footnotes');
-      await compare(page,reference.code,'javascript-'+name,content+' > div.language-js');
+      const jsBlock=content+' > div.language-js';
+      const stringOffset=()=>page.locator(jsBlock+' .s1').evaluate(el=>
+        el.getBoundingClientRect().left-el.closest('pre').getBoundingClientRect().left);
+      const actual=await stringOffset();
+      await compare(page,reference.code,'javascript-'+name,jsBlock);
+      assert.equal(actual,await stringOffset(),name+' JavaScript string offset');
     }
     await page.locator('div.language-sass').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
     await screenshot(page,'highlights-'+name);
