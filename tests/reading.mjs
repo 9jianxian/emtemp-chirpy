@@ -13,16 +13,13 @@ const photos=async page=>page.evaluate(async()=>{
   await document.fonts.ready;
 });
 
-async function tocReference(page) {
-  const src=await page.locator('script[src*="/tocbot/"]').getAttribute('src');
-  await page.evaluate(()=>tocbot.destroy());
-  await page.addScriptTag({url:src});
+async function prepareTocInputs(page) {
   await page.evaluate(()=>{
-    // Render the independent heading inputs with the bundled, upstream Tocbot.
-    const mobile=innerWidth<1200;
+    // Keep the independent headings outside the article and clip their overflow.
+    // Neither screenshot may change the page's scroll range or sticky positioning.
     const src=document.createElement('div');
     src.id='ref-headings';
-    src.style.cssText='position:absolute;top:0;padding-top:840px;visibility:hidden;pointer-events:none';
+    src.style.cssText='position:absolute;inset:0 auto auto 0;width:400px;height:850px;padding-top:840px;overflow:clip;visibility:hidden;pointer-events:none';
     for(const [level,title] of [[2,'湖边散步'],[3,'记录细节'],[4,'另一种视角'],[2,'湖边散步'],[2,'自定义锚点'],[2,'编程 C++ / PHP 与 C# 示例']]) {
       const h=document.createElement('h'+level);
       h.id='ref'+src.children.length;
@@ -31,6 +28,36 @@ async function tocReference(page) {
       src.append(h);
     }
     document.body.append(src);
+  });
+}
+
+async function settleToc(page) {
+  await page.evaluate(async()=>{
+    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    await document.fonts.ready;
+    await frame();
+    await Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1)
+      .map(a=>a.finished.catch(()=>{})));
+    await frame();
+    await frame();
+  });
+  const layout=await page.evaluate(()=>{
+    const mobile=innerWidth<1200;
+    const nav=document.querySelector(mobile?'#toc-popup-content':'#toc');
+    const links=[...nav.querySelectorAll('.toc-link')];
+    const top=el=>el.getBoundingClientRect().top;
+    return {scroll:scrollY,top:top(nav),links:links.map(top),active:links.findIndex(a=>a.classList.contains('is-active-link'))};
+  });
+  assert.equal(layout.active,0);
+  return layout;
+}
+
+async function tocReference(page) {
+  const src=await page.locator('script[src*="/tocbot/"]').getAttribute('src');
+  await page.evaluate(()=>tocbot.destroy());
+  await page.addScriptTag({url:src});
+  await page.evaluate(()=>{
+    const mobile=innerWidth<1200;
     tocbot.init({tocSelector:mobile?'#toc-popup-content':'#toc',contentSelector:'#ref-headings',
       headingSelector:'h2, h3, h4',orderedList:false,scrollSmooth:false,headingsOffset:mobile?48:32,
       ...(mobile?{collapseDepth:4}:{})});
@@ -38,8 +65,7 @@ async function tocReference(page) {
   });
   await page.waitForSelector((page.viewportSize().width<1200?'#toc-popup-content':'#toc')+' a[href="#ref0"]');
   await page.waitForSelector('a.is-active-link[href="#ref0"]');
-  await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1)
-    .map(a=>a.finished.catch(()=>{}))));
+  return settleToc(page);
 }
 
 async function visuals(open,host,screenshot,compare,ref) {
@@ -68,15 +94,19 @@ async function visuals(open,host,screenshot,compare,ref) {
     await shot('disabled','.post-navigation');
     await page.goto(host+path);
     await photos(page);
+    await prepareTocInputs(page);
+    await settleToc(page);
     if (mobile) await page.locator('#toc-solo-trigger').click();
     else await page.evaluate(()=>scrollTo({top:530,behavior:'instant'}));
     const selector=mobile?'#toc-popup-content':'#toc';
     await page.locator(selector+' .is-active-link').waitFor();
     assert.equal(await page.locator(selector+' .toc-link').count(),6);
-    await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1)
-      .map(a=>a.finished.catch(()=>{}))));
     await page.waitForFunction(()=>document.querySelector('.is-active-link')?.textContent==='湖边散步');
-    await shot(mobile?'popup':'toc',selector,tocReference);
+    const actual=await settleToc(page);
+    await shot(mobile?'popup':'toc',selector,async page=>{
+      const expected=await tocReference(page);
+      assert.deepEqual(actual,expected,'TOC geometry differs before capture: '+JSON.stringify({actual,expected}));
+    });
     await page.close();
   }
 }
