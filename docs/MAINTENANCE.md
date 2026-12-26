@@ -26,6 +26,8 @@ npm test
 | 解析器版本和来源 | [markdown.mjs](../scripts/markdown.mjs) | `lib/markdown/versions.json` 和各库许可证 |
 | 构建工具版本 | [package-lock.json](../package-lock.json) | 构建工具只在开发机与 CI 使用 |
 
+Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回 `EPERM`，构建会逐个比对现有文件、旧 ZIP 与新清单。只有所有现有文件与旧包相同且仍属于新清单时才允许原地写入。遇到修改、链接、废弃文件或锁定文件，关闭占用程序，备份本地改动后再重新构建。以成功退出的安装包为准。
+
 ## 跟进上游
 
 1. 记录当前分支、提交及锁文件。用 `npm run check` 查询 Chirpy 的 `master`。仅修复本地适配时用 `npm test`，保持已验证的上游基线。
@@ -128,10 +130,30 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 三套库的版本在 [markdown.mjs](../scripts/markdown.mjs) 单独固定。确认目标标签对应的完整 Git 提交、PHP 最低版本、许可证路径和依赖约束。Extended 的 v2.3.0 标签内仍声明 `VERSION = '2.2.1'`，以构建清单中的实际提交为准。检查命名空间改写、父类、版本检查与 DOM 类引用，确保全局旧类已加载时也能运行。
 
+## 阅读交互与图片排查
+
+先用[阅读样本](../tests/reading.md)和[浏览器用例](../tests/reading.mjs)复现。执行 `npm test`，查看 `.work/screenshots/reader-*`。跨引擎检查在构建完成后单独运行。
+
+```sh
+npx playwright install firefox webkit
+npm run test:engines
+npm run audit:compare -- --browsing-only
+```
+
+如使用自定义 Playwright 缓存，在安装和运行时指定同一个 `PLAYWRIGHT_BROWSERS_PATH`。最后一项要先按[审计说明](AUDIT.md)准备独立站点。
+
+| 现象 | 检查方法 |
+| --- | --- |
+| 目录没有出现或多出条目 | 核对文章字段、全站层级、二三级标题、跳过标记和正文选择器。检查[构建适配](../scripts/reader.mjs)的唯一匹配是否仍适用于上游。保留已有 HTML 锚点 |
+| 长文定位偏移 | 测试中文和重复标题、慢图和字体重排。打开长目录时当前项须在可视区内。检查减少动画时的关闭、焦点、搜索返回位置和旋转后页面滚动 |
+| 记忆未生效 | 在无片段地址重新打开文章，检查站点路径、文章编号、保存比例和时间。退出页面才保存，浏览器禁用本地存储时仍应正常阅读 |
+| 封面与灯箱不同 | 切换主题后检查图片、外链和灯箱缓存，实际前后翻图。阻塞原图核对低清预览和高度，模拟失败核对替代文字。核对密码文章没有首图和记忆标记 |
+| 分享异常 | 关闭扩展时检查网络请求，点微信后用 jsQR 解码核对完整站内 URL。系统分享使用模拟接口。拒绝剪贴板权限时须能手动复制。更新二维码库时同步核对[许可证](../scripts/qr.LICENSE)和包内文件 |
+
 ## 验收与回滚
 
 - 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
-- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 29 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 53 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。

@@ -62,7 +62,14 @@ export function compile(src, out, version) {
     post:item, tab:{...link('tab'),icon:"<?= ch_e($tab['icon']) ?>"}, tag:link('tag'), category:link('category')};
   const render = (text, vars = {}) => engine.parseAndRenderSync(normalize(text), {...context,...vars});
   for (const name of ['origin-type','lang','favicons','jsdelivr-combine','search-results','datetime',
-    'post-summary','post-sharing','post-edit']) write(name,include(name));
+    'post-summary','post-edit']) write(name,include(name));
+  let sharing = once(include('post-sharing'), '<a href="{{ link }}"',
+    '<?php if (ch_option("share_{{ share.type | downcase }}") !== "0"): ?><a href="{{ link }}"');
+  sharing = once(sharing, '</a>', '</a><?php endif; ?>');
+  sharing = once(sharing, '<button\n      id="copy-link"', `<?php require View::getView('sharing'); ?>
+    <button
+      id="copy-link"`);
+  write('post-sharing', sharing);
   const trigger = '<button type="button" id="search-trigger"';
   let topbar = once(include('topbar'),'<span>{{ site.data.locales[include.lang].tabs.home | capitalize }}</span>',
     `<?php if ($section !== ''): ?><span><a href="${blog}">{{ site.data.locales[include.lang].tabs.home }}</a></span>
@@ -101,6 +108,7 @@ export function compile(src, out, version) {
     <?php if ($mermaid): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
     <?php foreach ($prismPacks as $pack): ?><script defer src="${path}assets/lib/prism/<?= ch_e($pack) ?>.js"></script><?php endforeach; ?>
     <script defer src="${path}assets/js/emlog.js"></script>
+    <?php if ($kind === 'post'): ?><script defer src="${path}assets/js/reader.js"></script><?php endif; ?>
     <script defer src="{{ script | relative_url }}"></script>`);
   write('js-selector', js);
   let side = once(include('sidebar'), /{% capture tab_name %}[\s\S]*?{% endcapture %}/,'');

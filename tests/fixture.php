@@ -81,6 +81,11 @@ class Url {
     public static function comment($gid,$page,$cid) { return self::log($gid) . '&comment-page=' . $page . '#' . $cid; }
 }
 function _g($key) {
+    $q = $GLOBALS['query'];
+    if ($key === 'ch_toc_depth') return $q['depth'] ?? '';
+    if ($key === 'ch_cc' && isset($q['noCC'])) return '0';
+    if (isset($q['reader']) && in_array($key,['ch_resume','ch_progress','ch_first_image'],true)) return '1';
+    if (isset($q['sharing']) && strpos($key,'ch_share_') === 0) return $q['sharing'] === 'none' ? '0' : '1';
     if ($key === 'ch_navigation') return isset($GLOBALS['query']['menu']) ? '1' : '';
     if ($key === 'ch_icons') return "读书|fas fa-book\n专栏|bad class";
     if ($key === 'ch_about' && isset($GLOBALS['query']['bound'])) return '9';
@@ -256,6 +261,17 @@ if (isset($query['untagged'])) {
 $published = $logs;
 if (isset($query['fixture'])) exit(json_encode($logs));
 if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-512x512.png';
+if (isset($query['media'])) {
+    $logs[0]['log_cover'] = BLOG_URL.'samples/landscape.svg';
+    $logs[0]['fields'] = ['chirpy_cover_dark'=>BLOG_URL.'samples/night.svg','chirpy_cover_lqip'=>BLOG_URL.'samples/icon.svg',
+        'chirpy_cover_caption'=>'湖边 & 日落', 'chirpy_cover_focus'=>'25% 60%'];
+    $logs[1]['content'] = "![首图](/blog/samples/portrait.svg)";
+    $logs[2]['password'] = 'x';
+    $logs[2]['content'] = "![隐私](/blog/samples/secret.svg)";
+    $logs[2]['fields'] = ['chirpy_cover_dark'=>'/blog/samples/secret.svg'];
+    $logs[3]['log_cover'] = BLOG_URL.'samples/icon.svg';
+    $logs[3]['fields'] = ['chirpy_cover_dark'=>'javascript:alert(1)','chirpy_cover_focus'=>'20% 80%;color:red'];
+}
 if (isset($query['empty'])) $logs = [];
 if (isset($query['private'])) {
     $logs[0]['password'] = 'secret';
@@ -414,6 +430,23 @@ if (isset($query['banner'])) {
     $fields = ['chirpy_cover_caption'=>$query['banner']];
 }
 $neighborLog = ['nextLog'=>$logs[0],'prevLog'=>$logs[2]];
+if (isset($query['reading'])) {
+    $content_raw = file_get_contents(__DIR__.'/reading.md');
+    if (isset($query['long'])) {
+        for ($i=1;$i<=36;$i++) {
+            $content_raw .= "\n\n## 第 {$i} 节 / 阅读笔记 — 进度与定位\n\n".str_repeat("同一篇文章中的章节应当可以直接访问。",18);
+            if ($i===17) $content_raw .= "\n\n### ".str_repeat("LongHeading",8);
+        }
+    }
+}
+if (isset($query['media'])) {
+    $log_cover=$logs[0]['log_cover'];
+    $fields=$logs[0]['fields'];
+}
+if (isset($query['broken'])) $log_cover=BLOG_URL.'samples/broken.svg';
+if (isset($query['toc'])) $fields['chirpy_toc']=$query['toc'];
+if (isset($query['bare'])) { $tags=''; $sortid=-1; $neighborLog=[]; }
+if (isset($query['protected'])) $password='x';
 $allow_remark = 'y';
 $logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
 if (ISLOGIN) $logData += ['hide'=>'y','tags'=>'93'];

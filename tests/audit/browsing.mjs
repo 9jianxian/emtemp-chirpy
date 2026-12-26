@@ -76,10 +76,25 @@ export async function verifyBrowsing(origin,key) {
     await page.locator('#ch-password input').fill('x');
     await Promise.all([page.waitForNavigation(),page.locator('#ch-password button').click()]);
     assert.match(await page.locator('main article .content').innerText(),/绝密正文/);
+    assert.equal(await page.locator('[data-ch-resume]').count(),0);
     await page.context().clearCookies();
     await visit('?post=305');
     assert.equal(await page.locator('#ch-password').count(),1);
     console.log('EMLOG full-text search, visibility, filters, password, dates and pagination passed.');
+    await visit('?post=301');
+    await page.waitForSelector('#toc .toc-link');
+    assert.equal(await page.locator('#toc .toc-link').count(),3);
+    await page.waitForSelector('main article[data-ch-resume="301"] header img[src$="512x512.png"]');
+    assert.equal(await page.locator('main header figcaption').innerText(),'测试图注');
+    assert.equal(await page.locator('main header img').evaluate(i=>getComputedStyle(i).objectPosition),'35% 70%');
+    assert.equal(await page.locator('#ch-progress').count(),1);
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForSelector('main header a[href$="192x192.png"] img[src$="192x192.png"]');
+    await page.locator('[data-ch-share=wechat]').click();
+    await page.waitForSelector('#ch-share-dialog canvas');
+    await page.keyboard.press('Escape');
+    await page.locator('#ch-share-dialog').waitFor({state:'detached'});
+    console.log('Native fields, cover fallback, dark mode, TOC depth, reading settings and QR passed.');
     const save=async ()=>{
       const res=await page.request.post(origin+'/test-edit',{headers:{'X-Audit-Key':key},form:{as_logid:'301'},maxRedirects:0});
       assert.equal(res.status(),200);

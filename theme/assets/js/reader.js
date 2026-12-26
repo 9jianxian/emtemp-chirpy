@@ -1,0 +1,195 @@
+// Loaded between the EMLOG content adapter and Chirpy's post bundle.
+(() => {
+  const article = document.querySelector('main > article');
+  const content = article.querySelector(':scope > .content');
+  const $ = selector => document.querySelector(selector);
+  const desktop = matchMedia('(min-width:1200px)');
+  const toc = $('#toc-wrapper');
+  const popup = $('#toc-popup');
+  const qrURL = new URL('../lib/qr.js',document.currentScript.src);
+  const headings = [...content.querySelectorAll('h2,h3,h4,h5,h6')];
+  const targetByHash = () => {
+    try {
+      const id = decodeURIComponent(location.hash.slice(1));
+      return headings.find(h=>h.id===id);
+    } catch { return null; }
+  };
+
+  // Keep keyboard and scroll feedback inside the panel, not the window.
+  function reveal(panel, link) {
+    if (!link || !panel.clientHeight) return;
+    const outer = panel.getBoundingClientRect();
+    const item = link.getBoundingClientRect();
+    if (item.bottom > outer.bottom-20 || item.top < outer.top+30)
+      panel.scrollTop += item.top-outer.top-panel.clientHeight/2;
+  }
+  if (toc && popup) {
+    const sync = () => {
+      const panel = desktop.matches ? toc : popup;
+      for (const a of panel.querySelectorAll('.toc-link')) {
+        if (!a.title) a.title = a.textContent.trim();
+        if (a.classList.contains('is-active-link')) a.setAttribute('aria-current','location');
+        else a.removeAttribute('aria-current');
+      }
+      if (desktop.matches) reveal(toc,toc.querySelector('.is-active-link'));
+    };
+    const observer = new MutationObserver(sync);
+    for (const panel of [toc,popup]) observer.observe(panel,{
+      subtree:true,childList:true,attributes:true,attributeFilter:['class','open']
+    });
+    for (const button of document.querySelectorAll('.toc-trigger')) {
+      button.setAttribute('aria-controls','toc-popup');
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-label','文章内容');
+    }
+    popup.setAttribute('aria-label','文章内容');
+    $('#toc-popup-close').setAttribute('aria-label','关闭目录');
+    let chosen;
+    popup.addEventListener('click',event=>{
+      if (event.target.closest('.toc-link')) chosen=true;
+    });
+    popup.addEventListener('close',()=>{
+      if (chosen) {
+        const h = targetByHash();
+        if (h) {
+          h.tabIndex = -1;
+          h.focus({preventScroll:true});
+        }
+      }
+      chosen = false;
+    });
+  }
+
+  let progress;
+  if (article.hasAttribute('data-ch-progress')) {
+    progress = document.createElement('div');
+    progress.id = 'ch-progress';
+    progress.setAttribute('aria-hidden','true');
+    document.body.append(progress);
+  }
+  const key = article.dataset.chResume && 'chirpy:reading:' +
+    new URL($('#avatar').href).pathname + ':' + article.dataset.chResume;
+  let anchor = targetByHash(), previous;
+  if (key && !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+    try {
+      const stored = JSON.parse(localStorage.getItem(key));
+      if (stored && Date.now()-stored.time < 30*86400000 && stored.fraction>0 && stored.fraction<1)
+        previous = stored.fraction;
+    } catch { /* Storage is optional. */ }
+  }
+  function fraction() {
+    const r = content.getBoundingClientRect();
+    return Math.max(0,Math.min(1,(64-r.top)/Math.max(1,r.height-innerHeight+64)));
+  }
+  let frame;
+  function update() {
+    frame = null;
+    if (progress) {
+      progress.hidden = !content.getClientRects().length;
+      progress.style.transform = 'scaleX('+fraction()+')';
+    }
+  }
+  function paint() {
+    if (!frame) frame=requestAnimationFrame(update);
+  }
+  function reflow() {
+    if (!content.getClientRects().length) return;
+    if (anchor && anchor.isConnected) anchor.scrollIntoView({block:'start',behavior:'instant'});
+    else if (previous) {
+      const r=content.getBoundingClientRect();
+      const y=scrollY+r.top-64+Math.max(0,r.height-innerHeight+64)*previous;
+      scrollTo({top:y,behavior:'instant'});
+    }
+    paint();
+    // Tocbot measures live heading offsets on scroll, including late image,
+    // math and diagram layout. Do not rebuild the menu or steal focus.
+    if (toc) document.dispatchEvent(new Event('scroll'));
+  }
+  const release = () => { anchor=null;previous=null; };
+  for (const type of ['wheel','touchstart','pointerdown','keydown'])
+    window.addEventListener(type,release,{passive:true,capture:true});
+  window.addEventListener('hashchange',()=>{
+    previous=null;
+    anchor=targetByHash();
+    if (anchor) requestAnimationFrame(reflow);
+  });
+  if (progress) window.addEventListener('scroll',paint,{passive:true});
+  if (key) window.addEventListener('pagehide',()=>{
+    if (!content.getClientRects().length) return;
+    const amount=fraction();
+    try {
+      if (amount>0.01 && amount<0.99)
+        localStorage.setItem(key,JSON.stringify({time:Date.now(),fraction:amount}));
+      else localStorage.removeItem(key);
+    } catch { /* Restricted storage cannot block reading. */ }
+  });
+  let resizeFrame;
+  function resized() {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame=requestAnimationFrame(reflow);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resized).observe(content);
+  window.addEventListener('resize',resized);
+  document.fonts.ready.then(resized);
+  window.addEventListener('load',resized,{once:true});
+
+  function shareDialog(title, url, qr) {
+    if ($('#ch-share-dialog')) return;
+    const dialog=document.createElement('dialog');
+    dialog.id='ch-share-dialog';
+    dialog.setAttribute('aria-label',title);
+    const caption=document.createElement('p');
+    caption.textContent=title;
+    const input=document.createElement('input');
+    input.value=url;
+    input.readOnly=true;
+    input.setAttribute('aria-label','文章链接');
+    input.addEventListener('focus',()=>input.select());
+    const close=document.createElement('button');
+    close.type='button';
+    close.textContent='关闭';
+    close.onclick=()=>dialog.close();
+    dialog.append(caption);
+    if (qr) dialog.append(qr);
+    else dialog.append(input);
+    dialog.append(close);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);
+    dialog.showModal();
+    if (!qr) input.select();
+  }
+  $('#copy-link')?.addEventListener('chirpy-copy-failed',()=>{
+    shareDialog('无法自动复制，请手动复制链接',location.href);
+  });
+  for (const button of document.querySelectorAll('.share-icons button[data-ch-share]')) {
+    const url=new URL(button.dataset.url,document.baseURI).href;
+    if (button.dataset.chShare==='native') {
+      if (!navigator.share) continue;
+      button.hidden=false;
+      button.onclick=async()=>{
+        try { await navigator.share({title:article.querySelector('h1').textContent.trim(),url}); }
+        catch(e) { if (e.name!=='AbortError') shareDialog('请复制链接后分享',url); }
+      };
+    } else {
+      button.onclick=async()=>{
+        try {
+          const {default:make}=await import(qrURL.href);
+          const code=make(0,'M');
+          code.addData(url);
+          code.make();
+          const count=code.getModuleCount();
+          const canvas=document.createElement('canvas');
+          canvas.setAttribute('aria-label','文章二维码');
+          canvas.width=canvas.height=(count+8)*6;
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='white';
+          ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.fillStyle='black';
+          for (let y=0;y<count;y++) for(let x=0;x<count;x++)
+            if (code.isDark(y,x)) ctx.fillRect(24+x*6,24+y*6,6,6);
+          shareDialog('使用微信扫一扫',url,canvas);
+        } catch { shareDialog('无法生成二维码，请复制文章链接',url); }
+      };
+    }
+  }
+})();

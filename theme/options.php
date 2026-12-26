@@ -3,7 +3,15 @@
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
 $options = [
-    'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-widgets-tab'=>'边栏','ch-links'=>'社交链接','ch-footer'=>'页脚']],
+    'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-reading'=>'阅读与图片','ch-sharing'=>'文章分享','ch-widgets-tab'=>'边栏','ch-links'=>'社交链接','ch-footer'=>'页脚']],
+    'ch_toc_depth' => ['labels'=>'ch-reading','type'=>'radio','name'=>'目录层级','default'=>'4',
+        'values'=>['4'=>'Chirpy 默认 H2–H4','2'=>'仅 H2','3'=>'H2–H3','5'=>'H2–H5','6'=>'H2–H6','off'=>'关闭'],
+        'description'=>'单篇文章自定义字段 chirpy_toc 可填 2 至 6 或 off。'],
+    'ch_progress' => ['labels'=>'ch-reading','type'=>'radio','name'=>'正文阅读进度条','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0'],
+    'ch_resume' => ['labels'=>'ch-reading','type'=>'radio','name'=>'记住阅读位置','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',
+        'description'=>'仅保存在当前浏览器。打开带锚点的链接时优先定位锚点。加密文章不记录。'],
+    'ch_first_image' => ['labels'=>'ch-reading','type'=>'radio','name'=>'缺少封面时使用正文首图','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',
+        'description'=>'仅用于未加密文章。可单独填写 chirpy_cover_dark、chirpy_cover_lqip 和 chirpy_cover_focus（如 30% 50%）。'],
     'ch_navigation' => ['labels'=>'ch-widgets-tab','type'=>'radio','name'=>'左侧导航',
         'values'=>['0'=>'Chirpy 默认','1'=>'EMLOG 导航'],'default'=>'0',
         'description'=>'开启后使用「外观 → 导航」中的菜单、分类子项和自定义子菜单。没有有效菜单时恢复原版导航。'],
@@ -35,5 +43,10 @@ $options = [
 ];
 foreach (['gitee'=>'Gitee','gitlab'=>'GitLab','bilibili'=>'哔哩哔哩','zhihu'=>'知乎','weibo'=>'微博','telegram'=>'Telegram','discord'=>'Discord'] as $key=>$label) {
     $options['ch_'.$key] = ['labels'=>'ch-links','type'=>'text','name'=>$label.' 完整网址','values'=>['']];
+}
+foreach (['twitter'=>'X','facebook'=>'Facebook','telegram'=>'Telegram','wechat'=>'微信二维码','weibo'=>'微博',
+    'qq'=>'QQ','qzone'=>'QQ 空间','native'=>'系统分享（支持时显示）'] as $key=>$label) {
+    $options['ch_share_'.$key] = ['labels'=>'ch-sharing','type'=>'radio','name'=>$label,
+        'values'=>['0'=>'隐藏','1'=>'显示'],'default'=>in_array($key, ['twitter','facebook','telegram'], true) ? '1' : '0'];
 }
 unset($key, $label);

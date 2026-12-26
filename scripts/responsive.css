@@ -1,0 +1,34 @@
+/* Small additions to the compiled theme. No extra request on list pages. */
+.preview-img .ch-lqip {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  filter: blur(8px);
+  transform: scale(1.06);
+  pointer-events: none;
+}
+article .ch-img-error::before {
+  display: block;
+  content: attr(data-alt);
+  color: var(--text-muted-color);
+  background: var(--img-bg);
+  padding: .9rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  border-radius: .6rem;
+  font-size: .9rem;
+  width: 100%;
+  align-self: center;
+}
+article .preview-img.ch-img-error { display: flex; }
+@media (max-width: 991.98px) {
+  html:has(body[sidebar-display]), body[sidebar-display] { overflow: hidden; }
+  #sidebar { height: 100dvh; overscroll-behavior: contain; }
+  #topbar-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+html:has(dialog.ch-wechat[open],#ch-widget-dialog[open],#ch-share-dialog[open]) { overflow: hidden; }
+#ch-widget-dialog, dialog.ch-wechat { max-height: 100dvh; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) {
+  #sidebar, #main-wrapper { transition: none !important; }
+  .shimmer::before { animation: none; }
+}

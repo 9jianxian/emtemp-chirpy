@@ -25,6 +25,7 @@ export function reference(root, source) {
     social:{name:'Chirpy',links:['/blog/?author=1']}};
   const home = engine.parseAndRenderSync(read('_layouts/home.html').replace(/^---[\s\S]*?---/,''),
     {site,page:{},paginator:{page:1,per_page:5,total_pages:1,posts}});
+  const reader = readingReference(engine,read,site,posts);
   const header = engine.parseAndRenderSync(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
     {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].excerpt});
   // Match the Kramdown GFM checkbox boundary from the production Jekyll fixture.
@@ -71,5 +72,30 @@ export function reference(root, source) {
     {site,include:{lang:site.lang}}).replace('{title}',posts[0].title).replace('{content}',posts[0].description)
     .replace('{url}',posts[0].url).replace('{categories}','<div class="me-sm-4"><i class="far fa-folder fa-fw"></i>技术笔记, 开发</div>')
     .replace('{tags}','<div><i class="fa fa-tag fa-fw"></i>写作, Markdown</div>');
-  return {home,header,tasks,notes,code,nav,pagination,archives,tagIndex,search};
+  return {home,header,tasks,notes,code,nav,pagination,archives,tagIndex,search,reader};
+}
+
+function readingReference(engine,read,site,posts) {
+  const layout=read('_layouts/post.html');
+  const withCover={...posts[1],description:'代码、表格与公式的排版示例。',
+    image:{path:'/blog/samples/landscape.svg',alt:'湖边的日落'},previous:posts[0],next:posts[2],
+    categories:['技术笔记','开发'],tags:['Markdown','写作'],toc:true,content:'<h2>湖边散步</h2>',layout:'post'};
+  const lang=site.lang;
+  const vars={lang,include:{lang},page:withCover,
+    site:{...site,toc:true,title:'Chirpy',data:{...site.data,share:parse(read('_data/share.yml'))}}};
+  const render=(text,extra={})=>engine.parseAndRenderSync(text,{...vars,...extra});
+  const media=(content,page=withCover)=>render(read('_includes/refactor-content.html'),{page,include:{lang,content}});
+  const header=media(render(layout.match(/<header>[\s\S]*?<\/header>/)[0],{content:posts[1].description}));
+  const photo=media('<p><img src="/blog/samples/landscape.svg" alt="湖边的日落"><em>湖边的日落</em></p>');
+  const pictured=posts.map((p,i)=>i?p:{...p,image:{path:'/blog/content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-512x512.png'}});
+  const home=media(render(read('_layouts/home.html').replace(/^---[\s\S]*?---/,''),
+    {site:{...site,posts:pictured},page:{layout:'home'},paginator:{page:1,per_page:5,total_pages:1,posts:pictured}}),{layout:'home'});
+  const nav=render(read('_includes/post-nav.html'));
+  const disabled=render(read('_includes/post-nav.html'),{page:{}});
+  const tail=render(layout.match(/<div class="post-tail-wrapper[\s\S]*?<!-- div\.post-tail-wrapper -->/)[0]);
+  const related=render(read('_includes/related-posts.html').split('{% if relate_posts.size > 0 %}').pop()
+    .replace(/{% endif %}\s*$/,''),{relate_posts:posts.slice(1,4)});
+  const toc=render(read('_includes/toc.html'));
+  const popup=render(layout.match(/<dialog id="toc-popup"[\s\S]*?<\/dialog>/)[0]);
+  return {header,photo,home,nav,disabled,tail,related,toc,popup};
 }

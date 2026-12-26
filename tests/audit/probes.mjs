@@ -12,12 +12,12 @@ export function inspect() {
   const content='main article > .content';
   // Keep fractional dimensions. Full-page layout can shift a region across
   // device pixels even when its local geometry and typography are identical.
-  const metrics=selector=>{
-    const el=document.querySelector(content+' '+selector);
+  const metrics=(selector,scope=content)=>{
+    const el=document.querySelector(scope+' '+selector);
     if (!el) return null;
     const {width,height,top}=el.getBoundingClientRect();
-    const {fontSize,lineHeight,color,margin,padding}=getComputedStyle(el);
-    return {width,height,top,fontSize,lineHeight,color,margin,padding};
+    const {fontFamily,fontSize,fontWeight,lineHeight,color,margin,padding}=getComputedStyle(el);
+    return {width,height,top,fontFamily,fontSize,fontWeight,lineHeight,color,margin,padding};
   };
   const body=first(content);
   const links=all(content+' a[href^="#"]');
@@ -49,6 +49,12 @@ export function inspect() {
   }
   return {...page,article:{
     header:box('main article > header'),byline:first('header .post-meta'),
+    cover:box('main header .preview-img'),captionText:first('main header figcaption'),
+    headerLayout:Object.fromEntries(['h1','.preview-img','figcaption','.post-meta']
+      .map(selector=>[selector,metrics(selector,'main article > header')])),
+    tocPanel:box('#toc-wrapper'),mobileToc:n('#toc-popup a.toc-link'),
+    shareButtons:all('.share-icons [aria-label]').map(b=>b.getAttribute('aria-label')),
+    tail:box('.post-tail-wrapper'),adjacent:box('.post-navigation'),
     headings:keys.length,anchors:n(content+' a.anchor'),toc:labels('#toc .toc-link'),
     skipped:n(content+' [data-toc-skip]'),duplicates:keys.filter((id,i)=>keys.indexOf(id)!==i),
     missingAnchors:links.filter(a=>!document.getElementById(decodeURIComponent(a.hash.slice(1)))).map(a=>a.hash),

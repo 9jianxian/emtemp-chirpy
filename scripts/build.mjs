@@ -9,6 +9,7 @@ import { compile } from './compile.mjs';
 import { bundleMarkdown } from './markdown.mjs';
 import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
+import { adaptReader } from './reader.mjs';
 
 const root = process.cwd();
 const read = file => fs.readFileSync(file, 'utf8');
@@ -84,9 +85,7 @@ bundleMarkdown(checkout, stage, out);
 const run = (args, cwd = src) => execFileSync(process.execPath, args, {cwd, stdio:'inherit'});
 const bootstrap = '/node_modules/bootstrap/dist/css/bootstrap.min.css';
 put(src + bootstrap, read(root + bootstrap));
-// Tocbot can have no active list item on short mobile articles.
-const mobile = src + '/_javascript/modules/components/toc/toc-mobile.js';
-put(mobile, read(mobile).replace('activeItem.scrollIntoView(', 'activeItem?.scrollIntoView('));
+adaptReader(src, read, put);
 // Only suppress bullets on actual tasks. Loose list items wrap their first line in <p>.
 const base = src + '/_sass/base/_base.scss';
 let styles = once(read(base), '  ul.task-list {', '  :is(ul, ol).task-list {');
@@ -98,13 +97,15 @@ run([root + '/node_modules/rollup/dist/bin/rollup', '-c', '--bundleConfigAsCjs',
 const scss = compile(src, out, next);
 const css = sass.compileString(scss, {loadPaths:[src + '/_sass'], style:'compressed', quietDeps:true}).css;
 if (!css.includes('#sidebar') || !css.includes('.col-md-5')) throw Error('Missing Chirpy/Bootstrap CSS');
-put(out + '/assets/css/jekyll-theme-chirpy.css', css);
+put(out + '/assets/css/jekyll-theme-chirpy.css', css + '\n' + read('scripts/responsive.css'));
 for (const file of ['commons','home','categories','page','post','misc','theme']) {
   const js = '/assets/js/dist/' + file + '.min.js';
   put(out + js, read(src + js));
 }
 fs.cpSync(src + '/assets/img', out + '/assets/img', {recursive:true});
 const lib = out + '/assets/lib';
+put(lib + '/qr.js', read('node_modules/qrcode-generator/dist/qrcode.mjs'));
+put(lib + '/qr.LICENSE', read('scripts/qr.LICENSE'));
 for (const name of ['fontawesome-free','dayjs','clipboard','glightbox','tocbot','loading-attribute-polyfill','mermaid','LICENSE']) {
   fs.cpSync(stage + '/lib/' + name, lib + '/' + name, {recursive:true});
 }
@@ -137,7 +138,31 @@ put(stage + '/chirpy-emlog.zip', data);
 fs.mkdirSync('dist', {recursive:true});
 for (const file of ['chirpy-emlog','chirpy-emlog.zip']) {
   const target = 'dist/' + file;
-  if (fs.existsSync(target)) fs.renameSync(target, stage + '/previous-' + file);
+  if (fs.existsSync(target)) {
+    try {
+      fs.renameSync(target, stage + '/previous-' + file);
+    } catch (error) {
+      // Windows may hold the directory open while allowing files to be replaced.
+      // Only update a pristine previous build, with no obsolete or unknown files.
+      if (file !== 'chirpy-emlog' || process.platform !== 'win32' || error.code !== 'EPERM' ||
+          fs.lstatSync(target).isSymbolicLink() || !fs.existsSync('dist/chirpy-emlog.zip')) throw error;
+      const previous = unzipSync(fs.readFileSync('dist/chirpy-emlog.zip'));
+      for (const name of fs.readdirSync(target,{recursive:true})) {
+        const local = path.join(target,name);
+        const entry = fs.lstatSync(local);
+        if (entry.isDirectory()) continue;
+        const old = previous['chirpy-emlog/'+name.replaceAll('\\','/')];
+        if (!entry.isFile() || !files.includes(name) || !old || !fs.readFileSync(local).equals(old)) throw error;
+      }
+      for (const name of files) {
+        const dest = path.join(target,name);
+        const bytes = fs.readFileSync(path.join(out,name));
+        if (!fs.existsSync(dest) || !fs.readFileSync(dest).equals(bytes)) put(dest,bytes);
+      }
+      console.log('Updated verified build files inside the open Windows directory.');
+      continue;
+    }
+  }
   fs.renameSync(stage + '/' + file, target);
 }
 if (mode !== '--build') put('upstream.lock.json', JSON.stringify(next,null,2)+'\n');

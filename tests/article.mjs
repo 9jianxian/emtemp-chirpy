@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 
 export function sampleImage(name) {
-  const sizes={landscape:[1200,630],portrait:[360,560],icon:[54,54],captcha:[88,34]};
+  const sizes={landscape:[1200,630],night:[1200,630],portrait:[360,560],icon:[54,54],captcha:[88,34]};
   if (!Object.hasOwn(sizes,name)) throw Error('Unknown fixture image '+name);
   const [w,h]=sizes[name];
   const content=name==='captcha' ?
     '<rect width="100%" height="100%" fill="#ebf1f7"/><text fill="#325170" x="12" y="24" font-family="monospace" font-size="20" letter-spacing="4">7D2K</text>' :
-    (name==='icon'?'':'<rect width="100%" height="100%" fill="#dcebf4"/>')+
+    (name==='icon'?'':'<rect width="100%" height="100%" fill="'+(name==='night'?'#202a3b':'#dcebf4')+'"/>')+
     '<circle fill="#df9951" cx="50%" cy="50%" r="23%"/>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'+content+'</svg>';
 }

@@ -28,7 +28,9 @@
 | 搜索与列表回归 | [浏览器](tests/browsing.mjs)、[临时 EMLOG](tests/audit/browsing.mjs) | 保留搜索范围、分页条件、密码保护及特殊字符。分别测试原版布局和扩展行为 |
 | 可选边栏 | [设置](theme/options.php)、[数据](theme/widgets.php)、[模板](theme/side.php)、[样式](theme/assets/css/widgets.css)、[交互](theme/assets/js/widgets.js) | 只在显式开启时读取组件。沿用 EMLOG 的排序、标题和权限，复用 Chirpy 面板样式，移动端共用同一份内容 |
 | 正文、任务列表、Markdown 库 | [plugins.php](theme/plugins.php)、[markdown.php](theme/markdown.php)、[markdown.mjs](scripts/markdown.mjs) | 从原文解析、命名空间隔离、保留后续正文过滤器 |
-| 目录、搜索交互与正文增强 | [emlog.js](theme/assets/js/emlog.js) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
+| 搜索、正文增强和图片状态 | [emlog.js](theme/assets/js/emlog.js)、[响应式样式](scripts/responsive.css) | 兼容上游 DOM、深浅主题、移动端和子目录安装 |
+| 目录、阅读进度和封面 | [字段与提取](theme/reading.php)、[上游适配](scripts/reader.mjs)、[交互](theme/assets/js/reader.js)、[回归](tests/reading.mjs) | 目录只索引文章正文。检查锚点、重排、焦点、长目录、横竖屏和灯箱切图 |
+| 文末分享 | [设置](theme/options.php)、[扩展](theme/sharing.php)、[交互](theme/assets/js/reader.js) | 保留原版图标和复制入口。二维码按需在本机生成并解码验证，禁止自动向平台发送分享内容 |
 | 高亮与正文回归 | [语言打包](scripts/prism.mjs)、[正文样本](tests/article.md)、[浏览器检查](tests/article.mjs) | 语言标题跟踪上游，资源路径来自构建清单，未知语言保留可复制原文 |
 | 评论 | [视图](theme/comments.php)、[样式](theme/assets/css/article.css)、[专项验证](tests/audit/comments.mjs) | 复用公开评论树、用户缓存和原生表单，不泄露邮箱或向第三方查询头像。只在临时测试库验证提交 |
 | 可重复验证 | [fixture.php](tests/fixture.php)、[smoke.mjs](tests/smoke.mjs)、[reference.mjs](tests/reference.mjs)、[browser.mjs](tests/browser.mjs) | 测试用例提供原始输入。参考结果独立生成 |
@@ -48,13 +50,15 @@
 10. 保持实时搜索与原生结果页使用同一套权限。输入法组词期间不发请求，取消或换词后旧请求不得覆盖新结果。翻页保留关键词、分类和标签原名，适配子目录。错误时允许转到原生结果页。
 11. 左侧导航默认不读取 `navi`。启用后只使用后台可见菜单和分类缓存，未配置有效项目时恢复原版。图标限制为 Font Awesome 类，外链新窗口隔离来源。社交地址与二维码按需配置，关闭扩展后不引入导航资源。
 12. 编辑记录使用 EMLOG Storage 的 `chirpy_edits`，仅存文章 ID 对应的时间戳。关闭时不增删记录。验证保存前后均已发布，标题、正文、摘要或封面发生变化才更新时间。不得改动文章发布日期或给历史文章批量补时间。
+13. 从正文取封面和记住阅读位置默认关闭，禁止对密码文章提取首图或保存进度。列表只用已有原文，不回查单篇。进度仅保存在浏览器本地，锚点和浏览器历史优先。切换深浅主题后，封面、灯箱和失败回退保持一致。
+14. 调整上游交互只在构建临时目录做唯一匹配替换。微信、微博、QQ、QQ 空间、系统分享各自独立，默认关闭。测试使用模拟分享接口，不能实际发送。
 
 ## 同步和验证
 
 - 复现当前版本用 `npm test`。跟进上游时先用 `npm run check`，需要更新时再运行 `npm run sync`。检查锁文件差异，记录旧提交和新提交。只改本地适配时保留原锁文件。
 - 上游入口校验、模板匹配、依赖版本或像素测试失败时，先定位上游变化。禁止通过跳过测试、放宽阈值、让参考页面读取待测结果或只改哈希值来消除失败。
 - 修改 PHP、模板、构建或交互时，补覆盖该行为的测试并执行 `npm test`。涉及 Markdown 或数据权限时，还要验证解压后的安装包和 PHP 7.4 兼容性。纯文档修改检查相对链接、命令、版本记录和 `git diff --check`。
-- 核对 29 组组件对照及相关交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。改动搜索、列表、左侧导航或编辑记录时另行执行 `npm run audit:compare -- --browsing-only`。只在隔离临时站验证表单和编辑保存，禁止向个人站点或外部服务提交测试内容。
+- 核对 53 组组件对照及相关交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。改动搜索、列表、左侧导航、编辑记录或阅读设置时另行执行 `npm run audit:compare -- --browsing-only`。阅读交互用 `npm run test:engines` 补测 Firefox 与 WebKit。只在隔离临时站验证表单和编辑保存，禁止向个人站点或外部服务提交测试内容。
 - 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
 - 整站对照运行 `npm run audit`。将已测事实、归因推断和未测范围分开写。保留原始尺寸，不能用单一的全页相似度替代功能验证。`npm test` 的组件对比与双站报告分别记录。
 

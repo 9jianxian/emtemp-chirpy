@@ -7,14 +7,18 @@ import {publish} from './report.mjs';
 
 const views=[
   ['desktop',1440,960,'light'],['mobile',390,844,'light'],
-  ['dark',1440,960,'dark'],['mobile-dark',390,844,'dark'],['tablet',820,1180,'light']
+  ['dark',1440,960,'dark'],['mobile-dark',390,844,'dark'],['tablet',820,1180,'light'],
+  ['compact',320,640,'light'],['landscape',844,390,'dark'],['wide',1920,1080,'light']
 ];
 const filters=new Set(['home','baseline','typography']);
 const regions={
-  home:{cards:'#post-list'},
-  baseline:{tasks:'.content .task-list',code:'.content .highlighter-rouge:has(.code-header)',table:'.content .table-wrapper'},
+  home:{cards:'#post-list',pinned:'#post-list article:first-child'},
+  categories:{list:'main .content'},tags:{list:'#tags'},archives:{list:'#archives'},
+  baseline:{tasks:'.content .task-list',code:'.content .highlighter-rouge:has(.code-header)',table:'.content .table-wrapper',
+    tail:'.post-tail-wrapper',sharing:'.share-wrapper',adjacent:'.post-navigation',toc:'#toc-wrapper'},
   typography:{prompts:'main .content blockquote:nth-of-type(2)',header:'main article > header',related:'#related-posts',
-    todo:'main .content .task-list',filename:'main .content div.language-sass',notes:'main .content .footnotes'}
+    todo:'main .content .task-list',filename:'main .content div.language-sass',notes:'main .content .footnotes',
+    cover:'main article > header .preview-img',caption:'main article > header figcaption',toc:'#toc-wrapper'}
 };
 const engines=['jekyll','emlog'];
 function routes(posts) {
@@ -72,6 +76,13 @@ async function load(browser,url,view,id,name,result) {
       null,{timeout:5000}).catch(()=>errors.add('Math or Mermaid missing'));
   }
   await page.evaluate(()=>document.fonts.ready);
+  // Avoid measuring a transient TOC fade or a pending header image.
+  await page.evaluate(async()=>{
+    await Promise.all([...document.querySelectorAll('main header img,#post-list article:first-child img')]
+      .map(img=>img.decode().catch(()=>{})));
+    await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1 &&
+      a.effect.getComputedTiming().endTime<=1200).map(a=>a.finished.catch(()=>{})));
+  });
   await page.waitForTimeout(320);
   const values=await page.evaluate(inspect);
   values.worker=await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()));
@@ -85,6 +96,14 @@ async function load(browser,url,view,id,name,result) {
     shots[key]=file;
   };
   await snap('viewport');
+  // Separate moving elements from differences between the two engines.
+  const first = PNG.sync.read(fs.readFileSync(result+'/'+shots.viewport));
+  await page.waitForTimeout(160);
+  const repeat = PNG.sync.read(await page.screenshot({animations:'disabled'}));
+  assert.equal(first.data.length,repeat.data.length);
+  values.repeatPixels=0;
+  for (let i=0;i<first.data.length;i+=4)
+    if (first.data.readUInt32LE(i)!==repeat.data.readUInt32LE(i)) values.repeatPixels++;
   if(mode==='desktop'||mode==='mobile') {
     if(['baseline','typography'].includes(id)) {
       // A hidden dark-mode alternative may never be requested by native lazy loading.
@@ -107,6 +126,18 @@ async function load(browser,url,view,id,name,result) {
       if(await el.isVisible()) await snap(part,el);
     }
   }
+  if (mode==='mobile' && ['baseline','typography'].includes(id)) {
+    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+    await page.waitForTimeout(350);
+    await page.locator('#toc-solo-trigger').click();
+    await page.locator('#toc-popup[open] a').first().waitFor();
+    await page.evaluate(()=>Promise.all(document.querySelector('#toc-popup').getAnimations()
+      .filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
+    values.article.popupActive=await page.locator('#toc-popup .is-active-link').allTextContents();
+    await snap('popup',page.locator('#toc-popup'));
+    await page.keyboard.press('Escape');
+    await page.locator('#toc-popup').waitFor({state:'hidden'});
+  }
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   return {page,shots,values,errors,ignored,mirrored};
 }
@@ -120,7 +151,7 @@ function difference(dir,a,b) {
   for(let i=0;i<left.data.length;i+=4) {
     const changed=left.data.readUInt32LE(i)!==right.data.readUInt32LE(i);
     if(changed) pixels++;
-    mask.data.writeUInt32LE(changed?0xdc4b2dff:0xf1f4f7ff,i);
+    mask.data.writeUInt32BE(changed?0xdc4b2dff:0xf1f4f7ff,i);
   }
   const diff=a.replace('-jekyll.png','-diff.png');
   fs.writeFileSync(dir+'/'+diff,PNG.sync.write(mask));
@@ -151,6 +182,7 @@ export async function compare({urls,site,core,version,result}) {
         const [a,b]=pair.map(p=>p.shots[key]);
         row.shots[key]={a,b,...(a&&b?difference(result,a,b):{})};
       }
+      row.review=review(row);
       console.log(mode,id,row.shots.viewport.percent+'%',row.jekyll.errors,row.emlog.errors);
       report.records.push(row);
       fs.writeFileSync(result+'/results.json',JSON.stringify(report,null,2));
@@ -158,4 +190,26 @@ export async function compare({urls,site,core,version,result}) {
     publish(report,result);
     console.log('Report:',result);
   } finally {await browser.close();}
+}
+
+// These observations may coexist. No differences are removed from the mask.
+function review({jekyll:a,emlog:b,shots}) {
+  const differs=(x,y)=>JSON.stringify(x)!==JSON.stringify(y);
+  const notes=[];
+  if (a.repeatPixels||b.repeatPixels)
+    notes.push('渲染时序 · 同页再次截图有变化，原版 '+a.repeatPixels+' 像素，移植版 '+b.repeatPixels+' 像素');
+  if (differs(a.contacts,b.contacts)||a.footer!==b.footer||a.article?.comments!==b.article?.comments)
+    notes.push('配置与平台 · 核对社交入口、页脚和评论开关');
+  if (differs(a.descriptions,b.descriptions)||a.body!==b.body||differs(a.article?.related,b.article?.related))
+    notes.push('内容 · 两站可见文字、摘要或推荐条目有差别');
+  if (a.article && b.article) {
+    if (a.article.skipped!==b.article.skipped)
+      notes.push('目录 · 标题跳过标记数量不同，请核对原文语法与收录标题');
+    if (shots.header?.pixels && !differs(a.article.headerLayout,b.article.headerLayout))
+      notes.push('文章头部 · 标题、封面、图注和元信息的采样尺寸与字体属性一致，需核对文字内容和栅格化差异');
+  }
+  const regions=Object.entries(shots).filter(([,s])=>!s.size||s.size[0]!==s.size[1]).map(([k])=>k);
+  if (regions.length) notes.push('布局待核 · 尺寸不同或缺少一侧的区域包括 '+regions.join('、'));
+  if (shots.viewport.pixels) notes.push('样式待核 · 结合局部对照确认字体、位置与间距，首屏像素差异含以上因素');
+  return notes;
 }

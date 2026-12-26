@@ -113,7 +113,7 @@
         if (back.textContent === '↩') back.textContent = '↩\uFE0E';
       }
     }
-    for (const h of content.querySelectorAll('h2,h3,h4,h5')) {
+    for (const h of content.querySelectorAll('h2,h3,h4,h5,h6')) {
       if ($('.anchor', h)) continue;
       const slug = h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'') || 'section';
       if (!h.id) {
@@ -135,7 +135,7 @@
       wrap.append(table);
     }
     for (const img of content.querySelectorAll('img[src]')) {
-      if (img.closest('picture,.img-link') || !/^https?:/i.test(img.src)) continue;
+      if (img.closest('picture,.img-link,pre,code,button') || !/^https?:/i.test(img.src)) continue;
       let link = img.closest('a');
       if (!link) {
         link = element('a','popup');
@@ -143,7 +143,8 @@
         img.replaceWith(link);
         link.append(img);
       }
-      img.loading = 'lazy';
+      if (!img.hasAttribute('loading')) img.loading = 'lazy';
+      img.decoding = 'async';
       link.classList.add('img-link','shimmer');
       // Parsedown inserts a line break before an italic caption. Chirpy
       // styles an adjacent <em> as the caption of a standalone image.
@@ -175,6 +176,54 @@
       if (first.nextSibling?.nodeName === 'BR') first.nextSibling.remove();
     }
   }
+
+  // Keep the source of the cover, the lightbox target and the theme in sync.
+  const dual = [];
+  for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img[src]')) {
+    const box = img.parentElement;
+    const original = img.src;
+    let preview;
+    function loaded() {
+      preview?.remove();
+      box.classList.remove('shimmer','ch-img-error');
+      box.removeAttribute('data-alt');
+      img.hidden = false;
+    }
+    function failed() {
+      if (img.dataset.chDark && img.src !== original) {
+        img.src = original;
+        if (box.matches('a.popup')) box.href = original;
+        return;
+      }
+      loaded();
+      box.classList.add('ch-img-error');
+      box.dataset.alt = img.alt || '图片暂时无法加载';
+      img.hidden = true;
+    }
+    img.addEventListener('load',loaded);
+    img.addEventListener('error',failed);
+    if (img.dataset.chDark) {
+      const swap = () => {
+        const src = document.documentElement.dataset.bsTheme === 'dark' ? img.dataset.chDark : original;
+        if (box.matches('a.popup') && box.getAttribute('href') !== src) box.href = src;
+        if (img.getAttribute('src') !== src) img.src = src;
+      };
+      dual.push(swap);
+      swap();
+    }
+    if (img.complete) {
+      if (img.naturalWidth) loaded();
+      else failed();
+    } else if (img.dataset.chLqip) {
+      preview = element('span','ch-lqip');
+      const url = new URL(img.dataset.chLqip,document.baseURI);
+      preview.style.backgroundImage = 'url("' + url.href + '")';
+      preview.style.backgroundPosition = img.style.objectPosition || 'center';
+      box.append(preview);
+    }
+  }
+  if (dual.length) new MutationObserver(()=>dual.forEach(swap=>swap()))
+    .observe(document.documentElement,{attributes:true,attributeFilter:['data-bs-theme']});
 
   const form = $('#comments #commentform');
   if (form) {
@@ -226,6 +275,40 @@
   const results = $('#search-results');
   const cancel = $('#search-cancel');
   const trigger = $('#search-trigger');
+  const sidebar = $('#sidebar-trigger');
+  const closeMenu = () => {
+    if (document.body.hasAttribute('sidebar-display')) $('#mask').click();
+  };
+  sidebar.setAttribute('aria-controls','sidebar');
+  sidebar.setAttribute('aria-expanded','false');
+  new MutationObserver(()=>{
+    const open = document.body.hasAttribute('sidebar-display');
+    sidebar.setAttribute('aria-expanded',String(open));
+    if (open) $('#sidebar nav a')?.focus({preventScroll:true});
+  }).observe(document.body,{attributes:true,attributeFilter:['sidebar-display']});
+  document.addEventListener('keydown',event=>{
+    if (event.key==='Escape' && !event.defaultPrevented && !$('dialog[open],.glightbox-container,.dropdown-menu.show')
+        && document.body.hasAttribute('sidebar-display')) {
+      closeMenu();
+      sidebar.focus({preventScroll:true});
+    }
+  });
+  const breakpoint = matchMedia('(min-width: 992px)');
+  breakpoint.addEventListener('change',()=>{
+    if (breakpoint.matches) closeMenu();
+    if (cancel.classList.contains('d-block') || input.value) cancel.click();
+  });
+  let beforeSearch;
+  function remember() {
+    if (beforeSearch == null) beforeSearch = scrollY;
+  }
+  function restore() {
+    if (beforeSearch == null) return;
+    const y = beforeSearch;
+    beforeSearch = null;
+    requestAnimationFrame(()=>{ if (beforeSearch == null) scrollTo({top:y,behavior:'instant'}); });
+  }
+  trigger.addEventListener('click',()=>{closeMenu();remember();});
   results.setAttribute('aria-live','polite');
   results.setAttribute('aria-atomic','true');
   input.setAttribute('aria-controls',results.id);
@@ -267,6 +350,7 @@
     return row;
   }
   cancel.addEventListener('click',()=>{
+    restore();
     composing = false;
     input.value = '';
     reset();
@@ -295,7 +379,12 @@
     reset();
     if (composing || event.isComposing) return;
     const query = input.value.trim();
-    if (!query) { input.value = ''; return; }
+    if (!query) {
+      input.value = '';
+      if (!cancel.classList.contains('d-block')) restore();
+      return;
+    }
+    remember();
     const url = searchUrl(query);
     timer = setTimeout(async () => {
       const request = active = new AbortController();

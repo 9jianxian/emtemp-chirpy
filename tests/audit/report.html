@@ -25,6 +25,7 @@ summary{cursor:pointer;font-weight:600}pre{font:13px/1.55 monospace;overflow:aut
 <div class="section"><div id="tools"><button>并排查看</button> <button>滑动叠图</button> <button>像素差异</button></div><span id="metrics"></span></div>
 <section id="canvas"></section>
 <p id="about">红色标出所有不同的像素，包含字体、内容及配置差异。尺寸不同时仅并排展示。测试图片为统一占位图，外部播放器未加载。首屏比例无法代表整页兼容程度。</p>
+<details open><summary>当前页面的复核线索</summary><ul id="review"></ul></details>
 <details><summary>查看两侧实际采集的页面结构与交互结果</summary><section><pre id="left"></pre><pre id="right"></pre></section></details>
 </main>
 <script>
@@ -33,6 +34,7 @@ const $=id=>document.getElementById(id);
 const names={home:'首页',page2:'首页 · 第二页',baseline:'中文排版与交互',typography:'Text and Typography',categories:'分类索引',category:'子分类',parent:'父分类',archives:'归档',tags:'标签索引',tag:'标签详情',about:'关于',missing:'404',
 'write-a-new-post':'Writing a New Post','getting-started':'Getting Started','customize-the-favicon':'Customize the Favicon',
 desktop:'桌面浅色',mobile:'手机浅色',dark:'桌面深色','mobile-dark':'手机深色',tablet:'平板浅色',
+compact:'小屏手机',landscape:'横屏深色',wide:'宽屏',toc:'桌面目录',popup:'手机目录',cover:'封面',caption:'封面说明',tail:'文章底部',sharing:'分享栏',adjacent:'相邻文章',pinned:'置顶卡片',list:'列表主体',
 viewport:'首屏',full:'完整文章',header:'文章头部',cards:'文章卡片',tasks:'任务列表',code:'代码',table:'表格',prompts:'提示块',related:'相关文章',todo:'嵌套任务',filename:'Sass 代码',notes:'脚注'};
 const rows=r.records,buttons=Array.from($('tools').children);
 const paths=[...new Set(rows.map(x=>x.id))];
@@ -53,6 +55,7 @@ function figure(title,file){
 }
 function render(mode){
  const x=row(),s=x.shots[$('region').value];
+ $('review').replaceChildren(...(x.review||[]).map(note=>element('li',note)));
  $('canvas').replaceChildren();
  buttons.forEach((b,i)=>{b.disabled=i>0&&!s.diff;b.setAttribute('aria-pressed',i===mode)});
  $('metrics').textContent=s.diff?s.size[0]+'　·　'+s.pixels.toLocaleString('zh-CN')+' 像素不同　·　'+s.percent.toFixed(4)+'%':(s.size||['缺少对应区域']).join('　/　');

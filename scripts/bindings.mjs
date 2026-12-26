@@ -46,7 +46,8 @@ export function home(text) {
   text = once(text, '{{ card_body_col }}', "<?= $item['image'] ? 7 : 12 ?>");
   text = once(text, /{% for category in post.categories %}[\s\S]*?{% endfor %}/,
     "<?= ch_e(implode(', ', array_column($item['categories'], 'title'))) ?>");
-  text = once(text, /<img src="{{ src }}"[^>]+>/, '<div class="preview-img shimmer"><img src="{{ src }}" alt="{{ alt }}" loading="lazy"></div>');
+  text = once(text, /<img src="{{ src }}"[^>]+>/,
+    '<div class="preview-img shimmer"><img src="{{ src }}" alt="<?= ch_e($item[\'alt\']) ?>" loading="lazy"<?= $item[\'image_attrs\'] ?>></div>');
   return bind(text, {
     'for post in posts': "$posts as $item", 'if post.image': "$item['image']",
     'if post.categories.size > 0': "$item['categories']", 'if post.pin': "$item['pin']",
@@ -58,13 +59,15 @@ export function post(text) {
   text = once(text, '{{ page.image.alt | xml_escape | default: "Preview Image" }}',
     "<?= ch_e($caption !== '' ? $caption : $title) ?>");
   text = once(text, /<img {{ src }}[\s\S]*?{{ lqip }}>/,
-    '<a href="{{ page.image.path }}" class="popup img-link preview-img shimmer"><img {{ src }} {{ alt }} width="1200" height="630" loading="lazy"></a>');
+    '<a href="{{ page.image.path }}" class="popup img-link preview-img shimmer"><img {{ src }} {{ alt }} width="1200" height="630" loading="lazy"<?= $imageAttrs ?>></a>');
   text = once(text, /{{ site.baseurl }}\/categories\/.*?\//, "{{ category.url }}");
   text = once(text, /{{ site.baseurl }}\/tags\/.*?\//, "{{ tag.url }}");
   text = once(text, '{{ category }}', '{{ category.title }}');
   text = once(text, '{{- tag -}}', '{{- tag.title -}}');
-  text = once(text, /{%- unless forloop.last -%},{%- endunless -%}/, "<?= $i + 1 < count($categories) ? ', ' : '' ?>");
+  text = once(text, /\s*{%- unless forloop.last -%},{%- endunless -%}/, "<?= $i + 1 < count($categories) ? ', ' : '' ?>");
   text = once(text, '{{ enable_toc }}', "<?= $toc ? 'true' : 'false' ?>");
+  text = once(text, '<article class="px-1"', `<article class="px-1"<?php if ($toc && $toc !== 4): ?> data-ch-depth="<?= $toc ?>"<?php endif; ?>
+    <?php if ($progress): ?> data-ch-progress<?php endif; ?><?php if ($resume): ?> data-ch-resume="<?= $logid ?>"<?php endif; ?>`);
   text = once(text, /<em id="pageviews">[\s\S]*?<\/em>/, '<em id="pageviews"><?= (int)$views ?></em>');
   return bind(text, {
     'if page.description': '$description', 'if page.image': '$image',

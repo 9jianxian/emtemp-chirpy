@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { PNG } from 'pngjs';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -8,18 +8,20 @@ import { reference } from './reference.mjs';
 import { checkWidgets } from './widgets.mjs';
 import { checkArticle, sampleImage } from './article.mjs';
 import { checkBrowsing } from './browsing.mjs';
+import { checkReading, checkEngine } from './reading.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
   process.exit(0);
 }
 const root = path.resolve(process.argv[2]);
-const src = path.resolve(root, '../source');
+const src = process.argv[3] ? path.resolve('.work/upstream') : path.resolve(root, '../source');
 const shots = path.resolve('.work/screenshots');
 fs.mkdirSync(shots,{recursive:true});
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const executablePath = process.env.CHIRPY_CHROME || (fs.existsSync(chrome) ? chrome : undefined);
-const browser = await chromium.launch({executablePath});
+const engine = process.argv[3] || 'chromium';
+const browser = await ({chromium, firefox, webkit})[engine].launch(engine==='chromium'?{executablePath}:{});
 const host = 'http://127.0.0.1:19839/blog/';
 const prefix = host + 'content/templates/chirpy-emlog/';
 const errors = [];
@@ -27,8 +29,8 @@ const screenshot = async (page, name) => {
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});
 };
-async function open(viewport, scale=1) {
-  const page = await browser.newPage({viewport,deviceScaleFactor:scale, timezoneId:'Asia/Shanghai',locale:'zh-CN'});
+async function open(viewport, scale=1, hasTouch=false) {
+  const page = await browser.newPage({viewport,hasTouch,deviceScaleFactor:scale, timezoneId:'Asia/Shanghai',locale:'zh-CN'});
   page.setDefaultTimeout(6000);
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   page.on('console',e=>{if(e.type()==='error') console.error(e.text())});
@@ -36,6 +38,7 @@ async function open(viewport, scale=1) {
     const url = new URL(route.request().url());
     if (url.href.startsWith(host+'samples/')) {
       const name=url.pathname.split('/').pop().split('.')[0];
+      if (name==='broken') return route.fulfill({body:'',contentType:'image/svg+xml'});
       return route.fulfill({body:sampleImage(name),contentType:'image/svg+xml'});
     }
     if (url.href.startsWith(prefix+'assets/')) {
@@ -51,15 +54,17 @@ async function open(viewport, scale=1) {
   });
   return page;
 }
-async function compare(page, referenceHtml, name, selector = '#post-list') {
+async function compare(page, referenceHtml, name, selector = '#post-list', initReference) {
   const list = page.locator(selector);
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const actual = PNG.sync.read(await list.screenshot({animations:'disabled', path:shots+'/'+name+'-emlog.png'}));
-  await list.evaluate((node,html)=>{
-    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#'+node.id : node.localName);
+  await list.evaluate((node,{html,selector})=>{
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const parsed = doc.querySelector(selector) || doc.querySelector(node.id ? '#'+node.id : node.localName);
     if (!parsed) throw Error('Missing reference for '+node.localName+'#'+node.id);
     node.replaceWith(parsed);
-  },referenceHtml);
+  },{html:referenceHtml,selector});
+  if (initReference) await initReference(page);
   if (selector === '#post-list') assert.equal(await list.locator('article').count(),5);
   const expected = PNG.sync.read(await list.screenshot({animations:'disabled',path:shots+'/'+name+'-reference.png'}));
   assert.equal(actual.width,expected.width);
@@ -98,8 +103,21 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
+  if (engine!=='chromium') {
+    await checkEngine(open,host,engine);
+    assert.deepEqual(errors,[]);
+  } else {
+    const original = reference(root,src);
+    await checkReading(open,host,screenshot,compare,original);
+    if (!process.argv[3]) await checkExisting(original);
+    assert.deepEqual(errors,[]);
+  }
+} finally {
+  await browser.close();
+}
+
+async function checkExisting(original) {
   await checkWidgets(open,host,screenshot);
-  const original = reference(root,src);
   await checkBrowsing(open,host,screenshot,compare,original);
   await checkArticle(open,host,screenshot,compare,original);
   const page = await open({width:1440,height:960});
@@ -184,8 +202,5 @@ try {
   await preview.goto(host);
   await preview.evaluate(()=>document.fonts.ready);
   await preview.screenshot({path:shots+'/preview.jpg',quality:93,animations:'disabled'});
-  assert.deepEqual(errors,[]);
   console.log('Chirpy desktop and mobile interactions passed.');
-} finally {
-  await browser.close();
 }

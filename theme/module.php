@@ -73,12 +73,14 @@ function ch_entry($row)
     return ['url'=>Url::log((int)$row['gid']), 'title'=>$row['title'], 'date'=>(int)($row['date'] ?? 0)];
 }
 
-function ch_cards($logs, $sorts, $withSummary = true)
+function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
 {
     $cards = [];
     foreach ($logs as $row) {
+        [$image, $caption, $attrs] = $covers ? ch_cover($row) : ['', '', ''];
         $cards[] = [
-            'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$row['log_cover'] ?? '',
+            'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$image,
+            'image_attrs'=>$attrs, 'alt'=>$caption !== '' ? $caption : $row['log_title'],
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
             'summary'=>$withSummary ? ch_summary($row) : '',
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
@@ -230,6 +232,8 @@ function ch_render($kind, $data)
         return;
     }
     $config = json_decode(file_get_contents(View::getView('views/config', '.json')), true);
+    require_once View::getView('navigation');
+    require_once View::getView('reading');
     $users = $cache->readCache('user') ?: [];
     $profileTitle = trim(ch_option('title'));
     $profileSubtitle = trim(ch_option('subtitle'));
@@ -281,7 +285,15 @@ function ch_render($kind, $data)
     $lastYear = '';
     $isArticle = in_array($kind, ['post','page'], true);
     $image = $isArticle ? ($data['log_cover'] ?? '') : '';
-    $caption = trim((string)($data['fields']['chirpy_cover_caption'] ?? ''));
+    $caption = $imageAttrs = '';
+    $progress = $resume = false;
+    if ($kind === 'post') {
+        $raw = $data['logData'] ?? [];
+        [$image, $caption, $imageAttrs] = ch_cover($raw + $data);
+        $progress = ch_option('progress') === '1';
+        $resume = ch_option('resume') === '1' && (string)($raw['password'] ?? '') === '' && (string)($data['password'] ?? '') === ''
+            && ($raw['hide'] ?? 'n') === 'n' && ($raw['checked'] ?? 'y') === 'y' && (int)$data['date'] <= time();
+    }
     $description = $isArticle ? ch_text($data['excerpt'] ?? '', 300) : '';
     $metaDescription = $data['site_description'] ?? $tagline;
     $keywords = $data['site_key'] ?? '';
@@ -312,7 +324,7 @@ function ch_render($kind, $data)
             $title = $data['author_name'];
         }
         // The upstream category and tag lists display only titles and dates.
-        $posts = ch_cards($data['logs'] ?? [], $sorts, $view === 'home');
+        $posts = ch_cards($data['logs'] ?? [], $sorts, $view === 'home', $view === 'home');
     } elseif ($kind === 'categories') {
         $groups = ch_groups($sorts);
     } elseif ($kind === 'tags') {
@@ -367,7 +379,7 @@ function ch_render($kind, $data)
     $empty = ($kind === 'home' && !$posts) || ($kind === 'tags' && !$allTags)
         || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive);
     if ($empty) $pages = 1;
-    $toc = $kind === 'post' && preg_match('/<h[23]\b/i', $body);
+    $toc = $kind === 'post' ? ch_toc_depth($body, $data['fields'] ?? []) : 0;
     $prismPacks = $isArticle ? ch_prism_packs($body) : [];
     $mermaid = $prismPacks && strpos($body, 'language-mermaid') !== false;
     $math = $isArticle && (strpos($body, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $body)
@@ -381,7 +393,6 @@ function ch_render($kind, $data)
             || ($key === 'archives' && $section === '归档');
     }
     unset($tab);
-    require_once View::getView('navigation');
     [$contacts, $qr] = ch_contacts($config['contact']);
     $navigation = [];
     if (ch_option('navigation') === '1') {

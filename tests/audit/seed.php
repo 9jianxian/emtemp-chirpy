@@ -67,6 +67,7 @@ if (!empty($site['browsingOnly'])) {
     $options['isfullsearch'] = 'y';
     $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
     foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',
+        'ch_progress'=>'1','ch_resume'=>'1','ch_first_image'=>'1','ch_share_wechat'=>'1','ch_toc_depth'=>'3',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);
@@ -77,7 +78,15 @@ if (!empty($site['browsingOnly'])) {
         (4,'标签','?chirpy=tags',1,3,0,0,'n','n'), (5,'作者简介','',4,0,5,320,'n','n'),
         (6,'隐藏项','?chirpy=archives',5,0,0,0,'y','n'), (7,'友链','https://example.org/',6,0,0,0,'n','y')");
     $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,author,sortid,hide,checked,type,password,tags) VALUES
-        (301,'很久以前',100,'旧文章','','1',2,'n','y','blog','',''),
+        (301,'很久以前',100,'## 开始阅读
+
+![第一张图](/content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-512x512.png)
+
+### 小节
+
+#### 细节
+
+旧文章','','1',2,'n','y','blog','',''),
         (302,'搜索演示 一',1609459201,'正文独有词','','1',2,'n','y','blog','','80'),
         (303,'搜索演示 二',1609459202,'普通正文','','1',2,'n','y','blog','','80'),
         (304,'搜索演示 三',1609459203,'普通正文','','1',2,'n','y','blog','','80'),
@@ -88,6 +97,10 @@ if (!empty($site['browsingOnly'])) {
         (309,'搜索演示 待审核',1609459207,'','','1',2,'n','n','blog','',''),
         (320,'个人简介',1609459210,'独立页面内容','','1',0,'n','y','page','','')");
     $db->query("INSERT INTO audit_tag (tid,tagname,gid) VALUES (80,'技术 C++ & C#','302,303,304,305')");
+    $db->query("INSERT INTO audit_blog_fields (gid,field_key,field_value) VALUES
+        (301,'chirpy_toc','4'),(301,'chirpy_cover_caption','测试图注'),
+        (301,'chirpy_cover_dark','/content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-192x192.png'),
+        (301,'chirpy_cover_focus','35% 70%')");
 }
 if (!empty($site['commentsOnly'])) {
     $options = array_replace($options, [

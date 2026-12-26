@@ -26,6 +26,25 @@ for (const [query,checks] of [
   }
 }
 const tagPage=page('chirpy=tags&tagcase=1');
+const readPage=page('post=2&reading=1');
+assert.doesNotMatch(readPage,/data-ch-(depth|progress|resume|share)|qr\.js/);
+assert.match(readPage,/data-toc="true"/);
+assert.match(page('post=2&toc=off'),/data-toc="false"/);
+assert.match(page('post=2&depth=2&toc=5'),/data-ch-depth="5"/);
+assert.match(page('post=2&depth=off&toc=3'),/data-ch-depth="3"/);
+assert.doesNotMatch(page('post=2&toc=invalid'),/data-ch-depth/);
+assert.doesNotMatch(page('post=2&reader=1&protected=1&reading=1'),/data-ch-resume|<a [^>]*class="popup img-link preview-img/);
+assert.doesNotMatch(page('post=2&reader=1&preview=1'),/data-ch-resume/);
+assert.doesNotMatch(page('post=2&sharing=none'),/intent\/tweet|sharer\.php|t\.me\/share|data-ch-share/);
+assert.doesNotMatch(page('media=1'),/portrait\.svg|secret\.svg|javascript:alert|color:red/);
+const gallery=page('media=1&reader=1');
+assert.match(gallery,/src="\/blog\/samples\/portrait\.svg"/);
+assert.match(gallery,/data-ch-dark="\/blog\/samples\/night\.svg"/);
+assert.match(gallery,/object-position:25% 60%/);
+assert.doesNotMatch(gallery,/secret\.svg|javascript:alert|color:red/);
+assert.doesNotMatch(page('media=1&reader=1&keyword=only&chirpy_results=1'),/night\.svg|landscape\.svg|secret\.svg|portrait\.svg/);
+assert.doesNotMatch(page('media=1&reader=1&sort=2'),/portrait\.svg|night\.svg/);
+assert(fs.existsSync(root+'/assets/lib/qr.js') && fs.existsSync(root+'/assets/lib/qr.LICENSE'));
 for (const path of ['','menu=empty','post=1','chirpy=about','widgets=all']) {
   assert.doesNotMatch(page(path),/navigation\.(js|css)|ch-menu|data-ch-qr/);
 }
