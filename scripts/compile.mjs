@@ -1,0 +1,162 @@
+import fs from 'node:fs';
+import { Liquid } from 'liquidjs';
+import { parse } from 'yaml';
+import { once, bind, home, post, item, link, paginator, collections } from './bindings.mjs';
+
+const guard = "<?php if (!defined('EMLOG_ROOT')) { exit('error!'); } ?>\n";
+const normalize = s => s.replaceAll('include_cached ', 'include ').replaceAll('.[tab_name]', '[tab_name]');
+const strip = s => s.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^---\n---\n/, '');
+
+export function compile(src, out, version) {
+  const read = file => {
+    const s = fs.readFileSync(src + '/' + file,'utf8').replaceAll('\r\n','\n');
+    if (s.includes('<?')) throw Error('Unexpected PHP in ' + file);
+    return s;
+  };
+  const data = name => parse(read('_data/' + name + '.yml'));
+  const layout = name => read('_layouts/' + name + '.html');
+  const include = name => read('_includes/' + name + '.html');
+  const front = text => parse(text.split('---\n')[1]);
+  const dir = src + '/partials';
+  fs.mkdirSync(dir);
+  fs.mkdirSync(out + '/views');
+  const write = (name, text) => fs.writeFileSync(dir + '/' + name + '.html', normalize(text));
+  const engine = new Liquid({partials:dir, dynamicPartials:false, jekyllInclude:true, strictFilters:true});
+  const locale = data('locales/zh-CN');
+  const origin = data('origin/basic');
+  const tabs = fs.readdirSync(src + '/_tabs').filter(f => f.endsWith('.md')).map(file => {
+    const key = file.slice(0,-3);
+    const {order, icon} = front(read('_tabs/' + file));
+    if (!['categories','archives','tags','about'].includes(key)) throw Error('New tab: ' + key);
+    return {key, order, icon, title:locale.tabs[key]};
+  }).sort((a,b)=>a.order-b.order);
+  const path = "<?= ch_e(TEMPLATE_URL) ?>";
+  const blog = "<?= ch_e(BLOG_URL) ?>";
+  const site = {
+    theme:'jekyll-theme-chirpy', title:'<?= ch_e($name) ?>', tagline:'<?= ch_e($tagline) ?>',
+    lang:'zh-CN', toc:true, assets:{self_host:{enabled:true}}, avatar:'<?= ch_e($avatar) ?>',
+    social:{links:[blog], name:'<?= ch_e($owner) ?>'},
+    data:{locales:{'zh-CN':locale}, contact:data('contact'), share:data('share'), origin:{basic:origin}},
+    baseurl:'', pwa:{enabled:false}
+  };
+  engine.registerFilter('relative_url', s => {
+    if (s === '/') return blog;
+    if (s === '/feed.xml') return blog + 'rss.php';
+    if (s === 'categories/' || s === 'tags/') return blog + '?chirpy=' + s.slice(0,-1);
+    if (s.startsWith('/assets/')) return path + s.slice(1);
+    return s;
+  });
+  engine.registerFilter('xml_escape', value => value);
+  engine.registerFilter('markdownify', value => value);
+  engine.registerFilter('uri_escape', () => '<?= $shareTitle ?>');
+  engine.registerFilter('absolute_url', () => '<?= $shareUrl ?>');
+  engine.registerFilter('url_encode', value => value);
+  engine.registerFilter('date_to_xmlschema', value => "<?= date('c', " + value + ") ?>");
+  engine.registerFilter('date', (value, pattern) => {
+    if (value === 'now') return "<?= date('Y') ?>";
+    if (pattern === '%s') return "<?= (int)" + value + " ?>";
+    return "<?= date('Y/m/d', " + value + ") ?>";
+  });
+  engine.registerFilter('number_of_words', value => value === '阅读' ? 2 : 180);
+  const context = {site, theme:version, jekyll:{environment:'production'}, type:'basic', lang:site.lang,
+    post:item, tab:{...link('tab'),icon:"<?= ch_e($tab['icon']) ?>"}, tag:link('tag'), category:link('category')};
+  const render = (text, vars = {}) => engine.parseAndRenderSync(normalize(text), {...context,...vars});
+  for (const name of ['origin-type','lang','favicons','jsdelivr-combine','search-results','datetime',
+    'post-summary','post-sharing','post-edit','topbar']) write(name,include(name));
+  write('post-paginator',paginator(include('post-paginator')));
+  write('post-nav', bind(include('post-nav'),{'if page.previous.url':'$previous', 'if page.next.url':'$next'}));
+  write('read-time',once(once(include('read-time'), '{{ words }}', '<?= $words ?>'), '{{- read_time -}}','<?= $minutes ?>'));
+  write('media-url','{{ include.src }}');
+  write('toc-status','');
+  write('toc', bind(include('toc'), {'if enable_toc':'$toc'}));
+  write('refactor-content','{{ include.content }}');
+  write('metadata-hook', `<link rel="alternate" type="application/rss+xml" href="${blog}rss.php">
+    <?php doAction('index_head'); ?>`);
+  let head = once(include('head'), /{%[- ]+capture seo_tags[\s\S]*?{{ seo_tags }}/, `<meta name="description" content="<?= ch_e($metaDescription) ?>">
+    <meta name="keywords" content="<?= ch_e($keywords) ?>">
+    <meta property="og:title" content="<?= ch_e($title) ?>">
+    <?php if ($image): ?><meta property="og:image" content="<?= ch_e($image) ?>"><?php endif; ?>`);
+  head = once(head, /<title>[\s\S]*?<\/title>/, '<title><?= ch_e($documentTitle) ?></title>');
+  write('head',head);
+  let js = bind(include('js-selector'), {'if page.math':'$math'});
+  js = once(js, '{% assign urls = site.data.origin[type].search.js %}', "{% assign urls = '' %}");
+  js = once(js, '{% include jsdelivr-combine.html urls=urls %}', "{% assign urls = urls | remove_first: ',' %}{% include jsdelivr-combine.html urls=urls %}");
+  js = once(js, /{% if page.mermaid %}[\s\S]*?{% endif %}/,'');
+  js = once(js, '<script defer src="{{ script | relative_url }}"></script>', `
+    <?php if ($mermaid): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
+    <?php if ($highlight): ?><script defer src="${path}assets/lib/prism/prism.js"></script><?php endif; ?>
+    <script defer src="${path}assets/js/emlog.js"></script>
+    <script defer src="{{ script | relative_url }}"></script>`);
+  write('js-selector', js);
+  let side = once(include('sidebar'), /{% capture tab_name %}[\s\S]*?{% endcapture %}/,'');
+  side = once(side, /{{ site.data.locales\[include.lang\].tabs.\[tab_name\].*?}}/, '{{ tab.title }}');
+  side = once(side, /{% case entry.type %}[\s\S]*?{% endcase %}/, '{% assign url = entry.url %}');
+  side = once(side, '{% for entry in site.data.contact %}', '{% for entry in contacts %}');
+  side = bind(side, {'for tab in site.tabs':'$tabs as $tab','if tab.url == page.url':"$tab['active']",
+    'for entry in contacts':'$contacts as $entry'});
+  context.entry = {url:"<?= ch_e($entry['url']) ?>",type:"<?= ch_e($entry['type']) ?>",icon:"<?= ch_e($entry['icon']) ?>"};
+  write('sidebar',side);
+  const footer = include('footer').replace('https://jekyllrb.com','https://www.emlog.net/').replace('>Jekyll<','>EMLOG<');
+  write('footer', bind(footer,{'if site.data.locales[include.lang].copyright.brief':'$ccBy'}) +
+    "\n<?php require View::getView('footer'); ?>");
+  for (const [name, list, variable] of [
+    ['update-list','update_list','$recent'],['trending-tags','trending_tags','$trending'],['related-posts','relate_posts','$related']
+  ]) {
+    let value = include(name);
+    const start = '{% if ' + list + '.size > 0 %}';
+    if (!value.includes(start)) throw Error('Missing list in ' + name);
+    value = value.slice(value.indexOf(start)).replaceAll(/{% assign .*?%}/g,'')
+      .replaceAll('{{ url }}','{{ post.url }}').replaceAll('{{ url | relative_url }}','{{ post.url }}')
+      .replaceAll('{{ tag_name }}','{{ post.title }}');
+    const loop = value.match(/{% (for \w+ in \w+) %}/)[1];
+    write(name,bind(value, {['if '+list+'.size > 0']:variable,[loop]: variable + ' as $item'}));
+  }
+
+  // Keep the search result template. Use EMLOG's native search and visibility rules.
+  const loader = include('search-loader');
+  const template = loader.match(/{% capture result_elem %}([\s\S]*?){% endcapture %}/)[1];
+  const noResults = loader.match(/{% capture not_found %}([\s\S]*?){% endcapture %}/)[1];
+  write('search-loader', `<template id="em-search-card">${template}</template>
+    <template id="em-search-empty">${noResults}</template>
+    <?php doAction('index_footer'); ?>`);
+  const writeView = (name, html) => {
+    const clean = html.replaceAll(/<!--[\s\S]*?-->/g, '').replaceAll(/\n[ \t]*\n/g,'\n');
+    if (/{[{%]|undefined|\[object Object\]|href=""|src=""/.test(clean)) throw Error('Unresolved output: ' + name);
+    fs.writeFileSync(out + '/views/' + name + '.php',guard + clean);
+  };
+  const config = { tabs, contact:site.data.contact, labels:locale.tabs, notFound:front(read('assets/404.html')).title };
+  fs.writeFileSync(out + '/views/config.json',JSON.stringify(config));
+  writeView('missing', render(strip(read('assets/404.html'))));
+  const article = front(layout('post'));
+  for (const name of ['home','post','page','categories','category','tags','tag','archives']) {
+    const isPost = name === 'post';
+    const tab = ['tags','archives','categories'].includes(name);
+    const page = {
+      layout:name, url:name === 'home' ? '/' : name === 'category' || name === 'tag' ? '/' + (name === 'category' ? 'categories' : 'tags') + '/entry' : '/' + name,
+      collection:tab ? 'tabs':'', title:'<?= ch_e($title) ?>', description:'<?= ch_e($description) ?>',
+      date:'$date', last_modified_at:'$modified', image:{path:'<?= ch_e($image) ?>'},
+      previous: link('previous'),next:link('next'),toc:isPost,content:isPost?'<h2':''
+    };
+    const vars = {page, site:{...site, social:isPost ? {links:['<?= ch_e($authorUrl) ?>'],name:'<?= ch_e($authorName) ?>'} : site.social}};
+    let text = strip(layout(name));
+    if (name === 'home') text = home(text);
+    else if (isPost) text = post(text);
+    else if (name !== 'page') text = collections(name, text);
+    let body = render(text, {...vars, content:'<?= $body ?>'});
+    if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
+    let shell = strip(layout('default'));
+    shell = shell.replace(/{% for _include in layout\.(\w+)_includes %}[\s\S]*?{% endfor %}/g, (_,area) => {
+      if (area === 'script') return '';
+      const parts = isPost ? article[area+'_includes'] : [];
+      return parts.map(key=>'{% include ' + key + '.html lang=lang %}').join('\n') +
+        (area === 'tail' && (isPost || name === 'page') ? "<?php require View::getView('comments'); ?>" : '');
+    });
+    const html = render(shell, {page,layout:{layout:'default'}, content:body});
+    writeView(name, html);
+  }
+  const math = render(strip(read('assets/js/data/mathjax.js')));
+  fs.mkdirSync(out + '/assets/js/data',{recursive:true});
+  fs.writeFileSync(out + '/assets/js/data/mathjax.js', math +
+    "\nMathJax.loader = {paths: {fonts: new URL('../../lib/mathjax',document.currentScript.src).href}};\n");
+  return render(strip(read('assets/css/jekyll-theme-chirpy.scss')));
+}

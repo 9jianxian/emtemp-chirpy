@@ -1,0 +1,134 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { reference } from './reference.mjs';
+
+if (!process.argv[2]) {
+  execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
+  process.exit(0);
+}
+const root = path.resolve(process.argv[2]);
+const src = path.resolve(root, '../source');
+const shots = path.resolve('.work/screenshots');
+fs.mkdirSync(shots,{recursive:true});
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const executablePath = process.env.CHIRPY_CHROME || (fs.existsSync(chrome) ? chrome : undefined);
+const browser = await chromium.launch({executablePath});
+const host = 'http://127.0.0.1:19839/blog/';
+const prefix = host + 'content/templates/chirpy-emlog/';
+const errors = [];
+const screenshot = async (page, name) => {
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});
+};
+async function open(viewport, scale=1) {
+  const page = await browser.newPage({viewport,deviceScaleFactor:scale, timezoneId:'Asia/Shanghai',locale:'zh-CN'});
+  page.setDefaultTimeout(6000);
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+  page.on('console',e=>{if(e.type()==='error') console.error(e.text())});
+  await page.route('**/*',async route=>{
+    const url = new URL(route.request().url());
+    if (url.href.startsWith(prefix+'assets/')) {
+      const file = path.resolve(root,url.pathname.split('/chirpy-emlog/')[1]);
+      if (file.startsWith(root+path.sep) && fs.existsSync(file)) return route.fulfill({path:file});
+    }
+    if (url.origin + url.pathname === host) {
+      const body = execFileSync('php',['tests/fixture.php',root,url.search.slice(1)],{encoding:'utf8'});
+      return route.fulfill({body,contentType:url.searchParams.has('chirpy_results') ? 'application/json':'text/html; charset=utf-8'});
+    }
+    errors.push(url.href);
+    return route.abort();
+  });
+  return page;
+}
+async function compare(page, referenceHtml, name, header = false) {
+  const list = page.locator(header ? 'main > article > header' : '#post-list');
+  if (!header) assert.equal(await list.locator('article').count(),5);
+  const actual = PNG.sync.read(await list.screenshot({animations:'disabled', path:shots+'/'+name+'-emlog.png'}));
+  await list.evaluate((node,html)=>{
+    const parsed = new DOMParser().parseFromString(html, 'text/html').querySelector(node.id ? '#post-list' : 'header');
+    node.replaceWith(parsed);
+  },referenceHtml);
+  if (!header) assert.equal(await list.locator('article').count(),5);
+  const expected = PNG.sync.read(await list.screenshot({animations:'disabled',path:shots+'/'+name+'-reference.png'}));
+  assert.equal(actual.width,expected.width);
+  assert.equal(actual.height,expected.height);
+  let different=0;
+  for (let i=0; i<expected.data.length; i+=4) {
+    if (!actual.data.subarray(i,i+4).equals(expected.data.subarray(i,i+4))) different++;
+  }
+  const ratio = different / (actual.width*actual.height);
+  console.log(name + ': ' + different + ' different pixels (' + (100*ratio).toFixed(4) + '%)');
+  assert(ratio<0.001, 'Visual difference exceeds 0.1%');
+}
+try {
+  const original = reference(root,src);
+  const page = await open({width:1440,height:960});
+  await page.goto(host);
+  await screenshot(page,'desktop');
+  await compare(page,original.home,'desktop');
+  await page.locator('#mode-toggle').click();
+  await page.locator('.dropdown-item[data-theme-mode=dark]').click();
+  await page.waitForSelector('html[data-bs-theme=dark]');
+  await page.goto(host);
+  await page.waitForSelector('html[data-bs-theme=dark]');
+  await screenshot(page,'dark');
+  await compare(page,original.home,'dark');
+  await page.locator('#search-input').fill('escape');
+  await page.waitForSelector('#search-results article');
+  assert.equal(await page.locator('#search-results img').count(),0);
+  assert.match(await page.locator('#search-results h2').first().innerText(),/^<img/);
+  await page.locator('#search-input').fill('none');
+  await page.waitForSelector('#search-results > p');
+  await page.goto(host+'?chirpy=categories');
+  await page.locator('a.category-trigger').click();
+  await page.waitForSelector('.collapse:not(.show)',{state:'attached'});
+  await page.goto(host+'?post=2');
+  await page.waitForSelector('#toc .toc-link');
+  assert.equal(await page.locator('#toc .toc-link').count(),4);
+  await page.waitForSelector('#准备工作-1');
+  await page.locator('.code-header button').click();
+  await page.waitForSelector('.code-header .fa-check');
+  await page.locator('[data-reply]').click();
+  assert.equal(await page.locator('input[name=pid]').inputValue(),'1');
+  await page.locator('#cancel-reply').click();
+  assert.equal(await page.locator('input[name=pid]').inputValue(),'0');
+  await page.goto(host+'?post=2&rich=1');
+  await page.waitForSelector('.mermaid svg');
+  await page.waitForSelector('mjx-container');
+  await page.locator('.popup img').click();
+  await page.waitForSelector('.glightbox-container');
+  await page.keyboard.press('Escape');
+  await page.goto(host+'?post=1&plain=1');
+  assert.equal(await page.locator('#toc').count(),0);
+  await page.close();
+  const mobile = await open({width:390,height:844});
+  await mobile.goto(host);
+  await screenshot(mobile,'mobile');
+  await compare(mobile,original.home,'mobile');
+  await mobile.locator('#sidebar-trigger').click();
+  await mobile.waitForSelector('body[sidebar-display]');
+  await mobile.goto(host+'?post=2');
+  await compare(mobile,original.header,'mobile-article-header',true);
+  await mobile.locator('#toc-solo-trigger').click();
+  await mobile.waitForSelector('#toc-popup[open] .toc-link');
+  await mobile.locator('#toc-popup-close').click();
+  await mobile.waitForSelector('#toc-popup',{state:'hidden'});
+  await mobile.close();
+  const light = await open({width:1440,height:960});
+  await light.goto(host+'?post=2');
+  await screenshot(light,'article');
+  await compare(light,original.header,'article-header',true);
+  await light.close();
+  const preview = await open({width:1500,height:900},1/3);
+  await preview.goto(host);
+  await preview.evaluate(()=>document.fonts.ready);
+  await preview.screenshot({path:shots+'/preview.jpg',quality:93,animations:'disabled'});
+  assert.deepEqual(errors,[]);
+  console.log('Chirpy desktop and mobile interactions passed.');
+} finally {
+  await browser.close();
+}

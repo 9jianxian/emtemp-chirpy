@@ -1,0 +1,267 @@
+<?php
+if (!defined('EMLOG_ROOT')) { exit('error!'); }
+
+function ch_e($value)
+{
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+}
+
+function ch_option($name)
+{
+    return function_exists('_g') ? (string)_g('ch_' . $name) : '';
+}
+
+function ch_text($html, $limit = 200)
+{
+    $text = html_entity_decode(strip_tags(str_replace('<', ' <', (string)$html)), ENT_QUOTES, 'UTF-8');
+    $text = trim(preg_replace('/\s+/u', ' ', $text));
+    return mb_strlen($text) > $limit ? mb_substr($text, 0, $limit - 3) . '...' : $text;
+}
+
+function ch_categories($sorts, $sid)
+{
+    $result = [];
+    while (isset($sorts[$sid]) && !isset($result[$sid])) {
+        $sort = $sorts[$sid];
+        $result[$sid] = ['url'=>Url::sort($sid), 'title'=>$sort['sortname'], 'sid'=>(int)$sid, 'count'=>(int)$sort['lognum']];
+        $sid = (int)$sort['pid'];
+    }
+    return array_values(array_reverse($result, true));
+}
+
+function ch_groups($sorts)
+{
+    $groups = [];
+    foreach ($sorts as $sid => $sort) {
+        if ($sort['pid']) continue;
+        $group = ch_categories($sorts, $sid)[0];
+        $group['children'] = [];
+        foreach ($sort['children'] ?? [] as $sub) {
+            if (!isset($sorts[$sub])) continue;
+            $path = ch_categories($sorts, $sub);
+            $child = end($path);
+            $group['children'][] = $child;
+            $group['count'] += $child['count'];
+        }
+        $groups[] = $group;
+    }
+    return $groups;
+}
+
+function ch_entry($row)
+{
+    if (!$row) return null;
+    return ['url'=>Url::log((int)$row['gid']), 'title'=>$row['title'], 'date'=>(int)($row['date'] ?? 0)];
+}
+
+function ch_cards($logs, $sorts)
+{
+    $cards = [];
+    foreach ($logs as $row) {
+        $cards[] = [
+            'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$row['log_cover'] ?? '',
+            'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
+            'summary'=>empty($row['password']) ? ch_text($row['log_description']) : '此文章受密码保护。',
+            'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
+            'tagIds'=>array_filter(array_map('intval', explode(',', $row['tags'] ?? '')))
+        ];
+    }
+    return $cards;
+}
+
+function ch_tag($name, $count = 0)
+{
+    return ['title'=>$name, 'count'=>$count, 'url'=>Url::tag(urlencode(html_entity_decode($name, ENT_QUOTES, 'UTF-8')))];
+}
+
+function ch_trending($rows)
+{
+    $tags = [];
+    foreach ($rows as $row) $tags[] = ch_tag($row['tagname'], (int)$row['usenum']);
+    usort($tags, function ($a, $b) {
+        return ($b['count'] <=> $a['count']) ?: strnatcasecmp($a['title'], $b['title']);
+    });
+    return array_slice($tags, 0, 10);
+}
+
+function ch_related($id, $sorts, $tagIds)
+{
+    $score = [];
+    foreach ($tagIds as $tid) $score[] = '(FIND_IN_SET(' . (int)$tid . ",COALESCE(tags,''))>0)*2";
+    foreach ($sorts as $cat) $score[] = '(sortid=' . (int)$cat['sid'] . ')';
+    if (!$score) return [];
+    $sum = implode('+', $score);
+    $rows = (new Log_Model())->getLogsForHome("AND gid <> " . (int)$id . " AND ($sum)>0 ORDER BY ($sum) DESC, date DESC", 1, 3);
+    return ch_cards($rows, []);
+}
+
+function ch_archive()
+{
+    $db = Database::getInstance();
+    $query = $db->query('SELECT gid,title,date FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() . ' ORDER BY date DESC, gid DESC');
+    $rows = [];
+    while ($row = $db->fetch_array($query)) $rows[] = ch_entry($row);
+    return $rows;
+}
+
+function ch_numbers($current, $pages)
+{
+    $center = max(2, min($current, $pages - 1));
+    $numbers = [];
+    $last = 0;
+    foreach ([1,$center - 1,$center,$center + 1,$pages] as $n) {
+        if ($n <= $last || $n > $pages) continue;
+        if ($n > $last + 1) $numbers[] = 0;
+        $numbers[] = $n;
+        $last = $n;
+    }
+    return $numbers;
+}
+
+function ch_search($posts)
+{
+    $ids = [];
+    foreach ($posts as $row) $ids = array_merge($ids, $row['tagIds']);
+    $names = $ids ? (new Tag_Model())->getNamesFromIds(array_unique($ids)) : [];
+    $results = [];
+    foreach ($posts as $row) {
+        $results[] = [
+            'title'=>html_entity_decode($row['title'], ENT_QUOTES, 'UTF-8'), 'url'=>$row['url'], 'content'=>$row['summary'],
+            'categories'=>html_entity_decode(implode(', ', array_column($row['categories'], 'title')), ENT_QUOTES, 'UTF-8'),
+            'tags'=>implode(', ', array_intersect_key($names, array_flip($row['tagIds'])))
+        ];
+    }
+    Output::ok($results);
+}
+
+function ch_render($kind, $data)
+{
+    $cache = Cache::getInstance();
+    $sorts = $cache->readCache('sort') ?: [];
+    $posts = ch_cards($data['logs'] ?? [], $sorts);
+    if ($kind === 'home' && isset($data['keyword']) && Input::getIntVar('chirpy_results') === 1) {
+        ch_search($posts);
+        return;
+    }
+    $config = json_decode(file_get_contents(View::getView('views/config', '.json')), true);
+    $users = $cache->readCache('user') ?: [];
+    $name = Option::get('blogname');
+    $tagline = Option::get('bloginfo');
+    $owner = ch_option('owner') ?: ($users[1]['name'] ?? $name);
+    $avatar = ch_option('avatar') ?: ($users[1]['avatar'] ?? '');
+    if ($avatar && !preg_match('~^(?:https?://|/)~i', $avatar)) $avatar = BLOG_URL . ltrim($avatar, './');
+    if (!$avatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
+    $showViews = ch_option('views') === '1';
+    $ccBy = ch_option('cc') === '1';
+    $about = (int)ch_option('about');
+    $logid = (int)($data['logid'] ?? 0);
+    $current = max(1, (int)($data['page'] ?? 1));
+    $total = (int)($data['lognum'] ?? count($posts));
+    $pages = max(1, (int)($data['total_pages'] ?? 1));
+    $numbers = ch_numbers($current, $pages);
+    $base = $data['pageurl'] ?? '';
+    $pageLink = static function ($n) use ($base, $pages) {
+        if ($n < 1 || $n > $pages) return '#';
+        if ($n === 1) return preg_replace('~(?:[?&]page=|/page/)$~', '', $base) ?: BLOG_URL;
+        return $base . $n;
+    };
+
+    $route = Input::getStrVar('chirpy');
+    if (($kind === 'home' || ($kind === 'page' && $logid === (int)Option::get('home_page_id')))
+        && in_array($route, ['categories','tags','archives','about'], true)) {
+        $kind = $route;
+    }
+    $view = $kind;
+    $title = $config['labels'][$kind] ?? ($data['log_title'] ?? $name);
+    $body = '';
+    $lastYear = '';
+    $isArticle = in_array($kind, ['post','page'], true);
+    $image = $isArticle ? ($data['log_cover'] ?? '') : '';
+    $description = $isArticle ? ch_text($data['excerpt'] ?? '', 300) : '';
+    $metaDescription = $data['site_description'] ?? $tagline;
+    $keywords = $data['site_key'] ?? '';
+    $logData = $isArticle ? ($data['logData'] ?? []) : [];
+    if ($kind === 'home') {
+        if (isset($data['sortName'])) {
+            $view = 'category';
+            $title = $data['sortName'];
+        } elseif (isset($data['tag_detail'])) {
+            $view = 'tag';
+            $title = stripslashes($data['tag']);
+        } elseif (isset($data['keyword']) || isset($data['record']) || isset($data['author_name'])) {
+            $title = $data['keyword'] ?? $data['record'] ?? $data['author_name'];
+        }
+    } elseif ($kind === 'categories') {
+        $groups = ch_groups($sorts);
+    } elseif ($kind === 'tags') {
+        $model = new Tag_Model();
+        $allTags = [];
+        foreach ($model->getTags('', max(1, (int)$model->getTagsCount())) as $row) {
+            $count = count(array_filter(explode(',', $row['gid'] ?? '')));
+            if ($count) $allTags[] = ch_tag($row['tagname'], $count);
+        }
+        usort($allTags, static function ($a, $b) { return strnatcasecmp($a['title'], $b['title']); });
+    } elseif ($kind === 'archives') {
+        $archive = ch_archive();
+    } elseif ($kind === 'about') {
+        $view = 'page';
+        $body = '<p>' . nl2br(ch_e(($users[1]['des_orig'] ?? '') ?: ($tagline ?: $name))) . '</p>';
+    } elseif ($kind === 'missing') {
+        $view = 'page';
+        $title = $config['notFound'];
+        ob_start();
+        require View::getView('views/missing');
+        $body = ob_get_clean();
+    } elseif ($kind === 'password') {
+        $view = 'page';
+        $title = '请输入文章访问密码';
+        $body = '<form method="post" action="' . ch_e(Url::log($logid)) . '"><input class="form-control" type="password" name="logpwd" autocomplete="current-password" required><button class="btn btn-outline-primary mt-3">访问文章</button></form>';
+    } elseif ($isArticle) {
+        $body = $data['log_content'] ?? '';
+        $date = (int)$data['date'];
+        $modified = (int)($data['last_modified_at'] ?? 0);
+        $views = (int)($data['views'] ?? 0);
+        $author = (int)$data['author'];
+        $authorName = $users[$author]['name'] ?? $owner;
+        $authorUrl = Url::author($author);
+        $words = preg_match_all('/[\p{Han}\p{Hiragana}\p{Katakana}]|[\p{Latin}\p{N}_]+/u', strip_tags($body));
+        $minutes = max(1, (int)floor($words / 180));
+        if ($kind === 'post') {
+            $categories = ch_categories($sorts, $data['sortid'] ?? -1);
+            $tagIds = array_filter(array_map('intval', explode(',', $data['tags'] ?? '')));
+            $tags = $tagIds ? array_map('ch_tag', (new Tag_Model())->getNamesFromIds($tagIds)) : [];
+            $related = ch_related($logid, $categories, $tagIds);
+            $previous = ch_entry($data['neighborLog']['nextLog'] ?? null);
+            $next = ch_entry($data['neighborLog']['prevLog'] ?? null);
+            $shareUrl = rawurlencode(Url::log($logid));
+            $shareTitle = rawurlencode(html_entity_decode($title . ' - ' . $name, ENT_QUOTES, 'UTF-8'));
+        }
+    }
+    $documentTitle = $kind === 'home' || $isArticle ? ($data['site_title'] ?? $title) : $title . ' | ' . $name;
+    $toc = $kind === 'post' && preg_match('/<h[23]\b/i', $body);
+    $highlight = $isArticle && stripos($body, '<pre') !== false;
+    $mermaid = $highlight && strpos($body, 'language-mermaid') !== false;
+    $math = $isArticle && (strpos($body, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $body)
+        || strpos($body, '\\(') !== false || strpos($body, '\\[') !== false);
+    $tabs = $config['tabs'];
+    foreach ($tabs as &$tab) {
+        $key = $tab['key'];
+        $customAbout = $key === 'about' && $about;
+        $tab['url'] = $customAbout ? Url::log($about) : BLOG_URL . '?chirpy=' . $key;
+        $tab['active'] = $key === $kind || ($customAbout && $about === $logid);
+    }
+    unset($tab);
+    $contacts = [];
+    foreach ($config['contact'] as $entry) {
+        $type = $entry['type'];
+        $value = ch_option($type);
+        if ($type === 'rss') $entry['url'] = BLOG_URL . 'rss.php';
+        elseif ($type === 'email' && filter_var($value, FILTER_VALIDATE_EMAIL)) $entry['url'] = 'mailto:' . $value;
+        elseif (in_array($type, ['github','twitter'], true) && $value) $entry['url'] = 'https://' . $type . '.com/' . rawurlencode($value);
+        else continue;
+        $contacts[] = $entry;
+    }
+    $recent = array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
+    $trending = ch_trending($cache->readCache('tags') ?: []);
+    require View::getView('views/' . $view);
+}

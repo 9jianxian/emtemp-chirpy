@@ -1,51 +1,62 @@
-# Chirpy
+# Chirpy for EMLOG
 
-一个简约、响应式且功能丰富的 EMLOG 主题，用于技术写作。
+从 [Jekyll Theme Chirpy](https://github.com/cotes2020/jekyll-theme-chirpy) 直接生成 EMLOG 主题。此分支独立于之前的 Halo 移植版。模板目录为 `chirpy-emlog`，可与旧主题并存。
 
-移植自 Halo 主题 [Chirpy](https://github.com/AirboZH/halo-theme-chirpy) ， Chirpy Halo Theme 又重构于 [Chirpy Jekyll Theme](https://github.com/cotes2020/jekyll-theme-chirpy)
+![示例站点的桌面首页](docs/desktop.png)
 
-十分感谢他们的贡献，设计并开发了一个简洁又美观的主题。
+[深色模式](docs/dark.png) · [手机首页](docs/mobile.png) · [文章页](docs/article.png)
 
-## 特性
+## 安装到 EMLOG
 
-- **设计与用户体验**- 响应式布局、深色/浅色模式、本地化用户界面语言和深色模式图像。
-- ~~**内容管理**- 置顶帖子、层级分类、热门标签、自动生成的目录和最后修改日期。~~
-- ~~**富文本支持**- 语法高亮、数学表达式、Mermaid 图表和流程图以及嵌入式媒体。~~
-- ~~**互动与推广**- 内置搜索、多种评论系统和 Atom 信息流。~~
-- ~~**系统与优化**- PWA 支持、集成 Web 分析和高级 SEO 性能。~~
+构建完成后，在 EMLOG 后台「外观 → 模板 → 安装模板」中上传 **`dist/chirpy-emlog.zip`**，启用 Chirpy for EMLOG。GitHub 的 Download ZIP 是源码包，不能直接安装。上传受 PHP 大小限制时，可以将安装包解压到 `content/templates/`，检查 `content/templates/chirpy-emlog/header.php` 是否存在。服务器只需要 EMLOG、PHP 7.4+ 和 mbstring，无需 Node、Ruby 或 Jekyll。
 
-（原 Chirpy Jekyll Theme 文案）
+- 站点名和副标题读取 EMLOG 的站点设置。默认使用站长头像，缺省时显示 Chirpy 图标。
+- 启用 EMLOG 的模板设置插件 `tpl_options` 后，可配置头像、署名、GitHub、X、邮箱、关于页面、浏览量和 CC BY 4.0 声明。默认不替文章作者声明授权。
+- 分类、标签、归档、关于默认使用 `?chirpy=categories`、`?chirpy=tags`、`?chirpy=archives`、`?chirpy=about`。也可以新建独立页面并选择对应的索引模板。关于页面留空时显示站长简介或站点副标题。
+- 兼容旧版的 `?uc=archives` 和 `?uc=categories`。本主题不自动写入导航、文章或数据库表。切换前后原主题设置各自独立。
+- 站内搜索沿用 EMLOG 的标题或全文搜索设置。原生评论遵循登录、审核、验证码及文章评论开关。使用二、三级标题生成文章目录，代码块标注语言名即可。Mermaid 使用 `mermaid` 代码块，公式推荐用 `$$...$$`。
 
-**于原版的相比**：
+## 构建与跟踪更新
 
-- **设计与用户体验**- 和原版一致，代码高亮和 Mermaid 图表也会随着深浅色切换而切换。
-- **内容管理-** EMLOG的文章没有最后修改时间，所有文章页只展示了发布时间。
-- **富文本支持** ：
-    - 现在使用 mermaid.min.js + prism.js 实现代码高亮和 Mermaid 图表的渲染。
-    - 使用MathJax提供数学表达式的支持（绝大部分都已支持）。
-    - 不在使用默认 Parsedown 渲染器，而是替换为： ParsedownExtended 以提供更好的 Markdown 渲染页面。
-    - 支持 GitHub Flavored Markdown 扩展的 Alert 提示块。
-- **互动与推广**- 使用 EMLOG 支持的评论（实现了UBB短码的功能）和搜索
-- **系统与优化**-  Web 分析和高级 SEO 性能有没有我不知道（不太了解），PWA 我实现了。
+开发机使用 Git、Node.js 22.14+、npm、PHP CLI（含 mbstring）。推荐 Node 24。首次使用执行以下命令。
 
-## 使用
+```sh
+git clone --branch feat/chirpy-upstream-sync --single-branch https://github.com/9jianxian/emtemp-chirpy.git
+cd emtemp-chirpy
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run sync
+```
 
-[下载](https://github.com/9jianxian/emtemp-chirpy/releases)整个模板的 zip 压缩包，然后去 EMLOG 后台外观--》模板--》右上角安装模板。
+Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变量 `CHIRPY_CHROME` 指定浏览器可执行文件。PowerShell 禁用 npm.ps1 时可调用 `npm.cmd` 和 `npx.cmd`。
 
-## 说明
+| 命令 | 用途 |
+| --- | --- |
+| `npm run check` | 查询上游 master 的提交，打印与锁文件的差异 |
+| `npm run sync` | 立即跟进上游 master，编译、测试、打包，成功后更新锁文件 |
+| `npm run sync -- v7.6.0` | 切到指定标签，也接受分支名或完整的 40 位提交号 |
+| `npm run watch` | 立即检查并每 10 分钟轮询上游，提交变化时重新同步 |
+| `npm run watch -- 1` | 每分钟检查，按 Ctrl+C 停止 |
+| `npm run build` | 按锁文件重建，执行 PHP 语法与渲染检查 |
+| `npm test` | 按锁文件重建并运行 Chromium 交互和截图对比 |
 
-模板在激活时，会自动注册两个导航：
+`watch` 需要在开发机持续运行。它只更新本地锁文件和安装包，不会推送 Git 或部署到网站。锁文件同时记录主题提交和官方静态资源子模块提交。把验证过的 `upstream.lock.json` 提交到新分支，即可与其他人共享同一版本。推送此分支会触发只读的 GitHub Actions 构建，成功后可从运行记录的 Artifacts 下载 `chirpy-emlog`，解开外层压缩包后取出安装 ZIP。
 
-- **分类** ：展示你目前的所有分类，和 Chirpy Halo Theme 的[演示站](https://www.airbozh.cn/categories)效果一样
+回退时执行 `npm run sync -- <上一次验证过的提交号>`。本次可复现的基线见 [upstream.lock.json](upstream.lock.json)。升级前请保留上一次部署的 ZIP，方便站点回滚。
 
-- **归档** ：展示所有文章的归档情况，和 Chirpy Halo Theme 的[演示站](https://www.airbozh.cn/archives)效果一样（有很多文章的没测试过什么效果，不知道不会不会很慢，因为没有分页）
+## 哪些改动会跟随上游
 
-  > 注意：当切换自其他主题时，请把两个导航隐藏或者删除，否则会路由错误
+- [构建脚本](scripts/build.mjs) 从固定的两个上游仓库取出 Git 快照，在临时目录运行 PurgeCSS 和 Rollup，编译原版 Sass，打包本地字体、图标、目录、灯箱、Mermaid、MathJax 等资源。
+- [模板编译](scripts/compile.mjs) 用 LiquidJS 处理上游布局、公共片段及简体中文文案。[动态绑定](scripts/bindings.mjs) 将列表、条件、分页和 URL 等转换成 PHP。生成的八种布局位于安装包的 `views/`。
+- [EMLOG 数据适配](theme/module.php) 读取文章、分类、标签、评论和站点配置。[浏览器适配](theme/assets/js/emlog.js) 将 EMLOG 的正文调整成 Chirpy 使用的标题锚点、表格、代码、图片和提示块结构。移动目录在无选中项时加了一处空值判断。
+- 上游构建程序或正文转换逻辑变化、绑定位置丢失、依赖版本不符或测试失败时，先检查对应的上游差异，再修改适配器。不要只替换校验值。开发时改 `theme/`、`scripts/` 和 `tests/`，不要直接修改 `dist/` 或 `.work/`。
 
-自动注册一个侧边栏：
+## 验证范围与差异
 
-- **倒计时**：移植自 - [时间倒计时](https://www.emlog.net/plugin/detail/374)插件 ，很喜欢这个插件，感谢作者，本来不想移植的，但是这插件在这模板里实现不了。
+浏览器测试在同一 Chromium 和同一套编译样式中，用上游 Liquid 片段生成参照，比较桌面浅色、桌面深色和手机首页的文章列表，以及桌面和手机文章页的头部。高度、宽度必须一致，像素差异须小于 0.1%。样本截图在 `.work/screenshots/`。测试还覆盖主题切换、搜索、分类折叠、移动菜单、目录、代码复制、图片灯箱、公式、图表和评论回复。
 
-## 设置
+这些检查没有覆盖整个 Jekyll 站点。示例图使用测试内容。EMLOG 使用自己的 Markdown 解析器、搜索、分页和评论，代码使用 Prism 并映射到 Chirpy 的高亮样式。最近更新默认取 EMLOG 最近发布的文章，热门标签从其标签缓存选取。文章数据有 `last_modified_at` 时间戳时才显示更新时间。Jekyll 专用 Liquid 短代码、静态搜索索引、PWA 离线缓存、第三方评论与统计服务未移植。旧版额外的倒计时组件和设置不自动迁移。
 
-没啥好说的，安装后都有说明。
+## 来源
+
+[Chirpy](https://github.com/cotes2020/jekyll-theme-chirpy) 与 [Chirpy Static Assets](https://github.com/cotes2020/chirpy-static-assets) 来自 Cotes Chung。保留 [原主题许可](LICENSE.chirpy) 与 [本项目许可](LICENSE)，第三方资源沿用各自许可。

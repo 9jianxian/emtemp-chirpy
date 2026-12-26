@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+const root = process.argv[2];
+const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
+for (const [query,checks] of [
+  ['', ['id="post-list"', 'col-md-12','hook-index_loglist_top','page=10','fa-thumbtack']],
+  ['cover=1&page=5',['col-md-7','preview-img shimmer','?page=4','?page=6']],
+  ['post=2',['data-toc="true"', 'hook-log_related','id="toc"','id="commentform"', 'id="copy-link"', 'id="related-posts"']],
+  ['post=1&plain=1',['data-toc="false"']],['post=2&rich=1',['tex-chtml.js','mermaid.min.js']],
+  ['post=9',['dynamic-title','代码示例']],['chirpy=categories',['card categories','id="l_1"','开发']],
+  ['chirpy=archives',['id="archives"','2025','2026']],['chirpy=tags',['id="tags"','?tag=Markdown']],
+  ['uc=archives',['id="archives"']],['uc=categories',['card categories']],
+  ['sort=1',['id="page-category"']],['tag=Test',['id="page-tag"']],['empty=1',['id="post-list"']],
+  ['pw=1',['name="logpwd"']],['missing=1',['404: Page not found']],['chirpy=about',['一本关于技术与生活的笔记']]
+]) {
+  const html = page(query);
+  for (const s of ['hook-index_head','hook-index_footer','id="sidebar"','id="main-wrapper"','id="search-input"',...checks]) {
+    assert(html.includes(s), query + ' missing ' + s);
+  }
+  assert(!/Warning:|Fatal error|<\?|{{|{%/.test(html));
+  for (const [,asset] of html.matchAll(/(?:src|href)="\/blog\/content\/templates\/chirpy-emlog\/([^"]+)"/g)) {
+    assert(fs.existsSync(root+'/'+asset), 'Missing asset ' + asset);
+  }
+}
+assert(!page('private=1').includes('protected-body'));
+assert(!page('tag=%3Cscript%3Ebad').includes('<script>bad'));
+assert(!page('post=1&plain=1').includes('id="toc"'));
+assert(!page('keyword=foo&chirpy_results=1&private=1').includes('protected-body'));
+assert.equal(JSON.parse(page('keyword=none&chirpy_results=1')).data.length,0);
+console.log('PHP fixtures and local assets passed.');
