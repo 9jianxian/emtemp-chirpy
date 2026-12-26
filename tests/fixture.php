@@ -5,7 +5,6 @@ define('EMLOG_ROOT', __DIR__);
 define('TEMPLATE_PATH', $argv[1] . '/');
 define('BLOG_URL', '/blog/');
 define('TEMPLATE_URL', BLOG_URL . 'content/templates/chirpy-emlog/');
-define('ISLOGIN', false);
 define('DB_PREFIX', 'test_');
 date_default_timezone_set('Asia/Shanghai');
 error_reporting(E_ALL);
@@ -13,6 +12,7 @@ set_error_handler(static function ($level, $message, $file, $line) {
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 parse_str($argv[2] ?? '', $query);
+define('ISLOGIN', isset($query['preview']));
 class Input {
     public static function getStrVar($key) { return $GLOBALS['query'][$key] ?? ''; }
     public static function getIntVar($key) { return (int)self::getStrVar($key); }
@@ -51,8 +51,7 @@ class Cache {
     public function readCache($name) {
         return [
             'user'=>[1=>['name'=>'Chirpy', 'des_orig'=>'一本关于技术与生活的笔记。']],
-            'tags'=>array_map(static function ($v) { return ['tagname'=>$v, 'usenum'=>2]; },
-                ['写作','EMLOG','JavaScript','PHP','Markdown','设计','工具','Git','开源','MySQL']),
+            'tags'=>[['tagname'=>'过期缓存标签', 'usenum'=>999]],
             'sort'=>[
                 1=>['pid'=>0,'sortname'=>'技术笔记','lognum'=>2,'children'=>[2]],
                 2=>['pid'=>1,'sortname'=>'开发','lognum'=>2,'children'=>[]],
@@ -62,17 +61,25 @@ class Cache {
         ][$name] ?? [];
     }
 }
-class Tag_Model {
-    public function getNamesFromIds($ids) { return [1=>'写作',2=>'Markdown']; }
-    public function getTagsCount() { return 2; }
-    public function getTags(...$params) { return [['tagname'=>'写作','gid'=>'1,2'], ['tagname'=>'Markdown','gid'=>'1']]; }
-}
 class Log_Model {
     public function getLogsForHome(...$params) { return array_slice($GLOBALS['logs'],1,3); }
 }
 class Database {
     public static function getInstance() { return new self; }
-    public function query($statement) { return $GLOBALS['logs']; }
+    public function query($statement) {
+        if (strpos($statement, 'SELECT gid,title,date FROM test_blog ') === 0) return $GLOBALS['logs'];
+        if (strpos($statement, 'SELECT gid,tags FROM test_blog ') === 0) {
+            if (isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Search scanned the blog');
+            return $GLOBALS['published'];
+        }
+        if (strpos($statement, 'SELECT tid,tagname,gid FROM test_tag ') === 0) {
+            if (isset($GLOBALS['query']['chirpy_results']) && strpos($statement, 'tid IN (') === false) {
+                throw new Exception('Unbounded search tag query');
+            }
+            return $GLOBALS['tagRows'];
+        }
+        throw new Exception('Unexpected query: ' . $statement);
+    }
     public function fetch_array(&$rows) { return array_shift($rows); }
 }
 
@@ -87,9 +94,38 @@ foreach ([
     $id = $i + 1;
     $logs[] = ['gid'=>$id,'title'=>$pair[0],'log_title'=>$pair[0],'log_description'=>'legacy-summary',
         'excerpt'=>$pair[1],'content'=>'unused-body','password'=>'',
-        'log_url'=>Url::log($id),'sortid'=>[2,1,2,1,3][$i],'top'=>$i ? 'n':'y','tags'=>'1,2',
+        'log_url'=>Url::log($id),'sortid'=>[2,1,2,1,3][$i],'top'=>$i ? 'n':'y',
+        'tags'=>['1,2','2,1','3,4,5,6,7,8,9,10','3,4,5,6,7,8,9,10',''][$i],
         'date'=>strtotime('2026-02-18 10:00:00') - 86400 * $i * 23];
 }
+$tagRows = [];
+foreach (['写作','Markdown','EMLOG','JavaScript','PHP','设计','工具','Git','开源','MySQL'] as $i=>$name) {
+    $tagRows[] = ['tid'=>$i+1, 'tagname'=>$name, 'gid'=>$i<2 ? '1,2' : '3,4'];
+}
+if (isset($query['tagcase'])) {
+    $logs[0]['tags'] = '92, 91,92,94,95,96x,97,999';
+    $logs[1]['tags'] = '91';
+    $logs[2]['tags'] = '91';
+    $logs[3]['tags'] = '92';
+    $tagRows = [
+        ['tid'=>91,'tagname'=>'编程 C++ & C#','gid'=>'1,2,3,3,38'],
+        ['tid'=>92,'tagname'=>'A&amp;B','gid'=>'1,4'],
+        ['tid'=>93,'tagname'=>'未发布','gid'=>'38'],
+        ['tid'=>94,'tagname'=>'无关联','gid'=>''],
+        ['tid'=>95,'tagname'=>'错位','gid'=>'2'],
+        ['tid'=>96,'tagname'=>'错误编号','gid'=>'1'],
+        ['tid'=>97,'tagname'=>' ','gid'=>'1']
+    ];
+    for ($i=1; $i<=9; $i++) {
+        $logs[4]['tags'] .= ',' . $i;
+        $tagRows[] = ['tid'=>$i, 'tagname'=>'样本'.$i, 'gid'=>'5'];
+    }
+}
+if (isset($query['untagged'])) {
+    foreach ($logs as &$log) $log['tags'] = '';
+    unset($log);
+}
+$published = $logs;
 if (isset($query['fixture'])) exit(json_encode($logs));
 if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-512x512.png';
 if (isset($query['empty'])) $logs = [];
@@ -138,7 +174,7 @@ $logid = $query['post'];
 $log_title = '用 Markdown 写一篇技术笔记';
 $author = 1;
 $sortid = 2;
-$tags = '1,2';
+$tags = $logs[$logid-1]['tags'] ?? '';
 $date = $logs[1]['date'];
 $views = 18;
 $excerpt_raw = '代码、表格与公式的排版示例。';
@@ -239,6 +275,7 @@ MD;
 $neighborLog = ['nextLog'=>$logs[0],'prevLog'=>$logs[2]];
 $allow_remark = 'y';
 $logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
+if (ISLOGIN) $logData += ['hide'=>'y','tags'=>'93'];
 foreach ($emHooks['article_content_echo'] as $callback) $callback($logData, $logData);
 $log_content = $logData['log_content'];
 $excerpt = $logData['excerpt'];

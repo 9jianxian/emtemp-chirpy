@@ -115,6 +115,13 @@ try {
   assert.match(await page.locator('#search-results h2').first().innerText(),/^<img/);
   await page.locator('#search-input').fill('none');
   await page.waitForSelector('#search-results > p');
+  await page.goto(host+'?post=1&tagcase=1');
+  const popular=['编程 C++ & C#','A&amp;B',...Array.from({length:8},(_,i)=>'样本'+(i+1))];
+  assert.deepEqual(await page.locator('#panel-wrapper a.post-tag').allTextContents(),popular);
+  assert.deepEqual(await page.locator('.post-tags a').allTextContents(),['A&amp;B','编程 C++ & C#']);
+  await page.locator('#panel-wrapper a.post-tag').first().click();
+  await page.waitForSelector('#page-tag');
+  assert.equal(new URL(page.url()).searchParams.get('tag'),popular[0]);
   await page.goto(host+'?chirpy=categories');
   await page.locator('a.category-trigger').click();
   await page.waitForSelector('.collapse:not(.show)',{state:'attached'});
@@ -144,6 +151,10 @@ try {
   await compare(mobile,original.home,'mobile');
   await mobile.locator('#sidebar-trigger').click();
   await mobile.waitForSelector('body[sidebar-display]');
+  await mobile.goto(host+'?tagcase=1');
+  await mobile.locator('#search-trigger').click();
+  await mobile.waitForSelector('#search-hints a.post-tag');
+  assert.deepEqual(await mobile.locator('#search-hints a.post-tag').allTextContents(),popular);
   await mobile.goto(host+'?post=2');
   await compare(mobile,original.header,'mobile-article-header','main > article > header');
   await mobile.locator('#toc-solo-trigger').click();

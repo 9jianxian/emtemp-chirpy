@@ -9,6 +9,7 @@
 | 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共享样式的八组组件对比 |
 | 对比两个独立构建 | `npm run audit` | 真实 Jekyll 静态站与真实 EMLOG 动态站的页面、局部截图、交互和结构数据 |
 | 重试测量 | `npm run audit:compare` | 重用已编译站点与现有安装包，重新创建临时数据库及浏览器上下文 |
+| 单独验证标签 | `npm run audit:compare -- --tags-only` | 使用上次生成的样本和现有 ZIP，只启动临时 EMLOG 与数据库，验证各处标签及真实链接 |
 | 只重建离线 HTML | `node tests/audit/report.mjs` | 读取上次成功审计留下的 JSON 和 PNG。不要在采集中运行 |
 
 日常 GitHub Actions 继续执行组件回归和安装包构建。双站审计单独运行。切换版本、修改样本、配置、模板或构建脚本后，重新运行完整的 `npm run audit`。
@@ -34,6 +35,7 @@ npm run audit
 - [构建原版](../tests/audit/prepare.mjs) 从构建缓存按完整提交号检出 Chirpy 和静态子模块。使用原版 PurgeCSS、Rollup、插件、Sass、Liquid、Kramdown 和 Rouge，执行生产模式的 `bundle exec jekyll build`。不读取移植版生成的模板或 CSS。锁定的上游文件保持原样，只添加测试配置和一篇测试文章。
 - [启动测试站](../tests/audit/run.mjs) 将固定提交的 EMLOG 解压到 `.work/audit/session-*/emlog/`，直接解压待测 ZIP。脚本以 `--no-defaults` 和临时数据目录初始化独立 MySQL。服务仅绑定回环地址和动态端口，启动时用随机凭据配置测试账户。网站进程不持有初始化账户凭据。
 - [生成数据](../tests/audit/seed.php) 仅限 CLI，按固定版本安装脚本的建表定义和默认选项建空库。五篇样本的标题、时间、置顶、分类、标签和摘要来自上游格式的元数据。正文直接取自同一份文件，写入后读取并核对 SHA-256。不同平台的分类、封面和作者字段分别映射。没有把 Kramdown 渲染结果写入 EMLOG。
+- 1.3.1 起，双站采集完成后才向临时库追加[标签专项用例](../tests/audit/tags.mjs)。包含 51 个未使用标签、历史热门标签、重复和失效关联、草稿、待审核、定时文章、独立页面及特殊字符。检查右栏、搜索提示、标签索引、详情跳转、文章和搜索 JSON。这些数据不参与双站截图对照。
 - Jekyll 生成的静态文件和 EMLOG 前台分别由临时 PHP HTTP 进程提供服务。静态站的渲染由 Ruby 完成。动态站经 [前台路由](../tests/audit/router.php) 进入 EMLOG 入口和控制器，使用真实缓存、数据库查询、模板钩子与站内搜索。浏览器只放行各自的站点资源和明确的本地替代资源。
 - 正常完成后脚本关闭两个临时 HTTP 进程，向本次 MySQL 发送关闭请求，确认正常退出后清理该次临时数据目录。保留构建快照、日志和截图供排查。异常中断时先核对日志和进程所属的 `session-*` 目录，避免影响其他服务。
 - 审计无需个人站点、登录账户、注册信息或真实文章。使用用户另行提供的站点前，须先说明用途并得到明确同意。
@@ -52,7 +54,7 @@ npm run audit
 
 | 产物 | 内容 |
 | --- | --- |
-| `dist/chirpy-audit-1.3.0.html` | 单文件离线查看器。可选择页面、视口、区域，切换并排、滑动及差异图，下方展开原始测量数据 |
+| `dist/chirpy-audit-<主题版本>.html` | 单文件离线查看器。可选择页面、视口、区域，切换并排、滑动及差异图，下方展开原始测量数据 |
 | `.work/audit/report/results.json` | 浏览器版本、提交号、正文校验值、路由、页面结构、交互和异常 |
 | `.work/audit/report/measurements.tsv` | 各区域两边的原始尺寸、不同像素数、差异百分比 |
 | `.work/audit/report/*.png` | 以视口、页面、区域和引擎命名的原图与差异图 |

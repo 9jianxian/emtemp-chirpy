@@ -82,25 +82,80 @@ function ch_cards($logs, $sorts, $withSummary = true)
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
             'summary'=>$withSummary ? ch_summary($row) : '',
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
-            'tagIds'=>array_filter(array_map('intval', explode(',', $row['tags'] ?? '')))
+            'gid'=>(int)$row['gid'], 'tagIds'=>ch_tag_ids($row['tags'] ?? '')
         ];
     }
     return $cards;
 }
 
-function ch_tag($name, $count = 0)
+function ch_tag_ids($csv)
 {
-    return ['title'=>$name, 'count'=>$count, 'url'=>Url::tag(urlencode(html_entity_decode($name, ENT_QUOTES, 'UTF-8')))];
+    $ids = [];
+    foreach (explode(',', (string)$csv) as $value) {
+        $value = trim($value);
+        if (preg_match('/^[0-9]+$/D', $value) && (int)$value > 0) $ids[(int)$value] = (int)$value;
+    }
+    return $ids;
 }
 
-function ch_trending($rows)
+function ch_tag_catalog($cards = null)
 {
+    // EMLOG saves blog.tags for the article and uses tag.gid for the tag route.
+    // Count a post once, and only when both sides still point to each other.
+    $db = Database::getInstance();
+    $used = [];
+    if ($cards === null) {
+        $query = $db->query('SELECT gid,tags FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() . " AND tags<>''");
+        while ($row = $db->fetch_array($query)) {
+            foreach (ch_tag_ids($row['tags']) as $tid) $used[$tid][(int)$row['gid']] = true;
+        }
+    } else {
+        // Live search already has the visible rows. Only fetch their tags.
+        foreach ($cards as $card) {
+            foreach ($card['tagIds'] as $tid) $used[$tid][$card['gid']] = true;
+        }
+    }
+    if (!$used) return [];
+    $sql = 'SELECT tid,tagname,gid FROM ' . DB_PREFIX . "tag WHERE gid<>''";
+    if ($cards !== null) $sql .= ' AND tid IN (' . implode(',', array_keys($used)) . ')';
+    $query = $db->query($sql);
     $tags = [];
-    foreach ($rows as $row) $tags[] = ch_tag($row['tagname'], (int)$row['usenum']);
-    usort($tags, function ($a, $b) {
-        return ($b['count'] <=> $a['count']) ?: strnatcasecmp($a['title'], $b['title']);
+    while ($row = $db->fetch_array($query)) {
+        $tid = (int)$row['tid'];
+        if (!isset($used[$tid]) || trim($row['tagname']) === '') continue;
+        $posts = array_intersect_key(ch_tag_ids($row['gid']), $used[$tid]);
+        unset($used[$tid]);
+        if ($posts) $tags[$tid] = ['name'=>$row['tagname'], 'posts'=>$posts];
+    }
+    return $tags;
+}
+
+function ch_post_tag_names($catalog, $gid, $ids)
+{
+    $names = [];
+    foreach ($ids as $tid) {
+        if (isset($catalog[$tid]['posts'][$gid])) $names[$tid] = $catalog[$tid]['name'];
+    }
+    return $names;
+}
+
+function ch_tag($name, $count = 0)
+{
+    // Match EMLOG's escaped display fields. The route needs the literal DB name.
+    return ['title'=>htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+        'count'=>$count, 'url'=>Url::tag(rawurlencode($name))];
+}
+
+function ch_tag_links($catalog, $popular = false)
+{
+    usort($catalog, static function ($a, $b) use ($popular) {
+        $order = $popular ? count($b['posts']) <=> count($a['posts']) : 0;
+        return $order ?: strnatcasecmp($a['name'], $b['name']);
     });
-    return array_slice($tags, 0, 10);
+    if ($popular) $catalog = array_slice($catalog, 0, 10);
+    return array_map(static function ($tag) {
+        return ch_tag($tag['name'], count($tag['posts']));
+    }, $catalog);
 }
 
 function ch_related($id, $sorts, $tagIds)
@@ -139,15 +194,13 @@ function ch_numbers($current, $pages)
 
 function ch_search($posts)
 {
-    $ids = [];
-    foreach ($posts as $row) $ids = array_merge($ids, $row['tagIds']);
-    $names = $ids ? (new Tag_Model())->getNamesFromIds(array_unique($ids)) : [];
+    $catalog = ch_tag_catalog($posts);
     $results = [];
     foreach ($posts as $row) {
         $results[] = [
             'title'=>html_entity_decode($row['title'], ENT_QUOTES, 'UTF-8'), 'url'=>$row['url'], 'content'=>$row['summary'],
             'categories'=>html_entity_decode(implode(', ', array_column($row['categories'], 'title')), ENT_QUOTES, 'UTF-8'),
-            'tags'=>implode(', ', array_intersect_key($names, array_flip($row['tagIds'])))
+            'tags'=>implode(', ', ch_post_tag_names($catalog, $row['gid'], $row['tagIds']))
         ];
     }
     Output::ok($results);
@@ -199,13 +252,15 @@ function ch_render($kind, $data)
     $metaDescription = $data['site_description'] ?? $tagline;
     $keywords = $data['site_key'] ?? '';
     $logData = $isArticle ? ($data['logData'] ?? []) : [];
+    $catalog = ch_tag_catalog();
+    $trending = ch_tag_links($catalog, true);
     if ($kind === 'home') {
         if (isset($data['sortName'])) {
             $view = 'category';
             $title = $data['sortName'];
         } elseif (isset($data['tag_detail'])) {
             $view = 'tag';
-            $title = stripslashes($data['tag']);
+            $title = $data['tag_detail']['tagname'] ?? stripslashes($data['tag']);
         } elseif (isset($data['keyword']) || isset($data['record']) || isset($data['author_name'])) {
             $title = $data['keyword'] ?? $data['record'] ?? $data['author_name'];
         }
@@ -214,13 +269,7 @@ function ch_render($kind, $data)
     } elseif ($kind === 'categories') {
         $groups = ch_groups($sorts);
     } elseif ($kind === 'tags') {
-        $model = new Tag_Model();
-        $allTags = [];
-        foreach ($model->getTags('', max(1, (int)$model->getTagsCount())) as $row) {
-            $count = count(array_filter(explode(',', $row['gid'] ?? '')));
-            if ($count) $allTags[] = ch_tag($row['tagname'], $count);
-        }
-        usort($allTags, static function ($a, $b) { return strnatcasecmp($a['title'], $b['title']); });
+        $allTags = ch_tag_links($catalog);
     } elseif ($kind === 'archives') {
         $archive = ch_archive();
     } elseif ($kind === 'about') {
@@ -248,8 +297,13 @@ function ch_render($kind, $data)
         $minutes = max(1, (int)floor($words / 180));
         if ($kind === 'post') {
             $categories = ch_categories($sorts, $data['sortid'] ?? -1);
-            $tagIds = array_filter(array_map('intval', explode(',', $data['tags'] ?? '')));
-            $tags = $tagIds ? array_map('ch_tag', (new Tag_Model())->getNamesFromIds($tagIds)) : [];
+            $tagIds = ch_tag_ids($logData['tags'] ?? $data['tags'] ?? '');
+            // Only the controller-authorized preview gets its unpublished tags.
+            if (ISLOGIN && (($logData['hide'] ?? '') === 'y' || ($logData['checked'] ?? '') === 'n' || $date > time())) {
+                $catalog = ch_tag_catalog([['gid'=>$logid, 'tagIds'=>$tagIds]]);
+            }
+            $names = ch_post_tag_names($catalog, $logid, $tagIds);
+            $tags = array_map('ch_tag', $names);
             $related = ch_related($logid, $categories, $tagIds);
             $previous = ch_entry($data['neighborLog']['nextLog'] ?? null);
             $next = ch_entry($data['neighborLog']['prevLog'] ?? null);
@@ -282,6 +336,6 @@ function ch_render($kind, $data)
         $contacts[] = $entry;
     }
     $recent = array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
-    $trending = ch_trending($cache->readCache('tags') ?: []);
+    unset($catalog);
     require View::getView('views/' . $view);
 }

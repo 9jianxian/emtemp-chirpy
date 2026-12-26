@@ -11,6 +11,24 @@ if ($argv[1] === 'stop') {
     $db->query('SHUTDOWN');
     exit;
 }
+if ($argv[1] === 'tags') {
+    // Extra data for the EMLOG regression only, after the paired screenshots.
+    $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,tags,hide,checked,type) VALUES
+        (101,'TagProbe One',100,'','','91,90,91,92','n','y','blog'),
+        (102,'TagProbe Two',200,'','','90','n','y','blog'),
+        (103,'TagProbe Three',300,'','','90','n','y','blog'),
+        (104,'Draft',100,'','','90,93','y','y','blog'),
+        (105,'Unreviewed',100,'','','94','n','n','blog'),
+        (106,'Scheduled',4102444800,'','','95','n','y','blog'),
+        (107,'Page',100,'','','96','n','y','page')");
+    $db->query("INSERT INTO audit_tag (tid,tagname,gid) VALUES
+        (90,'编程 C++ & C#','101,102,103,103,104,999'),
+        (91,'A&amp;B','101'),(92,'Detached',''),(93,'Draft only','104'),
+        (94,'Unreviewed only','105'),(95,'Scheduled only','106'),(96,'Page only','107'),
+        (97,'Deleted only','999'),(98,'Stale reverse','102')");
+    for ($i=1; $i<=51; $i++) $db->query("INSERT INTO audit_tag (tagname,gid) VALUES ('Unused $i','')");
+    exit;
+}
 if ($argv[1] !== 'seed' || is_file('config.php')) exit(1);
 $site = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
 $install = file_get_contents('install.php');

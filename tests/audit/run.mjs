@@ -8,6 +8,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {unzipSync} from 'fflate';
 import assert from 'node:assert/strict';
 import {compare} from './compare.mjs';
+import {verifyTags} from './tags.mjs';
 
 const core = 'e64b8f67c31f098ab05b87ae509417680fafa794';
 const base = path.resolve('.work/audit');
@@ -95,7 +96,8 @@ try {
   db=start(server,[...args,'--port='+dbPort,'--bind-address='+host,'--skip-name-resolve','--mysqlx=OFF',
     '--init-file='+init,'--socket='+tmp+'/mysql.sock'],tmp,process.env,'mysql');
   await waitFor(db,dbPort);
-  const ports={jekyll:await port(),emlog:await port()};
+  const tagsOnly=process.argv.includes('--tags-only');
+  const ports=tagsOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
   const urls=Object.fromEntries(Object.entries(ports).map(([key,n])=>[key,'http://'+host+':'+n]));
   seed('seed',urls.emlog);
   fs.unlinkSync(init);
@@ -107,7 +109,9 @@ try {
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
-  await compare({urls,site,core,version,result});
+  if (!tagsOnly) await compare({urls,site,core,version,result});
+  seed('tags');
+  await verifyTags(urls.emlog);
 } finally {
   if (fs.existsSync(init)) fs.unlinkSync(init);
   if(db && db.exitCode===null) {

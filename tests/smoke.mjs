@@ -25,6 +25,22 @@ for (const [query,checks] of [
     assert(fs.existsSync(root+'/'+asset), 'Missing asset ' + asset);
   }
 }
+const tagPage=page('chirpy=tags&tagcase=1');
+assert.doesNotMatch(tagPage,/过期缓存标签|未发布|无关联|错位|错误编号/);
+const tagCounts=[...tagPage.matchAll(/<a class="tag" href="([^"]+)">\s*([^<]+)<span class="text-muted">(\d+)<\/span>/g)];
+assert.equal(tagCounts.length,11);
+const cpp='编程 C++ & C#';
+const cppLink='/blog/?tag='+encodeURIComponent(cpp);
+assert.deepEqual(tagCounts.find(m=>m[1]===cppLink)?.slice(2),['编程 C++ &amp; C#','3']);
+assert.deepEqual(tagCounts.find(m=>m[1]==='/blog/?tag=A%26amp%3BB')?.slice(2),['A&amp;amp;B','2']);
+assert.doesNotMatch(page('chirpy=tags&untagged=1'), /热门标签|class="tag"|过期缓存标签/);
+assert.doesNotMatch(page('post=5&tagcase=1&untagged=1'), /class="post-tags"/);
+const preview=page('post=38&preview=1&tagcase=1');
+assert.equal(preview.match(/>未发布<\/a>/g)?.length,1);
+assert.match(preview,/<div class="post-tags">[^]+?>未发布<\/a>/);
+const tagResults=JSON.parse(page('keyword=probe&chirpy_results=1&tagcase=1')).data;
+assert.deepEqual(tagResults.slice(0,4).map(row=>row.tags),['A&amp;B, '+cpp,cpp,cpp,'A&amp;B']);
+assert.deepEqual(Object.keys(tagResults[0]).sort(),['categories','content','tags','title','url']);
 const summaries = ['手写摘要与重点、链接 & 旧字','正文回退 [code] 与 任务','此文章受密码保护。','0','汉'.repeat(197)+'...'];
 for (const query of ['summaries=1','keyword=summaries','post=1&summaries=1']) {
   const html = page(query);
