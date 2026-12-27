@@ -30,6 +30,7 @@ function ch_cover($row, $rendered = null)
     if ($src === '' && ch_option('first_image') === '1') {
         $src = ch_first_image($row['content_raw'] ?? $row['content'] ?? '', $rendered);
     }
+    if ($src === '') $src=ch_link_url(ch_option('default_cover'),true);
     if ($src === '') return ['', '', ''];
     $attrs = '';
     foreach (['dark','lqip'] as $key) {

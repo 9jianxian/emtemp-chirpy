@@ -31,7 +31,7 @@ for (const rate of [1,2,3]) for(const scene of Object.keys(label)) {
 }
 const failure=network.find(r=>r.mode==='failure'),local=network.find(r=>r.mode==='local');
 assert(!failure.cdn.bytes && !local.cdn.bytes && failure.valid && local.valid);
-report(base+'.html','低带宽主机的源站流量','对比 1.12.0 本地加载和 1.13.0 默认加速。<strong>源站流量下降，读者仍需下载字体和脚本。</strong> 站点上传的照片、视频和其他插件资源需要单独评估。',
+report(base+'.html','低带宽主机的源站流量','对比 1.12.0 本地加载和 '+version+' 默认加速。<strong>源站流量下降，读者仍需下载字体和脚本。</strong> 站点上传的照片、视频和其他插件资源需要单独评估。',
   '<h2>首次打开页面 · 字节</h2>'+table(['页面','旧版源站','新版源站','新版 CDN','源站节省'],sizes)+
   '<p>三档的样本内容与字节数相同。1 Mbps 首页选用仅本站时为 '+format(local.origin.bytes)+' 字节，模拟公共请求立即失败后回退为 '+format(failure.origin.bytes)+' 字节。</p>'+
   '<h2>冷启动观察 · 毫秒</h2>'+table(['源站','页面','旧版 LCP','新版 LCP','旧版检查点','新版检查点'],paints)+

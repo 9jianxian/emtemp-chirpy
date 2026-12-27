@@ -129,6 +129,10 @@ export async function checkComplex(open,host,screenshot,compare,src) {
         await frame();
         await frame();
         el.style.visibility=visibility;
+        // Isolate the same paint layer on both samples. Replacing the DOM
+        // can otherwise move Chromium's raster tile boundaries through the
+        // rounded key outlines and the native video control gradient.
+        if(el.matches('video') || el.querySelector('kbd')) el.style.willChange='transform';
         await document.fonts.ready;
         await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1)
           .map(a=>a.finished.catch(()=>{})));

@@ -28,5 +28,5 @@ for(const file of files) {
   rows.push({file,http,sha:digest,matched});
   console.log(file,http,matched);
 }
-fs.writeFileSync('.work/cdn114.json',JSON.stringify(rows,null,2)+'\n');
+fs.writeFileSync('.work/cdn115.json',JSON.stringify(rows,null,2)+'\n');
 assert(rows.every(r=>r.matched && r.http.startsWith('200 ')));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export function sampleImage(name) {
-  const sizes={landscape:[1200,630],night:[1200,630],portrait:[360,560],icon:[54,54],captcha:[88,34]};
+  const sizes={ch_default_cover:[1200,630],ch_touch_icon:[180,180],ch_favicon:[96,96],landscape:[1200,630],night:[1200,630],portrait:[360,560],icon:[54,54],captcha:[88,34]};
   if (!Object.hasOwn(sizes,name)) throw Error('Unknown fixture image '+name);
   const [w,h]=sizes[name];
   const content=name==='captcha' ?

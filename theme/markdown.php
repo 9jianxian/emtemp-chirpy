@@ -21,6 +21,7 @@ final class Renderer extends ParsedownExtended
     }
 
     private $attachments;
+    private $imageIndex;
 
     // Only the article renderer collects images. Summaries never query attachments.
     public function article($source, $sizes, $previews, $responsive=false)
@@ -28,10 +29,12 @@ final class Renderer extends ParsedownExtended
         if ((!$sizes && !$previews && !$responsive) || strpos($source, '![') === false) return $this->text($source);
         require_once \View::getView('attachments');
         $this->attachments = new Attachments($sizes, $previews, $responsive);
+        $this->imageIndex = $responsive ? 0 : null;
         try {
             return $this->attachments->apply($this->text($source));
         } finally {
             $this->attachments = null;
+            $this->imageIndex = null;
         }
     }
 
@@ -41,6 +44,7 @@ final class Renderer extends ParsedownExtended
         $image = parent::inlineImage($Excerpt);
         if (isset($image['element']['attributes']['src'])) {
             $image['element']['attributes'] += ['loading'=>'lazy', 'decoding'=>'async'];
+            if ($this->imageIndex!==null && ++$this->imageIndex>4) $image['element']['attributes']+=['fetchpriority'=>'low'];
             if ($this->attachments) $this->attachments->collect($image['element']['attributes']);
         }
         return $image;

@@ -20,6 +20,18 @@ export function publish(report,dir) {
     measurements.push([row.mode,row.id,region,...(shot.size||['-','-']),shot.pixels??'-',shot.percent??'-']);
   }
   fs.writeFileSync(dir+'/measurements.tsv',measurements.map(fields=>fields.join('\t')).join('\n')+'\n');
+  if(report.version==='1.15.0') {
+    const previous=new Map(fs.readFileSync('docs/audit/1.14.0.tsv','utf8').trim().split(/\r?\n/).slice(1)
+      .map(row=>row.split('\t')).map(parts=>[parts.slice(0,3).join('/'),parts.slice(3)]));
+    let same=0;
+    for(const row of report.records) for(const [key,shot] of Object.entries(row.shots)) {
+      const ref=previous.get([row.mode,row.id,key].join('/'));
+      if(!ref) throw Error('Missing 1.14 measurement '+row.mode+' '+row.id+' '+key);
+      shot.prior=ref;
+      if([...shot.size,shot.pixels??'-',shot.percent??'-'].join('/')===ref.join('/')) same++;
+    }
+    report.baseline={version:'1.14.0',count:previous.size,same};
+  }
   const data=JSON.stringify({report,images}).replaceAll('<','\\u003c');
   const html=fs.readFileSync(new URL('./report.html',import.meta.url),'utf8');
   fs.writeFileSync(output,html.replace('/*DATA*/',()=>data));

@@ -224,6 +224,32 @@
   }
 
   // Keep the source of the cover, the lightbox target and the theme in sync.
+  const retryEnabled=document.currentScript.hasAttribute('data-retry');
+  const iconBase=new URL('../lib/fontawesome-free/css/extra.css',document.currentScript.src);
+  if (!document.querySelector('link[href*="fontawesome-free/css/extra.css"]')) {
+    const selector=':is(.fa,.far,.fas,.fab,.fa-solid,.fa-regular,.fa-brands)[class*="fa-"]';
+    const icons=new MutationObserver(records=>{
+      for(const record of records) for(const node of record.type==='attributes'?[record.target]:record.addedNodes) {
+        if(node.nodeType!==1) continue;
+        const candidates=node.matches(selector)?[node]:node.querySelectorAll(selector);
+        for (const icon of candidates) {
+          if(!icon.isConnected || getComputedStyle(icon).getPropertyValue('--fa')) continue;
+          icons.disconnect();
+          const delivery=window.chirpyDelivery;
+          const file='assets/lib/fontawesome-free/css/extra.css';
+          if(delivery?.sheet) delivery.sheet(file,delivery.root+file);
+          else {
+            const extra=document.createElement('link');
+            extra.rel='stylesheet';
+            extra.href=iconBase.href;
+            document.head.append(extra);
+          }
+          return;
+        }
+      }
+    });
+    icons.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+  }
   const dual = [];
   let thumbnails;
   function showThumbnail(img) {
@@ -238,11 +264,12 @@
     }
     box.classList.add('ch-thumb');
   }
-  for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img[src]')) {
+  for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img:is([src],[data-ch-day])')) {
     const box = img.parentElement;
-    const original = img.src;
-    let preview;
+    const original = img.dataset.chDay ? new URL(img.dataset.chDay,document.baseURI).href : img.src;
+    let preview,retry;
     function loaded() {
+      retry?.remove();
       if (img.dataset.chThumb) {
         thumbnails?.unobserve(img);
         box.classList.remove('ch-thumb');
@@ -269,6 +296,19 @@
       box.classList.add('ch-img-error');
       box.dataset.alt = img.alt || '图片暂时无法加载';
       img.hidden = true;
+      if (retryEnabled) {
+        retry=element('button','post-tag ch-image-retry','重新加载图片');
+        retry.type='button';
+        retry.addEventListener('click',()=>{
+          retry.remove();
+          img.hidden=false;
+          box.classList.remove('ch-img-error');
+          box.classList.add('shimmer');
+          img.src=original;
+          if(box.matches('a.popup')) box.href=original;
+        },{once:true});
+        (box.closest('a') || box).after(retry);
+      }
     }
     img.addEventListener('load',loaded);
     img.addEventListener('error',failed);

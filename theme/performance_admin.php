@@ -9,59 +9,111 @@ require_once View::getView('module');
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
-$plan = [
-    'font_mode'=>['字体与图标','smart','本站提供精简字体，可减少访客下载量。若只有主机带宽较低且 CDN 稳定，建议保留原版字体。'],
-    'cdn_memory'=>['记住 CDN 故障','1','连续故障后短暂回到本站。仅本站模式下不生效。'],
-    'card_thumbs'=>['列表封面缩略图','1','只复用尺寸合适的现有缩略图。'],
-    'responsive'=>['正文响应式图片','1','让浏览器按显示宽度选图。'],
-    'image_size'=>['附件尺寸预留','1','按批读取本站图片尺寸，减轻布局跳动。'],
-    'lazy_diagrams'=>['延迟加载图表','1','图表靠近视口时加载 Mermaid。'],
-    'lazy_math'=>['延迟加载公式','1','有跨段公式、宏或编号时建议单独关闭。'],
-    'low_cpu'=>['低性能设备优化','1','降低进度刷新频率，推迟远处代码着色。']
-];
-$labels = ['0'=>'关闭','1'=>'开启','original'=>'原版','smart'=>'智能精简','minimal'=>'系统字体'];
-$stored = _g('ch_preset_original_v1');
-$backup = is_array($stored) ? $stored : [];
-$current = $next = [];
+require_once View::getView('presets');
+$plan=ch_performance_plan();
+$labels=['0'=>'关闭','1'=>'开启','original'=>'原版','smart'=>'智能精简','minimal'=>'系统字体'];
+$current=$defaults=[];
 foreach ($plan as $key=>$row) {
-    $allowed = $key==='font_mode' ? ['original','smart','minimal'] : ['0','1'];
-    $value = ch_option($key);
-    $current[$key] = in_array($value,$allowed,true) ? $value : $allowed[0];
-    if ($backup && !in_array($backup[$key] ?? null,$allowed,true)) {
-        http_response_code(409);
-        exit('原配置不完整，请在模板设置中核对性能选项。');
-    }
-    // Preserve manual changes made after applying the recommendation.
-    $next[$key] = !$backup ? $row[1] : ($current[$key]===$row[1] ? $backup[$key] : $current[$key]);
+    $allowed=$row[2] ?? ['0','1'];
+    $value=ch_option($key);
+    $defaults[$key]=$allowed[0];
+    $current[$key]=in_array($value,$allowed,true)?$value:$allowed[0];
 }
-$operation = $backup ? 'restore' : 'apply';
-$version = hash('sha256',json_encode([$current,$next,$operation]));
-$method = $_SERVER['REQUEST_METHOD'] ?? '';
-if ($method==='POST') {
-    $token = (string)LoginAuth::getToken();
+// Never enable third-party traffic just by selecting a profile or importing a file.
+$local=ch_option('assets')==='local';
+$profiles=ch_profiles($defaults);
+$stored=_g('ch_preset_original_v1');
+$backup=is_array($stored)?$stored:[];
+$method=$_SERVER['REQUEST_METHOD'] ?? '';
+$posted=$method==='POST';
+if (!$posted && $method!=='GET') { http_response_code(405); exit; }
+$profile=$posted?Input::postStrVar('profile'):Input::getStrVar('profile','visitor');
+$command=$posted?Input::postStrVar('operation'):'';
+$input='';
+$operation=$backup?'restore':'apply';
+if ($posted) {
+    $token=(string)LoginAuth::getToken();
     if ($token==='' || !hash_equals($token,Input::postStrVar('token'))) {
         http_response_code(403);
         exit('会话已失效，请刷新页面。');
     }
     LoginAuth::checkToken();
-    if (Input::postStrVar('operation')!==$operation || !hash_equals($version,Input::postStrVar('version'))) {
+    if ($command==='export') {
+        header('Content-Type: application/json');
+        header('Content-Disposition: attachment; filename="chirpy-performance.json"');
+        echo json_encode(['format'=>'chirpy-performance-1','options'=>$current],JSON_PRETTY_PRINT);
+        exit;
+    }
+}
+if ($backup) {
+    if (isset($backup['before'],$backup['applied'])) {
+        $before=$backup['before'];
+        $applied=$backup['applied'];
+    } else {
+        $legacy=array_slice($plan,0,8,true);
+        if (!ch_valid_plan($backup,$legacy)) { http_response_code(409); exit('旧配置不完整，请核对模板设置。'); }
+        $before=array_replace($current,$backup);
+        $applied=array_replace($current,array_intersect_key($profiles['visitor'][2],$legacy));
+    }
+    if (!ch_valid_plan($before,$plan) || !ch_valid_plan($applied,$plan)) {
+        http_response_code(409);
+        exit('原配置不完整，请核对模板设置。');
+    }
+    $profile='restore';
+    $next=$current;
+    foreach ($current as $key=>$value) if ($value===$applied[$key]) $next[$key]=$before[$key];
+    $label='恢复预览';
+    $tip='保留应用后手动改动过的项目。恢复后可以选择其他方案。';
+} elseif ($posted && ($command==='preview' || $profile==='import')) {
+    $input=stripslashes(Input::postStrVar('settings'));
+    $data=strlen($input)<=4096?json_decode($input,true,5):null;
+    if (!is_array($data) || count($data)!==2 || ($data['format'] ?? '')!=='chirpy-performance-1'
+        || !ch_valid_plan($data['options'] ?? null,$plan)) {
+        http_response_code(422);
+        exit('请使用本面板导出的 JSON，仅支持预设中的 8 个选项。');
+    }
+    $next=array_replace($current,$data['options']);
+    $profile='import';
+    $label='导入预览';
+    $tip='尚未保存。本站已关闭公共加速时，导入也会保留仅本站模式。';
+    $input=json_encode($data);
+} elseif (isset($profiles[$profile])) {
+    [$label,$tip,$next]=$profiles[$profile];
+} else {
+    http_response_code(409);
+    exit('请选择已提供的方案。');
+}
+$version=hash('sha256',json_encode([$current,$next,$profile,$operation,$backup]));
+if ($posted && !($command==='preview' && !$backup)) {
+    if ($command!==$operation || !hash_equals($version,Input::postStrVar('version'))) {
         http_response_code(409);
         exit('设置已经变更，请刷新页面后重新预览。');
     }
-    // One native settings write. Never accept option names or values from POST.
-    $settings = ['ch_preset_original_v1'=>['depend'=>'','data'=>$backup ? [] : $current]];
-    foreach ($next as $key=>$value) $settings['ch_'.$key]=['depend'=>'','data'=>$value];
+    $snapshot=$backup?[]:['before'=>$current,'applied'=>$next];
+    $settings=['ch_preset_original_v1'=>['depend'=>'','data'=>$snapshot]];
+    foreach ($plan as $key=>$row) $settings['ch_'.$key]=['depend'=>'','data'=>$next[$key]];
     $ok=TplOptions::getInstance()->setTemplateOptions(Template::getCurrentTemplate(),$settings);
-    $_SESSION['chirpy_performance_notice']=$ok ?
-        ($backup?'已恢复原配置，保留了后来手动调整的项目。':'已应用低带宽推荐配置。可随时在此恢复。') :
-        '未能保存配置，请检查模板设置插件。';
+    $message=$backup?'已恢复原配置，保留了后来手动调整的项目。':
+        ($profile==='visitor'?'已应用低带宽推荐配置。':'已应用'.$label.'。');
+    $_SESSION['chirpy_performance_notice']=$ok?$message:'未能保存配置，请检查模板设置插件。';
+    if ($ok) {
+        $history=$_SESSION['chirpy_performance_history'] ?? [];
+        array_unshift($history,date('m-d H:i').' · '.$message);
+        $_SESSION['chirpy_performance_history']=array_slice($history,0,5);
+    }
     header('Location: index.php?chirpy_performance=1',true,303);
     exit;
 }
-if ($method!=='GET') { http_response_code(405); exit; }
-$token = LoginAuth::genToken();
-$notice = $_SESSION['chirpy_performance_notice'] ?? '';
+$token=LoginAuth::genToken();
+$notice=$_SESSION['chirpy_performance_notice'] ?? '';
 unset($_SESSION['chirpy_performance_notice']);
+$warnings=[];
+if ($local) $warnings[]='仅本站模式下，公共库镜像、静态托管和故障记忆均不生效。';
+elseif (ch_mirror(ch_option('static_host'))) $warnings[]='完整静态托管优先。请确认已上传对应版本的静态包并开启跨域访问。';
+elseif ($next['font_mode']==='smart') $warnings[]='精简字体从本站传输。源站出口紧张时，可选择低带宽源站方案。';
+if ($next['responsive']==='1' && ch_option('image_preview')==='1') $warnings[]='有合适缩略图时，响应式选图优先于低清预览。';
+if ((ch_option('click_math')==='1' && $next['lazy_math']==='1') || (ch_option('click_diagrams')==='1' && $next['lazy_diagrams']==='1'))
+    $warnings[]='同一内容同时开启点击和延迟加载时，以点击为准。';
 ?>
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -77,22 +129,68 @@ small{flex-basis:100%}small,p,del{color:var(--text-muted-color)}b{color:var(--li
 button.post-tag{color:var(--link-color);background:transparent;margin-top:1rem;padding:.6rem 1rem}
 button:hover{background:var(--tag-hover)}:focus-visible{outline:2px solid var(--link-color);outline-offset:3px}
 [role=status]{border-left:3px solid var(--link-color);padding:.6rem 1rem}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.25rem 0}
+nav a{color:var(--link-color);border:1px solid var(--main-border-color);padding:.35rem .8rem;border-radius:2rem}
+nav [aria-current]{background:var(--tag-hover);border-color:var(--link-color);font-weight:600}
+aside{padding:.2rem 1rem;border-left:3px solid var(--link-color);margin:1rem 0}
+aside p{margin:.3rem 0}textarea{background:var(--main-bg);color:inherit;border:1px solid var(--main-border-color);width:100%}
+details{margin-top:1.5rem}summary{color:var(--link-color)}details p{margin-top:.6rem}
 </style></head><body><main>
 <a href="index.php">← 返回 EMLOG 后台</a>
 <h1>性能优化</h1>
 <?php if ($notice): ?><div role="status"><?= ch_e($notice) ?></div><?php endif; ?>
-<p><?= $backup?'恢复预览 · 手动调整过的项目保持当前值。':'低带宽推荐 · 适合 1–3 Mbps 主机。请先核对以下变化。' ?></p>
+<?php if (!$backup): ?>
+<nav aria-label="选择性能方案">
+<?php foreach ($profiles as $id=>$info): ?>
+<a href="index.php?chirpy_performance=1&amp;profile=<?= $id ?>"<?= $profile===$id?' aria-current="page"':'' ?>><?= $info[0] ?></a>
+<?php endforeach; ?>
+</nav>
+<?php endif; ?>
+<h2><?= ch_e($label) ?></h2>
+<p><?= ch_e($tip) ?></p>
+<aside>
+<p>当前 · <?= ch_e(ch_plan_estimate($current)) ?></p>
+<p>变更后 · <?= ch_e(ch_plan_estimate($next)) ?></p>
+<small>基于 390 px 首页样本冷访问的估算，已启用 gzip，不含自定义图片及插件。实际流量随内容和缓存变化。</small>
+</aside>
+<?php foreach ($warnings as $warning): ?><p><?= ch_e($warning) ?></p><?php endforeach; ?>
 <section aria-label="配置预览">
 <?php foreach ($plan as $key=>$row): ?>
 <article><strong><?= $row[0] ?></strong><span><?= $labels[$current[$key]] ?>
 <?php if ($current[$key]!==$next[$key]): ?> → <b><?= $labels[$next[$key]] ?></b><?php else: ?> · 保持<?php endif; ?></span>
-<small><?= $row[2] ?></small></article>
+<small><?= ch_e($row[1]) ?></small></article>
 <?php endforeach; ?>
 </section>
-<p>公共资源来源、文章权限、缓存、导航和其他插件配置均保持不变。使用整页缓存时请在切换后刷新缓存。</p>
+<p>保留公共资源来源、镜像地址、缓存、文章权限和其他插件配置。使用整页缓存时请在切换后刷新页面缓存。</p>
 <form method="post" action="index.php?chirpy_performance=1">
 <input type="hidden" name="token" value="<?= ch_e($token) ?>">
 <input type="hidden" name="version" value="<?= $version ?>">
-<button class="post-tag" name="operation" value="<?= $operation ?>"><?= $backup?'恢复原配置':'一键应用低带宽配置' ?></button>
+<input type="hidden" name="profile" value="<?= $profile ?>">
+<?php if ($input!==''): ?><input type="hidden" name="settings" value="<?= ch_e($input) ?>"><?php endif; ?>
+<button class="post-tag" name="operation" value="<?= $operation ?>"><?= $backup?'恢复原配置':($profile==='visitor'?'一键应用低带宽配置':'应用'.$label) ?></button>
+<button class="post-tag" name="operation" value="export">导出当前配置</button>
 </form>
+<?php if (!$backup): ?>
+<details><summary>导入配置</summary>
+<p>粘贴导出的 JSON，先预览再应用。文件只含上面列出的选项，不含站点地址或登录信息。</p>
+<form method="post" action="index.php?chirpy_performance=1">
+<input type="hidden" name="token" value="<?= ch_e($token) ?>">
+<textarea aria-label="配置 JSON" name="settings" rows="6" maxlength="4096" required></textarea>
+<button class="post-tag" name="operation" value="preview">预览导入</button>
+</form></details>
+<?php endif; ?>
+<details><summary>本次会话记录</summary>
+<p id="delivery">仅在此标签页查看最近的加速故障。</p>
+<?php foreach ($_SESSION['chirpy_performance_history'] ?? [] as $line): ?><p><?= ch_e($line) ?></p><?php endforeach; ?>
+</details>
+<script>
+try {
+  const base='chirpy:delivery:'+new URL(<?= json_encode(TEMPLATE_URL,JSON_HEX_TAG) ?>,location.href).pathname;
+  const now=Date.now();
+  const recent=Object.keys(sessionStorage).filter(k=>k.startsWith(base+':') || k.startsWith(base+'assets/lib/:')).map(k=>JSON.parse(sessionStorage.getItem(k)))
+    .filter(s=>s && s.failed>now-300000 && s.failed<=now);
+  document.getElementById('delivery').textContent=recent.some(s=>s.until>now)?'此标签页有资源暂时切换到本站。':
+    recent.length?'五分钟内遇到过资源回退。':'此标签页近五分钟没有加速故障记录。';
+} catch {}
+</script>
 </main></body></html>

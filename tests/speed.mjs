@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {gzipSync} from 'node:zlib';
 import {PNG} from 'pngjs';
 import {setTimeout as delay} from 'node:timers/promises';
 import {publicAssets} from './delivery.mjs';
@@ -32,10 +33,23 @@ export async function checkSpeed(open,host,root,engine) {
   await freshPage();
   async function visit(query) {
     seen.length=local.length=0;
-    await page.goto(host+'?delivery&'+query);
+    const response=await page.goto(host+'?delivery&'+query);
     await page.evaluate(()=>window.chirpyDelivery?.ready);
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForFunction(()=>typeof dayjs==='function');
+    if(engine==='chromium' && ['font=original','font=smart','post=2','post=2&font=smart&remember'].includes(query) && policy==='normal') {
+      const article=query.includes('post='),smart=query.includes('smart');
+      const cap=article?(smart?240000:120000):(smart?200000:100000);
+      const files=local.filter(f=>!f.startsWith('http'));
+      const transfer=files.reduce((bytes,file)=>{
+        const content=fs.readFileSync(path.join(root,'assets',file));
+        return bytes+(/\.(css|js|svg|json)$/.test(file)?gzipSync(content).length:content.length);
+      },gzipSync(await response.body()).length);
+      assert(transfer<=cap,'Origin '+query+' '+transfer+' B exceeds '+cap+' B');
+      assert.equal(files.includes('js/body.js'),article);
+      assert(!files.some(f=>f.endsWith('/extra.css')),'Core pages should not use the extended icon map');
+      write((article?'post':'home')+(smart?'Smart':'Default'),transfer);
+    }
     return page.evaluate(()=>window.chirpyDelivery?.status);
   }
   for (const font of ['original','smart','minimal']) {
@@ -57,15 +71,19 @@ export async function checkSpeed(open,host,root,engine) {
       });
       await page.waitForTimeout(100);
       await page.evaluate(()=>document.fonts.ready);
+      assert(local.some(url=>url.endsWith('extra.css')));
       assert(local.some(url=>url.endsWith('fa-solid-900.woff2')));
       assert(local.some(url=>url.endsWith('SourceSansPro-Regular.woff2')));
       write('externalGlyphs',true);
     }
   }
+  if(engine==='chromium') await visit('post=2');
   await visit('post=2&font=smart&remember');
   const allFonts=local.concat(seen).filter(s=>s.endsWith('.woff2'));
   assert(allFonts.length>=4 && allFonts.every(s=>s.startsWith('lib/compact/')),JSON.stringify(allFonts));
   write('smartPost',allFonts);
+  await visit('remember');
+  assert(!local.some(f=>f.endsWith('.woff2')),'CDN memory must not start local fonts alongside a working mirror');
   const custom=await visit('mirror=https://static.example.org/lib/');
   assert.equal(custom.mode,'mirror');
   assert(seen.length && seen.every(url=>url.startsWith('https://static.example.org/lib/')));
@@ -167,6 +185,32 @@ export async function checkSpeed(open,host,root,engine) {
     assert.match(await mobile.locator('.gslide.current img').first().getAttribute('src'),/\/lake\.jpg\?v=2$/);
     await mobile.keyboard.press('Escape');
     write('lightbox','original');
+    for(const scale of [1,2,3]) {
+      const hero=await open({width:390,height:844},scale,true);
+      const files=[];
+      await hero.route(host+'content/uploadfile/**',r=>{
+        const name=r.request().url().split('/').at(-1);
+        files.push(name);
+        return r.fulfill({body:name.startsWith('thum-')?thumb:original,contentType:'image/png'});
+      });
+      await hero.goto(host+'?post=2&hero&header_thumbs');
+      const expected=scale===1?'thum-lake.jpg':'lake.jpg';
+      assert.equal(await current(hero.locator('main header img[data-ch-responsive]')),expected);
+      assert.deepEqual([...new Set(files)],[expected]);
+      write('hero'+scale,expected);
+      await hero.close();
+    }
+    const sources=[];
+    mobile.on('request',r=>{if(/\/(night|landscape)\.svg/.test(r.url())) sources.push(r.url().split('/').pop());});
+    await mobile.emulateMedia({colorScheme:'dark'});
+    await mobile.goto(host+'?post=2&media&header_thumbs');
+    assert.equal(await current(mobile.locator('main header img[data-ch-day]')),'night.svg');
+    assert.deepEqual(sources,['night.svg']);
+    await mobile.emulateMedia({colorScheme:'light'});
+    await mobile.waitForFunction(()=>document.querySelector('main header img')?.src.endsWith('landscape.svg'));
+    assert.equal(await current(mobile.locator('main header img[data-ch-day]')),'landscape.svg');
+    assert.deepEqual(sources,['night.svg','landscape.svg']);
+    write('dual',sources.slice());
     broken=true;
     await mobile.goto(photos+'&failedThumb=1');
     const restored=mobile.locator('main .content img').first();

@@ -12,6 +12,7 @@ import { once } from './bindings.mjs';
 import { adaptReader } from './reader.mjs';
 import {delivery,deliveryView} from './delivery.mjs';
 import {lightFonts} from './fonts.mjs';
+import {prepareAssets,splitIcons,hosting,hostView} from './hosting.mjs';
 import {adapterKey, classify, startCandidate, verified} from './upstream.mjs';
 import {compareBuilds} from './comparison.mjs';
 
@@ -166,7 +167,10 @@ put(lib + '/popper.LICENSE', read('node_modules/@popperjs/core/LICENSE.md'));
 put(lib + '/sources.md', read(stage + '/lib/README.md'));
 put(out + '/upstream.json', JSON.stringify(next,null,2));
 await lightFonts(out,read,put);
+prepareAssets(out,read,put);
 await delivery(out,next.assets,read,put);
+splitIcons(out,read,put);
+const hosted=await hosting(out,json('package.json').version,read,put);
 // Preload only the two regular faces, using the same URLs as the locked CSS.
 const fontPreloads = ['Source Sans Pro','Lato'].map(family=>{
   const faces=read(fonts).match(/@font-face\{[^}]*\}/g).filter(rule=>
@@ -183,7 +187,7 @@ for (const name of fs.readdirSync(out+'/views').filter(f=>f.endsWith('.php'))) {
   if (name!=='missing.php') {
     const style='<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">';
     html=once(html,style,fontPreloads+'\n  '+style);
-    html=deliveryView(html,fontPreloads);
+    html=hostView(deliveryView(html,fontPreloads));
   }
   put(file,html.replace(/<\?= ch_e\(TEMPLATE_URL\) \?>(assets\/[\w./-]+\.(?:js|css))(?=")/g,(url,asset)=>{
     if (!keys.has(asset)) keys.set(asset,createHash('sha256').update(fs.readFileSync(out+'/'+asset)).digest('hex').slice(0,12));
@@ -201,6 +205,7 @@ if (mode !== '--build' || process.env.CHIRPY_BROWSER === '1') run(['tests/browse
 const zip = {};
 for (const f of files) zip['chirpy-emlog/' + f.replaceAll('\\','/')] = fs.readFileSync(path.join(out,f));
 const data = zipSync(zip, {level: 7, mtime: new Date(2020,0,1)});
+if(data.length>5*1024*1024) throw Error('Theme ZIP exceeds 5 MiB. Review packaged assets.');
 if (control) {
   put(process.env.CHIRPY_RESULTS+'/chirpy-emlog.zip',data);
   process.exit(0);
@@ -213,6 +218,8 @@ if (candidate) {
   process.exit(0);
 }
 put(stage + '/chirpy-emlog.zip', data);
+put(stage+'/'+hosted.base+'.zip',hosted.pack());
+put(stage+'/'+hosted.base+'.json',JSON.stringify(hosted.manifest,null,2));
 fs.mkdirSync('dist', {recursive:true});
 for (const file of ['chirpy-emlog','chirpy-emlog.zip']) {
   const target = 'dist/' + file;
@@ -243,5 +250,6 @@ for (const file of ['chirpy-emlog','chirpy-emlog.zip']) {
   }
   fs.renameSync(stage + '/' + file, target);
 }
+for(const ext of ['.zip','.json']) fs.renameSync(stage+'/'+hosted.base+ext,'dist/'+hosted.base+ext);
 if (mode !== '--build') put('upstream.lock.json', JSON.stringify(next,null,2)+'\n');
 console.log('dist/chirpy-emlog.zip (' + (data.length / 1048576).toFixed(2) + ' MiB)');

@@ -47,22 +47,24 @@ npm run audit
 
 缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
 
-## 1.14.0 四份离线报告
+## 1.15.0 四份离线报告
 
-先按本机准备步骤安装依赖和独立站。保留发布时的 1.13.0 安装包为 `.work/stable-1.13.0.zip`，SHA-256 应为 `b5549e7b14a6102fe364efd2ff9121c5b51c89c52c3624fd869165ac11d6d401`。核对来源与构建环境后使用，不可用当前包代替。按顺序执行以下命令。
+先按本机准备步骤安装依赖和独立站。保留发布时的 1.14.0 安装包为 `.work/stable-1.14.0.zip`，SHA-256 应为 `9215b44ea06e90cf32e9da3bfcd6d6ea2c5469c9b73d24b51143d9cd48afb978`。核对来源与构建环境后使用，不可用当前包代替。按顺序执行以下命令。
 
 ```sh
 npm test
 npm run test:engines
 npm run audit
 npm run audit:cache
+npm run audit:low
+npm run audit:low:check
 npm run audit:bandwidth
 npm run audit:reports
 ```
 
-- 若要加入真实 jsDelivr 文件比对，在生成报告前单独运行 `npm run audit:cdn`。该命令用 curl 下载清单中的 18 个公开文件并核对内容。离线复现时不要留用上次的 `.work/cdn114.json`。三种浏览器的故障测试全部拦截请求，不需要镜像账号。
-- [限速脚本](../tests/audit/bandwidth.mjs)使用独立解压目录，比较同一内容的两个版本。每组三次，第二轮交换顺序。报告中冷访问模拟文本 gzip、每个来源的串行带宽预算和可选的共享下行。访客的 1、3、5 Mbps 分别配 100、300、600 ms，未做全排列。PHP 32、64 MiB 为上限，CPU 放慢只作用于浏览器。另用本机 HTTP 服务器测真实缓存，避免路由拦截禁用缓存。
-- [报告脚本](../tests/audit/speed-report.mjs)检查安装包摘要、87 次限速样本、15 次 HTTP 访问、三种引擎及面板测试，核对 36 组相同页面在两种字体模式下的原始尺寸。另验证双站查看器 270 个区域、245 组叠图与差异按钮、783 张内嵌 PNG，输出 `dist/chirpy-reports-1.14.0.zip`，包含四份 HTML、三份 JSON 和一份 TSV。报告 ZIP 只供阅读。
+- 若要加入真实 jsDelivr 文件比对，在生成报告前单独运行 `npm run audit:cdn`。该命令用 curl 下载清单中的 18 个公开文件并核对内容。离线复现时不要留用上次的 `.work/cdn115.json`。三种浏览器的故障测试全部拦截请求，不需要镜像账号。
+- [限速脚本](../tests/audit/bandwidth.mjs)使用独立解压目录，比较同一内容的两个版本。每组三次，第二轮交换顺序。报告中冷访问模拟文本 gzip、每个来源的串行带宽预算和可选的共享下行。访客基线 3 Mbps、100 ms、浏览器 CPU 放慢 4 倍和 PHP 32 MiB，单独改变访客下行、延迟、CPU 或 PHP 限额。另测完整镜像及各方案。PHP 32、64 MiB 为上限，CPU 放慢只作用于浏览器。另用本机 HTTP 服务器测真实缓存，避免路由拦截禁用缓存。
+- [报告脚本](../tests/audit/speed-report.mjs)检查安装包与静态包摘要、123 次限速样本、15 次 HTTP 访问、三种引擎及面板测试，核对 36 组相同页面在两种字体模式下的原始尺寸。另验证双站查看器 270 个区域、245 组叠图与差异按钮、783 张内嵌 PNG，输出 `dist/chirpy-reports-1.15.0.zip`，包含四份 HTML、三份 JSON 和一份 TSV。报告 ZIP 只供阅读。
 - [双站审计](COMPATIBILITY.md)、[低带宽主机](BANDWIDTH.md)、[CDN](CDN.md)和[前端资源](RESOURCES.md)记录本次结论。修改模板设置或列表时追加 `npm run audit:compare -- --browsing-only`。沿用以下 1.12.0 基线另测 SQL 与搜索，结果单独保留。
 
 ## 1.13.0 低带宽与实时搜索

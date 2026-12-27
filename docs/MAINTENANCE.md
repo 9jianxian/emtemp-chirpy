@@ -86,7 +86,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 - [缓存实现](../theme/catalog.php)使用 `content/cache/chirpy12-站点标识/`。仅在已启用的请求中初始化。独立目录建议预先建在站点根目录外，在 EMLOG 配置定义 `CHIRPY_CACHE_DIR` 为规范绝对路径。PHP 进程须能创建文件、加锁、重命名和清理。父目录不能允许所有人写入，站点子目录权限为 0700，数据文件为 0600。Windows 上另核对 ACL。
 - 原生设置插件内先启用管理员缓存面板，再从后台「数据」进入 [Chirpy 缓存](../theme/cache_admin.php)。面板不执行任意路径或回调。只允许管理员带当前会话的 POST 令牌执行预热、清理、读写自检与状态导出。自检会建私有目录并写入、核对、删除一份随机试写文件。导出仅列白名单字段。锁忙时稍后重试，出现待刷新提示时执行预热，并检查目录私有权限和文件锁。预热推荐只算最近三篇无密码公开文章的候选编号。空推荐最多缓存 60 秒。按类清理会轮换该类版本，清理无效项保留尚有效的文件。
 - 目录不可用、密钥太短、锁超时、记录签名或结构错误时按实时路径处理。检查磁盘配额、PHP 日志、站点密钥、路径规范化和 Web 访问限制。1.11 的 `chirpy11-*.php` 留给旧版本，回滚前刷新旧版缓存版本号。关闭期间修改文章后，重新启用前也要更新「手动刷新缓存」。
-- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-1.14.0.html` 的未测项目及包摘要。具体边界见[缓存审计](CACHE-SECURITY.md)。
+- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-1.15.0.html` 的未测项目及包摘要。具体边界见[缓存审计](CACHE-SECURITY.md)。
 - [编辑钩子](../theme/plugins.php)监听保存、删除、审核及后台批量处理。缓存键还包含站点、表前缀、人工版本号和核心缓存文件状态。外部导入程序在成功提交且主题已加载的情况下可调用 `chirpy_expire_catalog()`。未触发钩子的直接写库不能保证立即生效。多节点部署须共享可锁定的缓存目录，或关闭缓存。只缓存公开标签统计和推荐编号。
 - [归档](../theme/timeline.php)按 PHP 当前时区计算起止时间，排序先日期后文章编号。`ch_year` 和 `ch_part` 仅在按年模式生效。空年份返回相邻年份和空状态。完整模式仍由上游时间线布局渲染。筛选脚本只出现在启用筛选的非空标签索引。
 - 执行 `npm test`，核对缓存过期、损坏、并发写入期间失效、目录不可用、保护文章、关闭功能时的资源及链接。再执行 `npm run audit:compare -- --browsing-only` 和 `npm run audit:compare -- --comments-only` 核对真实后台选项、翻页、原生审核、锚点和回复。压测入口与临时库说明见[审计手册](AUDIT.md)。
@@ -196,11 +196,11 @@ npm run audit:compare -- --browsing-only
 ## 验收与回滚
 
 - 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
-- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 203 组截图（122 组本地、36 组模拟 CDN、45 组智能精简）。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 257 组截图（122 组本地、36 组模拟 CDN、45 组智能精简、54 组完整静态镜像）。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。
-- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载同一个安装包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
+- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和三个产物 `chirpy-emlog`、`chirpy-assets`、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载同一个安装包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
 
 ## 性能优化与恢复
 
@@ -208,3 +208,6 @@ npm run audit:compare -- --browsing-only
 - 在控制台读取 `window.chirpyDelivery?.status`，查看 `mode`、`fallback` 和 `fontTimeout`。仅本站时加载器不存在。自有镜像必须发布相同目录和文件，并允许跨域，不要复写、合并或自动改压缩脚本内容。检查站点 CSP 对外部脚本、字体和动态样式的限制。页面缓存不得跨登录状态复用。
 - 复查字体清单 `assets/lib/compact/manifest.json`。构建遇到新字体、字重或图标选择器时先更新映射与测试。检查精简模式不误载整套字体，用户新增图标可以回退。保留子集命名和字体许可。通过 `npm run test:engines` 在 Firefox、WebKit 检查同样的回退、图片与延迟高亮。
 - 缩略图未选中时检查站点上传目录、附件表、物理文件、比例与设备像素密度。浏览器可在高分屏选择原图，用 `currentSrc` 和网络请求核实。检查坏图的恢复状态，避免把经过密度换算的 `naturalWidth` 当作源文件像素数。详见[性能复测](AUDIT.md)。
+- [方案表](../theme/presets.php)与导入共享八项白名单。验证六种方案应用、1.14 旧备份、后续手改、非法字段、错误令牌、过期预览及重复提交。单独切换公共资源设置。预估流量按锁定样本四舍五入，变更静态清单后需核对限速报告。
+- [静态打包](../scripts/hosting.mjs)生成版本目录清单、哈希及本地加载器。保留含许可的所有文件，镜像不要自动改写 JS 或 CSS。按 [部署说明](CDN.md)测试匿名、受限、仅本站、错版、损坏和超时。跟进上游时检查头部边界、图标映射与正文入口，不能把插件输出移到加速器中。
+- 首屏预算用 [浏览器检查](../tests/speed.mjs)和[限速检查](../tests/audit/speed-report.mjs)交叉验证。首页和普通文章默认源站上限分别为 100 和 120 KB，精简模式为 200 和 240 KB。ZIP 上限 5 MiB。测量只适用于仓库样本。

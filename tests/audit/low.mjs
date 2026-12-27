@@ -30,8 +30,15 @@ function connection(mbps,rtt) {
 }
 export async function measure(browser,root,version,scene,rate,mode,profile={}) {
   const {visitor=0,delayMs=60,cpu=4,memory=32}=profile;
+  const mirror='https://static.example.org/b/';
+  const hosted=mode==='hosted';
   const fixture=queries[scene]+'&delivery=1'+(mode==='local'?'&local=1':'')+
-    (mode==='smart'?'&font=smart&remember&lowCpu&dimensions&cardThumbs&responsive&delayDiagram&delayMath':'')+
+    (hosted?'&hosted='+mirror:'')+
+    (['smart','minimal','origin'].includes(mode)?'&remember&dimensions&cardThumbs&responsive':'')+
+    (['smart','cpu','origin','minimal'].includes(mode)?'&delayDiagram&delayMath':'')+
+    (['smart','cpu','minimal'].includes(mode)?'&lowCpu':'')+
+    (mode==='smart'?'&font=smart':'')+
+    (mode==='cpu'?'&remember':'')+
     (mode==='minimal'?'&font=minimal':'');
   const html=execFileSync('php',['-d','memory_limit='+memory+'M','tests/fixture.php',root,fixture]);
   const page=await browser.newPage({viewport:{width:390,height:844},locale:'zh-CN',hasTouch:true});
@@ -61,16 +68,20 @@ export async function measure(browser,root,version,scene,rate,mode,profile={}) {
   });
   await page.route('**/*',async route=>{
     const url=route.request().url();
-    const external=url.startsWith('https://cdn.jsdelivr.net/');
+    const mirrored=hosted && url.startsWith(mirror);
+    const external=mirrored || url.startsWith('https://cdn.jsdelivr.net/');
     if(external && mode==='failure') return route.abort();
-    const file=external?remote(url):url.startsWith(prefix+'assets/') && !url.includes('..')?
+    const part=mirrored?new URL(url).pathname.slice(3):'';
+    const release=part==='release.json';
+    const file=release?null:mirrored&&part.startsWith('assets/')?path.join(root,part):external?remote(url):url.startsWith(prefix+'assets/') && !url.includes('..')?
       path.join(root,new URL(url).pathname.split('/chirpy-emlog/')[1]):null;
-    if(!file && url!==local) {errors.push(url);return route.abort();}
-    const body=file?fs.readFileSync(file):html;
+    if(!file && !release && url!==local) {errors.push(url);return route.abort();}
+    const body=release?Buffer.from(JSON.stringify({version,id:JSON.parse(fs.readFileSync('dist/chirpy-assets-'+version+'.json')).id})):file?fs.readFileSync(file):html;
     const compressed=!file || /\.(js|css|svg|json)$/.test(file);
-    const type=file?path.extname(file).slice(1):'html';
+    const type=release?'json':file?path.extname(file).slice(1):'html';
     byType[type]=(byType[type]||0)+(compressed?gzipSync(body,{level:6}).length:body.length);
     await Promise.all([(external?cdn:origin).send(body,compressed),downstream?.send(body,compressed)]);
+    if(release) return route.fulfill({body,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'}});
     await route.fulfill(file?{path:file,headers:external?{'Access-Control-Allow-Origin':'*'}:{}}:
       {body,contentType:'text/html; charset=utf-8'});
   });
@@ -89,7 +100,8 @@ export async function measure(browser,root,version,scene,rate,mode,profile={}) {
     }),scene);
     assert.deepEqual(errors,[]);
     assert(timing.valid && timing.lcp>0 && timing.fcp>0,JSON.stringify(timing));
-    assert.equal(cdn.state.bytes>0,['cdn','smart','minimal'].includes(mode));
+    if(hosted) assert.deepEqual(await page.evaluate(()=>window.chirpyDelivery.status.fallback),[]);
+    assert.equal(cdn.state.bytes>0,['cdn','smart','minimal','origin','cpu','hosted'].includes(mode));
     const result={version,scene,rate,mode,origin:origin.state,cdn:cdn.state,visitor,delayMs,cpu,memory,byType,...timing};
     console.log(version,scene,rate,mode,origin.state.bytes,cdn.state.bytes,Math.round(timing.lcp));
     return result;

@@ -21,6 +21,7 @@ summary{cursor:pointer;font-weight:600}pre{font:13px/1.55 monospace;overflow:aut
 </style>
 <main>
 <header><div><strong>CHIRPY　/　VISUAL AUDIT</strong><h1>原版与 EMLOG 双站对照</h1><small id="version"></small></div><span id="count"></span></header>
+<p id="prior" hidden></p>
 <div class="toolbar"><label>页面<select id="route"></select></label><label>视口与模式<select id="view"></select></label><label>查看区域<select id="region"></select></label></div>
 <div class="section"><div id="tools"><button>并排查看</button> <button>滑动叠图</button> <button>像素差异</button></div><span id="metrics"></span></div>
 <section id="canvas"></section>
@@ -59,6 +60,12 @@ function figure(title,file){
 }
 function render(mode){
  const x=row(),s=x.shots[$('region').value];
+ if(r.baseline && s.prior){
+   $('prior').hidden=false;
+   $('prior').textContent='与 '+r.baseline.version+' 对照，'+r.baseline.count+' 项中 '+r.baseline.same+
+     ' 项尺寸和差异计数相同。所选区域上次尺寸 '+s.prior[0]+' / '+s.prior[1]+
+     '，差异像素 '+s.prior[2]+'，本次 '+(s.pixels??'—')+'。计数相同不保证画面相同。';
+ }
  $('review').replaceChildren(...(x.review||[]).map(note=>element('li',note)));
  $('canvas').replaceChildren();
  buttons.forEach((b,i)=>{b.disabled=i>0&&!s.diff;b.setAttribute('aria-pressed',i===mode)});

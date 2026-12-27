@@ -36,6 +36,16 @@ if ($argv[1] === 'longforms') {
     $db->commit();
     exit;
 }
+if ($argv[1]==='legacy-performance') {
+    $old=['font_mode'=>'original','cdn_memory'=>'0','card_thumbs'=>'0','responsive'=>'0',
+        'image_size'=>'1','lazy_diagrams'=>'1','lazy_math'=>'1','low_cpu'=>'0'];
+    $data=serialize($old);
+    $stmt=$db->prepare("UPDATE audit_tpl_options_data SET data=? WHERE name='ch_preset_original_v1'");
+    $stmt->bind_param('s',$data);
+    $stmt->execute();
+    if ($stmt->affected_rows!==1) exit(1);
+    exit;
+}
 if (in_array($argv[1],['protect','unpublish','disable-panel','restore-public','change-font'],true)) {
     if ($argv[1]==='change-font') $db->query("UPDATE audit_tpl_options_data SET data='s:7:\"minimal\";' WHERE name='ch_font_mode'");
     if ($argv[1]==='protect') $db->query("UPDATE audit_blog SET password='test-fixture' WHERE gid=304");

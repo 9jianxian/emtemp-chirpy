@@ -91,7 +91,7 @@ export function compile(src, out, version) {
   let head = once(include('head'), /{%[- ]+capture seo_tags[\s\S]*?{{ seo_tags }}/, `<meta name="description" content="<?= ch_e($metaDescription) ?>">
     <meta name="keywords" content="<?= ch_e($keywords) ?>">
     <meta property="og:title" content="<?= ch_e($title) ?>">
-    <?php if ($image): ?><meta property="og:image" content="<?= ch_e($image) ?>"><?php endif; ?>`);
+    <?php if ($shareImage): ?><meta property="og:image" content="<?= ch_e($shareImage) ?>"><?php endif; ?>`);
   head = once(head, /<title>[\s\S]*?<\/title>/, '<title><?= ch_e($documentTitle) ?></title>');
   head = once(head, '</head>', `<?php if ($navigation || $qr || $profileTitle !== '' || $profileSubtitle !== ''): ?><link rel="stylesheet" href="${path}assets/css/navigation.css"><?php endif; ?>
     <?php if ($navigation || $qr): ?><script defer src="${path}assets/js/navigation.js"></script><?php endif; ?>
@@ -106,7 +106,7 @@ export function compile(src, out, version) {
   js = once(js, /{% if page.mermaid %}[\s\S]*?{% endif %}/,'');
   js = once(js, '<script defer src="{{ script | relative_url }}"></script>', `
     <?php if ($mermaid && !$diagramLoader): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
-    <?php if ($diagramLoader || $lazyMath): ?><script defer data-ch-defer src="${path}assets/js/deferred.js"
+    <?php if ($diagramLoader || $lazyMath): ?><script defer data-ch-defer <?php if ($clickDiagrams): ?>data-click-diagrams <?php endif; ?><?php if ($clickMath): ?>data-click-math <?php endif; ?>src="${path}assets/js/deferred.js"
       <?php if ($diagramLoader): ?><?= $lazyDiagrams ? '' : 'data-immediate' ?> data-diagrams="${path}${origin.mermaid.js.slice(1)}"<?php endif; ?>
       <?php if ($lazyMath): ?>data-config="${path}assets/js/data/mathjax.js" data-math="${path}${origin.mathjax.js.slice(1)}"<?php endif; ?>></script><?php endif; ?>
     <?php foreach ($prismPacks as $pack): ?><script defer src="${path}assets/lib/prism/<?= ch_e($pack) ?>.js"></script><?php endforeach; ?>

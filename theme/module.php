@@ -369,7 +369,8 @@ function ch_render($kind, $data)
     $owner = ch_option('owner') ?: ($users[1]['name'] ?? $name);
     $avatar = ch_option('avatar') ?: ($users[1]['avatar'] ?? '');
     if ($avatar && !preg_match('~^(?:https?://|/)~i', $avatar)) $avatar = BLOG_URL . ltrim($avatar, './');
-    if (!$avatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
+    $defaultAvatar = !$avatar;
+    if ($defaultAvatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
     $showViews = ch_option('views') === '1';
     $ccBy = ch_option('cc') === '1';
     $since = trim(ch_option('since'));
@@ -417,6 +418,12 @@ function ch_render($kind, $data)
     if ($kind === 'post') {
         $raw = $data['logData'] ?? [];
         [$image, $caption, $imageAttrs] = ch_cover($raw + $data, $data['log_content'] ?? null);
+        if ($image && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')==='' && ch_option('header_thumbs')==='1') {
+            require_once View::getView('attachments');
+            $header=[['image'=>$image,'image_attrs'=>$imageAttrs]];
+            (new \Chirpy\Markdown\Attachments(false,false,true))->covers($header,false);
+            $imageAttrs=$header[0]['image_attrs'];
+        }
         $progress = ch_option('progress') === '1';
         $resume = ch_option('resume') === '1' && (string)($raw['password'] ?? '') === '' && (string)($data['password'] ?? '') === ''
             && ($raw['hide'] ?? 'n') === 'n' && ($raw['checked'] ?? 'y') === 'y' && (int)$data['date'] <= time();
@@ -538,7 +545,9 @@ function ch_render($kind, $data)
         $math = strpos($prose, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $prose)
             || strpos($prose, '\\(') !== false || strpos($prose, '\\[') !== false;
     }
-    $lazyDiagrams = $mermaid && ch_option('lazy_diagrams') === '1';
+    $clickDiagrams = $mermaid && ch_option('click_diagrams') === '1';
+    $clickMath = $math && ch_option('click_math') === '1';
+    $lazyDiagrams = $clickDiagrams || ($mermaid && ch_option('lazy_diagrams') === '1');
     $cdn = !ISLOGIN && $kind!=='password' && $kind!=='missing' && empty($protected)
         && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')===''
         && Input::getStrVar('preview')==='' && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
@@ -549,7 +558,20 @@ function ch_render($kind, $data)
     $fontMode=ch_option('font_mode');
     if (!in_array($fontMode,['smart','minimal'],true)) $fontMode='original';
     $lowCpu=$isArticle && ch_option('low_cpu')==='1';
-    $lazyMath = $math && ch_option('lazy_math') === '1';
+    $lazyMath = $clickMath || ($math && ch_option('lazy_math') === '1');
+    $retryImages=ch_option('image_retry')==='1';
+    $staticHost=$cdn ? ch_mirror(ch_option('static_host')) : '';
+    if ($staticHost) $cdn=false; // Use the local dependency list for full hosting.
+    $favicon=ch_link_url(ch_option('favicon'),true);
+    $touchIcon=ch_link_url(ch_option('touch_icon'),true);
+    $shareImage='';
+    if ($kind!=='password' && empty($protected) && (string)($logData['password'] ?? '')==='' && (string)($data['password'] ?? '')==='') {
+        $shareImage=$image ?: ch_link_url(ch_option('share_image'),true);
+        if (strpos($shareImage,'/')===0) {
+            $origin=parse_url(BLOG_URL);
+            if (isset($origin['scheme'],$origin['host'])) $shareImage=$origin['scheme'].'://'.$origin['host'].(isset($origin['port'])?':'.$origin['port']:'').$shareImage;
+        }
+    }
     $tabs = $config['tabs'];
     foreach ($tabs as &$tab) {
         $key = $tab['key'];
@@ -585,5 +607,6 @@ function ch_render($kind, $data)
         }
     }
     $clipboard = $prismPacks || strpos($body, 'code-header') !== false || strpos($widgetHtml, 'code-header') !== false;
+    $extraIcons=$navigation || $widgetHtml!=='' || strpos($body,'fa-')!==false;
     require View::getView('views/' . $view);
 }

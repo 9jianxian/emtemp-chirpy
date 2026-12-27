@@ -31,8 +31,8 @@
     entry.after(style);
     return style;
   }
-  let override=!compact && !paused && (remember || entry.dataset.mirror)?fonts(base):null;
-  if (override && document.fonts) {
+  let override=!compact && (remember || entry.dataset.mirror)?fonts(paused?root.href:base):null;
+  if (override && !paused && document.fonts) {
     let timer;
     const pending=()=>[...document.fonts].filter(f=>f.status==='loading' &&
       /Source Sans Pro|Lato|Font ?Awesome/.test(f.family));

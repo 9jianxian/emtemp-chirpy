@@ -1,4 +1,54 @@
-# 1.14.0 CDN 可靠性与故障恢复
+# 1.15.0 静态托管与 CDN 故障恢复
+
+2026-12-27 · [加载记录](audit/1.15.0-speed.json) · [带宽记录](audit/1.15.0-bandwidth.json) · [复测](AUDIT.md)
+
+**默认仍用 jsDelivr 提供锁定版本的通用脚本与字体。** 需要将主题样式和脚本一起交给自己的 CDN 时，在「模板设置 → 性能优化」填写完整静态资源 CDN。此功能默认关闭，保留 1.14 的公共库镜像入口。
+
+| 选择 | 所需文件 | 范围 |
+| --- | --- | --- |
+| 仅本站 | 主题安装包 | 主题不向 CDN 请求文件。文章外链、站点自定义图和插件仍由站长决定。 |
+| 完整静态资源 CDN | 单独静态包 | 公开页面的主题样式、脚本、字体与图标、默认头像、Prism、MathJax、Mermaid 等。 |
+| 自有静态镜像 | 安装包内的 `assets/lib/` | 主要替代 jsDelivr 的库和字体。 |
+| 默认加速 | 无额外操作 | 固定提交的公共库，保留本站兜底。 |
+
+登录、预览、受保护内容、密码输入、404 和强制仅本站优先。完整镜像只接受 HTTPS 目录，不接受用户名、查询字符串或上级目录。格式不合格的地址被忽略。有效地址已选定但服务异常时直接回到本站。引导脚本与分享二维码模块保持本地。主题不会改写文章上传图、插件标签和媒体地址，PHP 在访问期间不向远端同步。
+
+## 首次发布与回滚
+
+1. 将 `chirpy-assets-1.15.0.zip` 解压到新的静态目录，如 `/chirpy/1.15.0/`。根部保留 `assets/`、`manifest.json` 与 `release.json`。核对主题包和静态包来自同一次构建。先上传文件，再发布 `release.json`。
+2. 配置 HTTPS、正确 MIME 和跨域响应头。CSS、JS、JSON 和 SVG 可以传输压缩，但解码后必须与清单一致。关闭自动合并、二次压缩代码与 HTML 错误页替换。使用 CSP 时允许所选目录的 connect、style、script、font 和 img 来源。保留本站回退所需来源。
+3. 在设置中填写 `https://static.example.org/chirpy/1.15.0/`，另开匿名窗口。检查 `window.chirpyDelivery?.status`、实际字体请求及正文交互。预期 `mode` 为 `host`，`fallback` 为空。用仅本站模式和密码页做反向验证。用户文章内容或插件的第三方请求需另查来源。
+4. 停用时清空地址并清理页面缓存。换版时替换完整模板并切换到新目录。旧文件保留至旧页面缓存过期。回滚时将模板与静态目录一同恢复。禁止跨身份共用整页缓存。
+
+以下为 Nginx 静态域名示例。仅用于已按版本隔离的公开静态目录，替换目录后由站长核对配置。本站未带版本号的图片、HTML、后台及 PHP 均不套用长期缓存。Apache 可在对应静态目录使用 `Header set Access-Control-Allow-Origin "*"`，并分别为版本文件和发布标识设置相同的缓存周期。
+
+```nginx
+location ^~ /chirpy/1.15.0/assets/ {
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    gzip on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+    try_files $uri =404;
+}
+location = /chirpy/1.15.0/release.json {
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Cache-Control "no-cache";
+    try_files $uri =404;
+}
+```
+
+## 版本检查与故障范围
+
+本站入口内置版本标识及脚本和样式 SHA-384。`release.json` 检查期限 1.6 秒，普通脚本预加载 2.8 秒，图表和公式主库预加载 10 秒，样式 3.5 秒。样式到达前保持布局占位，5.8 秒后解除等待，防止本站响应卡住。时间指相应阶段的计时器，不是整页承诺。按需加载遇到阻断时沿用原始内容。
+
+- 清单不匹配、请求阻断或超时均在加载远端资源前回本站。单个样式或主脚本内容损坏时丢弃该文件并取本站副本。CSS 内字体与普通图片依靠浏览器加载错误回退。静态包中的 SHA-256 用于构建与发布核对。运行时 SRI 覆盖加载器直接引用的脚本和样式，不覆盖任意后续子请求。务必只使用自己信任的静态域名。
+- 完整镜像和公共库镜像均可启用当前标签页故障记忆。公开加速默认不开启。两次连续故障后暂停五分钟。完整镜像使用独立记录，不将访客记录回传站点。
+- Chromium、Firefox 和 WebKit 分别测试成功、旧标识、离线、损坏、字体阻断、点击加载、受限请求和超时。三种引擎的受限组对完整镜像均为零请求。普通公共库另测单库失败、连续阻断、冷却和恢复。完整镜像采用浏览器拦截加本地静态包，未部署真实私有 CDN。
+- 本机抽测 jsDelivr 的 18 个锁定文件均返回 HTTP 200，逐文件 SHA-256 与安装包一致。只能说明该次线路和文件状态。没有验证不同地区、长期可用率或站长的响应头配置。
+
+## 历史记录
+
+### 1.14.0 CDN 可靠性与故障恢复
 
 2026-12-27 · [请求与文件摘要](audit/1.14.0-speed.json) · [限速记录](audit/1.14.0-bandwidth.json) · [复测](AUDIT.md)
 

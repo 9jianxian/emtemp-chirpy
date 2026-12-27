@@ -132,6 +132,17 @@ main .content video:not([height]) { height: auto; }
 }
 #search-results a, #comments :is(.ch-reply,button) { scroll-margin-block: 5rem; }
 #toc-popup a, #toc a { scroll-margin-block: 2rem; }
+button:is(.ch-image-retry,.ch-load-media).post-tag {
+  background: var(--card-bg); color: var(--link-color); padding: .55rem .9rem;
+  font: inherit; font-size: .9rem; margin-block: .5rem; min-height: 44px;
+}
+button:is(.ch-image-retry,.ch-load-media):hover { background: var(--tag-hover); }
+button:is(.ch-image-retry,.ch-load-media):focus-visible { outline: 2px solid var(--link-color); }
+@media(max-width: 767.98px) {
+  main header :is(h1,.post-desc), main .content :is(figcaption,.img-link + em) { word-break: normal; }
+  main :is(.footnotes,.task-list-item) :is(a,code) { overflow-wrap:anywhere; white-space: normal; }
+  #toc-popup-content :is(ul,ol) { overflow-wrap:anywhere; }
+}
 main .content :is(figcaption,.img-link + em,.task-list-item,h2,h3,h4,h5,h6),
 main header .preview-img + em { overflow-wrap: anywhere; }
 main .content .code-header > span {

@@ -17,11 +17,13 @@ async function fits(page) {
 export async function checkLayout(open,host,compare,ref,delivery=false) {
   const modes=[['desktop',1440,960,'light'],['dark',1440,960,'dark'],['tablet',820,1180,'light'],['mobile',390,844,'dark']];
   const compact=delivery==='smart';
-  if (compact) modes.push(['narrow',320,640,'light']);
+  const hosted=delivery==='hosted';
+  if (hosted) modes.push(['landscape',844,390,'dark']);
+  if (compact || hosted) modes.push(['narrow',320,640,'light']);
   for (const [mode,width,height,colorScheme] of modes) {
     const page=await open({width,height});
     await page.emulateMedia({colorScheme});
-    const base=host+'?layoutCase=1'+(delivery?'&delivery=1':'')+(compact?'&font=smart':'');
+    const base=host+'?layoutCase=1'+(delivery?'&delivery=1':'')+(compact?'&font=smart':'')+(hosted?'&hosted=https://static.example.org/b/':'');
     await page.goto(base);
     if (delivery) await page.evaluate(()=>window.chirpyDelivery.ready);
     const capture=async(name,selector,html)=>{
@@ -30,7 +32,7 @@ export async function checkLayout(open,host,compare,ref,delivery=false) {
         await settle(p);
       };
       await place(page);
-      await compare(page,html,(compact?'smart-':delivery?'cdn-':'')+'layout-'+mode+'-'+name,selector,async p=>{
+      await compare(page,html,(hosted?'hosted-':compact?'smart-':delivery?'cdn-':'')+'layout-'+mode+'-'+name,selector,async p=>{
         // Adopted lazy images can still be waiting for their first layout in headless Chromium.
         // Wait for the real sample response before decoding, then finish Chirpy's loadImg() pass.
         const photos=p.locator(selector+' img');

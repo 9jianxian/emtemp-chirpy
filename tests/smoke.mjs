@@ -4,6 +4,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
+const hosted='delivery&hosted=https://static.example.org/b/';
+assert.match(page(hosted),/data-host="https:\/\/static.example.org\/b\/"/);
+assert.doesNotMatch(page(hosted),/theme-cdn\.min|body\.js/);
+assert.doesNotMatch(page('delivery'),/host\.min\.js|data-ch-assets|body\.js|data-retry|data-click/);
+assert.match(page('post=2&rich=1&image_retry&click_math&click_diagrams'),/data-retry/);
+assert.doesNotMatch(page('post=2&protected&hero&header_thumbs&brand'),/data-ch-responsive|og:image|data-ch-select/);
+assert.match(page('post=2&photos&edge&responsive'),/fetchpriority="low"/);
+assert.doesNotMatch(page('post=2&photos&edge'),/fetchpriority="low"/);
 assert.match(page('delivery'),/theme-cdn\.min\.js/);
 assert.doesNotMatch(page('delivery'),/data-remember|lib\/compact|data-low-cpu/);
 assert.match(page('delivery&font=smart'),/compact\/smart\.css/);
@@ -11,12 +19,14 @@ assert.match(page('delivery&font=minimal'),/compact\/minimal\.css/);
 assert.match(page('delivery&remember'),/data-remember/);
 assert.match(page('delivery&mirror=https://static.example.org/lib'),/data-mirror="https:\/\/static.example.org\/lib\/"/);
 for (const base of ['http://example.org','https://a:b@example.org','https://example.org/../path','https://host.tld/?bad=1']) {
+  assert.doesNotMatch(page('delivery&hosted='+encodeURIComponent(base)),/data-host=/);
   assert.match(page('delivery&mirror='+encodeURIComponent(base)),/data-mirror=""/);
 }
 assert.doesNotMatch(page('delivery&mirror=https://example.org/&local'),/theme-cdn|data-mirror/);
 assert.doesNotMatch(page('cardThumbs&protected'),/data-ch-responsive/);
 assert.deepEqual([...page('post=2&farCode').matchAll(/prism\/(\w+)\.js/g)].map(m=>m[1]),['prism','python']);
 for (const q of ['local','pw=1','post=2&preview','post=2&protected&photos']) {
+  assert.doesNotMatch(page(hosted+'&'+q),/host\.min\.js|data-ch-assets/);
   assert.doesNotMatch(page('delivery&'+q),/theme-cdn|cdn\.min\.css|fonts\/cdn\.css/,q);
 }
 for(const key of ['only','none']) assert.equal(JSON.parse(page('keyword='+key+'&chirpy_results=1&no_settings')).code,0);

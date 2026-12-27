@@ -15,6 +15,7 @@ import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 import {checkStability} from './stability.mjs';
 import {checkVitals} from './vitals.mjs';
 import {checkDelivery,publicAssets} from './delivery.mjs';
+import {checkHosting,openHosted} from './hosting.mjs';
 import {checkSpeed} from './speed.mjs';
 
 if (!process.argv[2]) {
@@ -140,7 +141,13 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (process.argv[4]==='speed') {
+  if (process.argv[4]==='complex') {
+    await checkComplex(open,host,screenshot,compare,src);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='hosting') {
+    await checkHosting(open,host,root,engine);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='speed') {
     await checkSpeed(open,host,root,engine);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='delivery') {
@@ -150,6 +157,7 @@ try {
     await checkStability(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (engine!=='chromium') {
+    await checkHosting(open,host,root,engine);
     await checkSpeed(open,host,root,engine);
     await checkStability(open,host,engine);
     await checkEngine(open,host,engine);
@@ -180,6 +188,9 @@ try {
     await checkDelivery(open,host,root);
     await checkLayout(openCDN,host,compare,original.layout,true);
     await checkLayout(openCDN,host,compare,original.layout,'smart');
+    phase='hosting';
+    await checkHosting(open,host,root,engine);
+    await checkLayout(viewport=>openHosted(open,root,viewport),host,compare,original.layout,'hosted');
     phase='performance';
     if (!process.argv[3]) await checkPerformance(open,host,root);
     if (!process.argv[3]) await checkVitals(browser,root);

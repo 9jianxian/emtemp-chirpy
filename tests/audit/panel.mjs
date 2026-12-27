@@ -140,8 +140,9 @@ export async function verifyPanel(origin,key,seed,app) {
     check('管理员性能入口与缓存入口独立',menuContent.includes('index.php?chirpy_performance=1'));
     await admin.goto(performance);
     const original=await admin.locator('section').innerText();
-    const form=await admin.locator('form').evaluate(n=>Object.fromEntries(new FormData(n)));
-    check('可预览八项设置',await admin.locator('article').count()===8 && original.includes('智能精简'));
+    const form=await admin.locator('form').first().evaluate(n=>Object.fromEntries(new FormData(n)));
+    check('六套方案可预览八项设置',await admin.locator('article').count()===8 && await admin.locator('nav a').count()===6 && original.includes('智能精简'));
+    check('每项均有可读说明',await admin.locator('article small').evaluateAll(list=>list.every(e=>e.innerText.length>6 && !e.innerText.includes('Array'))));
     for (const [name,status,fields] of [['令牌',403,{token:''}],['旧配置',409,{version:'invalid'}],['操作',409,{operation:'delete'}]]) {
       const res=await admin.request.post(performance,{form:{...form,operation:'apply',...fields}});
       check('拒绝无效'+name,res.status()===status);
@@ -164,9 +165,50 @@ export async function verifyPanel(origin,key,seed,app) {
     check('恢复后预览和前台均还原',await admin.locator('section').innerText()===original &&
       !(await html('')).includes('compact/smart.css'));
     check('保留原缓存与密码隐私设置',/技术 C\+\+ &amp; C#<span class="text-muted">3</.test(await html('?chirpy=tags')) && count('tags')===1);
+    const fields=()=>admin.locator('form').first().evaluate(n=>Object.fromEntries(new FormData(n)));
+    const exportConfig=async()=>{
+      const res=await admin.request.post(performance,{form:{...await fields(),operation:'export'}});
+      assert.equal(res.status(),200);
+      return res.json();
+    };
+    const optionsFile=await exportConfig();
+    check('导出仅含枚举和开关',Object.keys(optionsFile.options).length===8 &&
+        !/https|token|password|cache|assets/.test(JSON.stringify(optionsFile)) && optionsFile.format==='chirpy-performance-1');
+    for(const cfg of [{...optionsFile,extra:'test'}, {...optionsFile,options:{...optionsFile.options,assets:'remote'}},
+      {...optionsFile,options:{...optionsFile.options,mirror:'test'}}, {options:{}},'a'.repeat(4100)]) {
+      const res=await admin.request.post(performance,{form:{...await fields(),operation:'preview',settings:JSON.stringify(cfg)}});
+      assert.equal(res.status(),422);
+    }
+    check('拒绝额外字段、非法值和过大导入',true);
+    for(const [id,label,font] of [['original','原版外观','original'],['origin','低带宽源站','original'],
+        ['cpu','低性能主机','original'],['minimal','极简省流','minimal'],['local','本站优化','smart']]) {
+      await admin.goto(performance+'&profile='+id);
+      await click('应用'+label);
+      const result=await exportConfig();
+      check(label+'应用后选项与前台匹配',result.options.font_mode===font &&
+        (id!=='local' || result.options.cdn_memory==='0' && !('assets' in result.options)) &&
+        (id!=='minimal' || result.options.lazy_math==='1' && (await html('')).includes('compact/minimal.css')) &&
+        (id!=='cpu' || result.options.image_size==='0' && result.options.low_cpu==='1') &&
+        (id!=='origin' || result.options.card_thumbs==='1'));
+      await click('恢复原配置');
+      assert.deepEqual(await exportConfig(),optionsFile);
+    }
+    await admin.locator('details summary').first().click();
+    await admin.locator('textarea').fill(JSON.stringify({...optionsFile,options:{...optionsFile.options,font_mode:'smart'}}));
+    await click('预览导入');
+    check('导入预览不写库',!(await html('')).includes('compact/smart.css'));
+    await click('应用导入预览');
+    check('导入确认后才切换字体',(await html('')).includes('compact/smart.css'));
+    await click('恢复原配置');
+    await click('一键应用低带宽配置');
+    seed('legacy-performance');
+    await admin.reload();
+    await click('恢复原配置');
+    check('1.14 八项备份兼容恢复',await admin.locator('section').innerText()===original &&
+      !(await html('')).includes('compact/smart.css'));
     await click('一键应用低带宽配置');
     seed('change-font');
-    const conflict=await admin.locator('form').evaluate(n=>Object.fromEntries(new FormData(n)));
+    const conflict=await admin.locator('form').first().evaluate(n=>Object.fromEntries(new FormData(n)));
     const rejected=await admin.request.post(performance,{form:{...conflict,operation:'restore'}});
     check('预览后设置发生变化时拒绝旧表单',rejected.status()===409);
     await admin.reload();

@@ -5,6 +5,7 @@
   if (!content) return;
 
   function script(url, id) {
+    if (window.chirpyDelivery?.load) return window.chirpyDelivery.load(url,id);
     return new Promise((resolve,reject)=>{
       const el=document.createElement('script');
       if (id) el.id=id;
@@ -15,7 +16,7 @@
     });
   }
 
-  function near(nodes,init,render,immediate=false) {
+  function near(nodes,init,render,immediate=false,label='') {
     if (!nodes.length) return;
     let ready, queue=Promise.resolve();
     const waiting=new Set(nodes);
@@ -38,13 +39,26 @@
       });
     }
     const flush=()=>enqueue([...waiting]);
+    if (label) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='post-tag ch-load-media';
+      button.textContent=label;
+      button.addEventListener('click',()=>{
+        button.remove();
+        flush();
+      },{once:true});
+      if(nodes[0]===content) content.prepend(button);
+      else nodes[0].before(button);
+      return;
+    }
     if (!observer || immediate) return flush();
     nodes.forEach(n=>observer.observe(n));
     window.addEventListener('beforeprint',flush,{once:true});
   }
 
   // Wait for Chirpy's page module and the Markdown DOM adjustments.
-  document.addEventListener('DOMContentLoaded',async()=>{
+  const start=async()=>{
     if (window.chirpyDelivery) await window.chirpyDelivery.ready;
     if (sources.diagrams) {
       const diagrams=[...content.querySelectorAll('pre > code.language-mermaid')].map(n=>n.parentElement);
@@ -53,7 +67,7 @@
           codes:batch.map(pre=>pre.querySelector('code.language-mermaid')),
           done:ok=>ok?resolve():reject(new Error('Diagram rendering failed'))
         }}));
-      }), 'immediate' in sources);
+      }), 'immediate' in sources,'clickDiagrams' in sources?'加载本页图表':'');
     }
     if (sources.math) {
       const groups=[];
@@ -77,7 +91,10 @@
         window.MathJax.startup={...window.MathJax.startup,typeset:false};
         await script(sources.math,'MathJax-script');
         await window.MathJax.startup.promise;
-      },batch=>window.MathJax.typesetPromise(batch));
+      },batch=>window.MathJax.typesetPromise(batch),false,'clickMath' in sources?'加载本页公式':'');
     }
-  },{once:true});
+  };
+  if(document.readyState==='loading' || !window.chirpyDelivery?.load)
+    document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
 })();

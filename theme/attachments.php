@@ -73,17 +73,21 @@ final class Attachments
         return ' data-ch-responsive="1" sizes="'.$sizes.'" srcset="'.$small.' '.$info[0].'w, {source} '.$w.'w"';
     }
 
-    public function covers(&$posts)
+    public function covers(&$posts,$cardSize=true)
     {
         $markers=[];
         foreach ($posts as $i=>$card) {
-            if (!$card['image'] || !empty($card['protected']) || strpos($card['image_attrs'],'data-ch-dark')!==false) continue;
+            if (!$card['image'] || !empty($card['protected'])) continue;
+            if (strpos($card['image_attrs'],'data-ch-dark')!==false) {
+                $posts[$i]['image_attrs'].=' data-ch-select';
+                continue;
+            }
             $attrs=['src'=>$card['image']];
             $this->collect($attrs);
             if (isset($attrs['data-ch-attachment'])) $markers[$i]=' data-ch-attachment="'.$attrs['data-ch-attachment'].'"';
         }
         if (!$markers) return;
-        $values=explode("\n",$this->apply(implode("\n",$markers),true));
+        $values=explode("\n",$this->apply(implode("\n",$markers),$cardSize));
         foreach (array_keys($markers) as $index=>$id) $posts[$id]['image_attrs'].=$values[$index];
     }
 

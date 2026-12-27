@@ -91,6 +91,9 @@ function _g($key) {
     if (isset($q['no_settings'])) throw new RuntimeException('Unnecessary template settings access');
     if ($key==='ch_assets' && isset($q['local'])) return 'local';
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
+    if ($key==='ch_static_host') return $q['hosted'] ?? '';
+    if (in_array($key,['ch_header_thumbs','ch_image_retry','ch_click_diagrams','ch_click_math'],true)) return isset($q[substr($key,3)])?'1':'0';
+    if (isset($q['brand']) && in_array($key,['ch_favicon','ch_touch_icon','ch_share_image','ch_default_cover'],true)) return BLOG_URL.'samples/'.$key.'.svg';
     if ($key==='ch_font_mode') return $q['font'] ?? '';
     if ($key==='ch_cdn_memory' && isset($q['remember'])) return '1';
     if ($key==='ch_low_cpu' && isset($q['lowCpu'])) return '1';
@@ -239,8 +242,8 @@ class Database {
         if (strpos($statement,'SELECT filepath,width,height FROM test_attachment ') === 0) {
             static $asked = false;
             $q = $GLOBALS['query'];
-            if ($asked || isset($q['protected']) || (!isset($q['photos']) && !isset($q['cardThumbs'])) ||
-                (!isset($q['dimensions']) && !isset($q['previews']) && !isset($q['responsive']) && !isset($q['cardThumbs'])) ||
+            if ($asked || isset($q['protected']) || (!isset($q['photos']) && !isset($q['cardThumbs']) && !isset($q['header_thumbs'])) ||
+                (!isset($q['dimensions']) && !isset($q['previews']) && !isset($q['responsive']) && !isset($q['cardThumbs']) && !isset($q['header_thumbs'])) ||
                 strpos($statement,'outside')!==false || strpos($statement,'custom')!==false) {
                 throw new Exception('Unexpected attachment lookup');
             }
@@ -574,6 +577,7 @@ if (isset($query['media'])) {
     $fields=$logs[0]['fields'];
 }
 if (isset($query['broken'])) $log_cover=BLOG_URL.'samples/broken.svg';
+if (isset($query['hero'])) $log_cover=BLOG_URL.'content/uploadfile/202612/lake.jpg';
 if ($layoutCase) {
     $log_title=$layoutCase['title'];
     $excerpt_raw=$layoutCase['description'];

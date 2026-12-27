@@ -65,7 +65,11 @@ export function deliveryView(html,preloads) {
     'js/dist/theme-cdn.min.js"></script><?php else: ?>'+theme+'<?php endif; ?>');
   for (const path of ['fonts/main.css','fontawesome-free/css/all.min.css']) {
     const link='<link rel="stylesheet" href="'+prefix+'lib/'+path+'">';
-    const cdnLink='<?php if ($cdn && !$mirror && !$rememberCdn): ?>'+link.replace(/(main|all)(\.min)?\.css/,'cdn$2.css')
+    // A late override of main.css may fetch the local fonts before a slow
+    // origin delivers the loader. Supply only mappings until it chooses a host.
+    const map=path.startsWith('fonts/')?'':link.replace('all.min.css','rules.css');
+    const cdnLink='<?php if ($cdn && ($mirror || $rememberCdn)): ?>'+map+'<noscript>'+link+
+      '</noscript><?php elseif ($cdn): ?>'+link.replace(/(main|all)(\.min)?\.css/,'cdn$2.css')
       .replace('rel=', 'referrerpolicy="no-referrer" rel=')+'<?php else: ?>'+link+'<?php endif; ?>';
     const alternate=path.startsWith('fonts/')?'':'<?php else: ?>'+link.replace('all.min.css','compact.min.css');
     html=once(html,link,'<?php if ($fontMode==="original"): ?>'+cdnLink+alternate+'<?php endif; ?>');
@@ -73,7 +77,8 @@ export function deliveryView(html,preloads) {
   const mode=name=>'<link rel="stylesheet" href="'+prefix+'lib/compact/'+name+'.css">';
   const extra='<?php if ($fontMode==="smart"): ?>'+mode('smart')+'<?php elseif ($fontMode==="minimal"): ?>'+mode('minimal')+'<?php endif; ?>';
   const emlog='<script defer src="'+prefix+'js/emlog.js">';
-  html=once(html,emlog,emlog.replace('defer src','defer <?php if ($lowCpu): ?>data-low-cpu <?php endif; ?>src'));
+  html=once(html,emlog,'<?php if ($isArticle): ?><script defer <?php if ($lowCpu): ?>data-low-cpu <?php endif; ?>src="'+prefix+
+    'js/body.js"></script><?php endif; ?>'+emlog.replace('defer src','defer <?php if ($retryImages): ?>data-retry <?php endif; ?>src'));
   html=once(html,'<?php else: ?>'+theme+'<?php endif; ?>','<?php else: ?>'+theme+'<?php endif; ?>'+extra);
   return once(html,preloads,'<?php if (!$cdn && $fontMode==="original"): ?>'+preloads+'<?php endif; ?>');
 }

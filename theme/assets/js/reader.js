@@ -19,7 +19,8 @@
     },{rootMargin:'0px 0px -1px'});
     for (const target of document.querySelectorAll('.post-navigation, .share-wrapper')) observe.observe(target);
   }
-  const qrURL = new URL('../lib/qr.js',document.currentScript.src);
+  const qrURL = window.chirpyDelivery?.root ? new URL('assets/lib/qr.js',window.chirpyDelivery.root) :
+    new URL('../lib/qr.js',document.currentScript.src);
   const headings = [...content.querySelectorAll('h2,h3,h4,h5,h6')];
   const targetByHash = () => {
     try {
