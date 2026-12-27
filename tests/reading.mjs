@@ -60,21 +60,26 @@ async function settleToc(page) {
   return layout;
 }
 
-// A sticky panel initially painted in the document can retain the original
-// pixel rounding after it sticks. Mount both menus at the top and repaint
-// at the target position, leaving the actual styles untouched at capture.
+// Chromium can reuse text painted before the sticky transition even when
+// visibility was toggled. Rebuild both layout trees at their final position
+// after the transition, then verify we did not change any measured bounds.
 async function stickyToc(page) {
   await settleToc(page);
-  await page.evaluate(async()=>{
-    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  await page.evaluate(()=>scrollTo({top:530,behavior:'instant'}));
+  const sticky=await settleToc(page);
+  assert.equal(sticky.scroll,530);
+  await page.evaluate(()=>{
     const nav=document.querySelector('#toc');
-    const visibility=nav.style.visibility;
-    nav.style.visibility='hidden';
-    scrollTo({top:530,behavior:'instant'});
-    await frame();
-    await frame();
-    nav.style.visibility=visibility;
+    const style=nav.getAttribute('style');
+    try {
+      nav.style.display='none';
+      if (nav.getClientRects().length) throw Error('TOC layout did not reset');
+    } finally {
+      if (style===null) nav.removeAttribute('style');
+      else nav.setAttribute('style',style);
+    }
   });
+  assert.deepEqual(await settleToc(page),sticky,'Sticky TOC geometry changed on repaint');
 }
 
 async function tocReference(page) {

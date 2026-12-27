@@ -145,6 +145,10 @@ try {
   if (process.argv[4]==='viewport') {
     await checkViewport(open,host);
     assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='reading') {
+    phase='reading';
+    await checkReading(open,host,screenshot,compare,reference(root,src));
+    assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='viewer') {
     await checkViewer(open,host,engine);
     assert.deepEqual(errors,[]);
