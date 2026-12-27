@@ -1,3 +1,4 @@
+import {previousAudit} from './baselines.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -20,8 +21,8 @@ export function publish(report,dir) {
     measurements.push([row.mode,row.id,region,...(shot.size||['-','-']),shot.pixels??'-',shot.percent??'-']);
   }
   fs.writeFileSync(dir+'/measurements.tsv',measurements.map(fields=>fields.join('\t')).join('\n')+'\n');
-  if(['1.15.0','1.16.0','1.17.0','1.18.0','1.19.0'].includes(report.version)) {
-    const baseline={'1.19.0':'1.18.0','1.18.0':'1.17.0','1.17.0':'1.16.0','1.16.0':'1.15.0','1.15.0':'1.14.0'}[report.version];
+  const baseline=previousAudit(report.version);
+  if(baseline && report.records.length) {
     const previous=new Map(fs.readFileSync('docs/audit/'+baseline+'.tsv','utf8').trim().split(/\r?\n/).slice(1)
       .map(row=>row.split('\t')).map(parts=>[parts.slice(0,3).join('/'),parts.slice(3)]));
     let same=0;

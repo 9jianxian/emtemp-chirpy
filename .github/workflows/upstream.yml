@@ -2,7 +2,7 @@ name: Check Chirpy upstream
 on:
   push:
     branches: [feat/chirpy-upstream-sync]
-  # GitHub runs cron and manual dispatch only when this file is on the default branch.
+  # The schedule lives on main. Always preview against development, never publish.
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:

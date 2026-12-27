@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {inspect,interact} from './probes.mjs';
 import {publish} from './report.mjs';
+import {createHash} from 'node:crypto';
 
 const views=[
   ['desktop',1440,960,'light'],['mobile',390,844,'light'],
@@ -231,7 +232,8 @@ export async function compare({urls,site,core,version,result}) {
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
   const browser=await chromium.launch({executablePath,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
-  const report={version,upstream:site.lock,core,browser:browser.version(),views,
+  const sha256=createHash('sha256').update(fs.readFileSync('dist/chirpy-emlog.zip')).digest('hex');
+  const report={version,sha256,upstream:site.lock,core,browser:browser.version(),views,
     inputs:[...site.posts,...site.guides].map(({slug,hash})=>({slug,hash})),records:[]};
   try {
     for(const view of views) for(const [id,...paths] of routes(site.posts)) {

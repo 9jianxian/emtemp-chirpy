@@ -1,3 +1,4 @@
+import {lowVersion} from './baselines.mjs';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -124,7 +125,7 @@ async function searchTest({seed,tmp,urls,version}) {
     assert.deepEqual(sample,matches.get(query));
     for(let n=0;n<50 && !fs.existsSync(file);n++) await delay(10);
     const timing=JSON.parse(fs.readFileSync(file));
-    assert.equal(timing.template,name==='previous'?'1.12.0':version);
+    assert.equal(timing.template,name==='previous'?lowVersion:version);
     assert(timing.queries && timing.peak<32*1024*1024 && timing.parts.search>0);
     assert(!timing.parts.links);
     return {i,plugin,query,version:timing.template,queries:timing.queries,rows:timing.rows,
@@ -144,13 +145,13 @@ async function searchTest({seed,tmp,urls,version}) {
         const record=await one(name,query,plugin,i);
         if(i>=0) raw.push(record);
       }
-      for(const build of ['1.12.0',version]) {
+      for(const build of [lowVersion,version]) {
         const batch=raw.filter(r=>r.version===build && r.plugin===plugin && r.query===query);
         const summary={version:build,plugin,query};
         for(const key of ['queries','rows','ms','sqlMs','peak','pageOptions'])
           summary[key]=round(median(batch.map(r=>r[key])));
         summary.optionCalls=batch.filter(r=>r.pageOptions>0).length;
-        assert.equal(summary.optionCalls,plugin && build==='1.12.0'?9:0);
+        assert.equal(summary.optionCalls,plugin && build===lowVersion?9:0);
         rows.push(summary);
         console.log(JSON.stringify(summary));
       }
@@ -165,7 +166,7 @@ export async function lowTest(options) {
   assert(urls.previous);
   const search=await searchTest(options);
   const base='dist/chirpy-low-'+version;
-  const model={version,core,sha:sha('dist/chirpy-emlog.zip'),baseline:sha('.work/stable-1.12.0.zip'),
+  const model={version,core,sha:sha('dist/chirpy-emlog.zip'),baseline:sha('.work/stable-'+lowVersion+'.zip'),
     search,network:[],posts:1000,cpu:4,memoryMiB:32,cdnMbps:20};
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
@@ -177,7 +178,7 @@ export async function lowTest(options) {
       for(const mode of modes) {
         const current=mode!=='previous';
         const root=tmp+'/'+(current?'emlog':'previous')+'/content/templates/chirpy-emlog';
-        model.network.push(await measure(browser,root,current?version:'1.12.0',scene,rate,mode));
+        model.network.push(await measure(browser,root,current?version:lowVersion,scene,rate,mode));
         fs.writeFileSync('.work/partial-low.json',JSON.stringify(model));
       }
       const pair=model.network.filter(row=>row.rate===rate && row.scene===scene);

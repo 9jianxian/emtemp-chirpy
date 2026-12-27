@@ -1,3 +1,4 @@
+import {lowVersion} from './baselines.mjs';
 import {reportPage,table} from './report-page.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -31,7 +32,7 @@ for (const rate of [1,2,3]) for(const scene of Object.keys(label)) {
 }
 const failure=network.find(r=>r.mode==='failure'),local=network.find(r=>r.mode==='local');
 assert(!failure.cdn.bytes && !local.cdn.bytes && failure.valid && local.valid);
-report(base+'.html','低带宽主机的源站流量','对比 1.12.0 本地加载和 '+version+' 默认加速。<strong>源站流量下降，读者仍需下载字体和脚本。</strong> 站点上传的照片、视频和其他插件资源需要单独评估。',
+report(base+'.html','低带宽主机的源站流量','对比 '+lowVersion+' 本地加载和 '+version+' 默认加速。<strong>源站流量下降，读者仍需下载字体和脚本。</strong> 站点上传的照片、视频和其他插件资源需要单独评估。',
   '<h2>首次打开页面 · 字节</h2>'+table(['页面','旧版源站','新版源站','新版 CDN','源站节省'],sizes)+
   '<p>三档的样本内容与字节数相同。1 Mbps 首页选用仅本站时为 '+format(local.origin.bytes)+' 字节，模拟公共请求立即失败后回退为 '+format(failure.origin.bytes)+' 字节。</p>'+
   '<h2>冷启动观察 · 毫秒</h2>'+table(['源站','页面','旧版 LCP','新版 LCP','旧版检查点','新版检查点'],paints)+
@@ -40,7 +41,7 @@ report(base+'.html','低带宽主机的源站流量','对比 1.12.0 本地加载
 const rows=search.rows.map(r=>[r.version,r.plugin?'开':'关',r.query==='长文样本'?20:0,r.queries,r.rows,r.ms,r.sqlMs,
   format(r.peak/1048576),r.optionCalls+'/9']);
 for(const r of search.rows) {
-  assert.equal(r.optionCalls,r.plugin && r.version==='1.12.0'?9:0);
+  assert.equal(r.optionCalls,r.plugin && r.version===lowVersion?9:0);
   assert.equal(r.queries,(r.query==='长文样本'?23:2)+(r.optionCalls?2:0));
 }
 report('dist/chirpy-search-'+version+'.html','实时搜索与模板设置插件','开启 tpl_options 后，公开结果与空结果均减少 <strong>2 次 SQL</strong>。含密码文章时仍读取隐私设置。两版返回的卡片字段及顺序一致。',

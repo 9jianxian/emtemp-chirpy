@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {parse} from 'yaml';
+import {previousAudit} from './audit/baselines.mjs';
+
+const workflow=name=>parse(fs.readFileSync('.github/workflows/'+name+'.yml','utf8'));
+const {permissions,on,jobs}=workflow('build');
+assert.deepEqual(permissions,{contents:'read'});
+assert.deepEqual(on.push.branches,['feat/chirpy-upstream-sync']);
+assert.deepEqual(on.push.tags,['v*']);
+assert.deepEqual(jobs.publish.needs,['package','installer']);
+assert.deepEqual(jobs.publish.permissions,{contents:'write'});
+assert.match(jobs.publish.if,/github.ref_type == 'tag'/);
+assert.match(jobs.publish.if,/9jianxian\/emtemp-chirpy/);
+assert(jobs.publish.steps.every(step=>!step.uses || step.uses.startsWith('actions/download-artifact@')));
+const commands=job=>job.steps.map(step=>step.run||'').join('\n');
+assert.match(commands(jobs.package),/refs\/remotes\/origin\/main/);
+assert.match(commands(jobs.package),/git merge-base --is-ancestor HEAD refs\/remotes\/origin\/feat\/chirpy-upstream-sync/);
+assert.match(commands(jobs.installer),/for name in chirpy-emlog chirpy-emlog-lite/);
+assert.deepEqual(jobs.installer.strategy.matrix.php,['7.4','8.2','8.3']);
+assert.match(commands(jobs.publish),/sha256sum --strict -c SHA256SUMS.txt/);
+assert.match(commands(jobs.publish),/gh release create "\$tag" --verify-tag/);
+assert.doesNotMatch(commands(jobs.publish),/--clobber|gh release delete|npm run build/);
+assert.deepEqual(workflow('upstream').permissions,{contents:'read'});
+assert.equal(previousAudit('1.19.2',['1.19.0-first.tsv','1.18.0.tsv','1.19.0.tsv','1.19.2.tsv','1.20.0.tsv']),'1.19.0');
+assert.equal(previousAudit('1.20.0',['1.9.0.tsv','1.19.2.tsv']),'1.19.2');
+assert.throws(()=>previousAudit('1.19.2',[]));
+console.log('Release workflow and baseline checks passed.');

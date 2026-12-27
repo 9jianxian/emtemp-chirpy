@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/chirpy-upstream-sync
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -10,11 +11,20 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Verify stable tag target
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/feat/chirpy-upstream-sync
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -30,7 +40,7 @@ jobs:
       - run: npm run build
         env:
           CHIRPY_BROWSER: '1'
-      - run: npm run audit:theme
+      - run: npm run release:prepare
       - name: Verify filesystem link isolation on Linux
         run: |
           php tests/catalog.php dist/chirpy-emlog --report > .work/filesystem.json
@@ -45,16 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: chirpy-emlog
-          path: |
-            dist/chirpy-emlog.zip
-            dist/chirpy-emlog-lite.zip
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
-        with:
-          name: chirpy-assets
-          path: |
-            dist/chirpy-assets-*.zip
-            dist/chirpy-assets-*.json
+          path: dist/release/
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
@@ -86,9 +87,48 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: chirpy-emlog
-          path: .work/installer
-      - name: Check extracted installer
+          path: .work/release
+      - name: Check both extracted installers
+        shell: bash
         run: |
-          unzip -q .work/installer/chirpy-emlog.zip -d .work/installer
-          find .work/installer/chirpy-emlog -name '*.php' -print0 | xargs -0 -n1 php -l
-          node tests/smoke.mjs .work/installer/chirpy-emlog
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          root=".work/release/v$version"
+          (cd "$root" && sha256sum --strict -c SHA256SUMS.txt)
+          for name in chirpy-emlog chirpy-emlog-lite; do
+            dest=".work/installer/$name"
+            mkdir -p "$dest"
+            unzip -q "$root/$name.zip" -d "$dest"
+            find "$dest/chirpy-emlog" -name '*.php' -print0 | xargs -0 -n1 php -l
+            node tests/smoke.mjs "$dest/chirpy-emlog"
+          done
+
+  publish:
+    if: github.ref_type == 'tag' && github.repository == '9jianxian/emtemp-chirpy'
+    needs: [package, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency: release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: chirpy-emlog
+          path: release
+      - name: Publish tested files to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          cd "release/$tag"
+          sha256sum --strict -c SHA256SUMS.txt
+          gh release create "$tag" --verify-tag --latest --title "Chirpy for EMLOG $tag" \
+            --notes-file ../notes.md chirpy-emlog.zip chirpy-emlog-lite.zip \
+            "chirpy-assets-${tag#v}.zip" "chirpy-assets-${tag#v}.json" SHA256SUMS.txt

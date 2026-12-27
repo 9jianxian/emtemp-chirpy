@@ -1,3 +1,4 @@
+import {previousAudit} from './baselines.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -13,9 +14,18 @@ const base='.work/audit/', settings=json(base+'settings.json'), cache=json('dist
 const report=json(base+'report/results.json'),lock=json('upstream.lock.json');
 for (const data of [settings,cache,report]) assert.equal(data.version,version);
 assert.equal(settings.sha256,sha);
+assert.equal(report.sha256,sha);
 assert.equal(cache.sha,sha);
 assert.deepEqual(report.upstream,lock);
-assert(report.records.length && report.records.every(r=>!r.jekyll.errors.length && !r.emlog.errors.length));
+assert.equal(report.records.length,118);
+for(const row of report.records) for(const site of [row.jekyll,row.emlog]) {
+  assert(!site.errors.length && !site.repeatPixels && !site.overflow && !site.interactions?.failure && !site.missingImages?.length,row.id);
+}
+const engines=json(base+'pwa-engines.json');
+assert.equal(engines.version,version);
+assert.equal(engines.sha256,sha);
+assert.deepEqual(engines.engines.map(x=>x.engine).sort(),['firefox','webkit']);
+assert(engines.engines.every(x=>x.offline===503));
 const control=JSON.parse(execFileSync('php',['-r','define("EMLOG_ROOT",1);require "dist/chirpy-emlog/options.php";echo json_encode($options);']));
 const labels=control.TplOptionsNavi.values;
 delete control.TplOptionsNavi;
@@ -32,7 +42,7 @@ for(const data of [theme,pwa]) {
   assert.equal(data.sha256,sha);
 }
 file('theme-audit','安装包、PWA 与安全检查','本次检查针对独立测试站和下方摘要对应的 ZIP。未评估生产主机、服务器证书或实际安装的插件。'+
-  '本页汇总可复测项目，人工检查和部署注意事项见仓库 docs/SECURITY-1.19.md。',
+  '本页汇总可复测项目，人工检查和部署注意事项见仓库 docs/SECURITY.md。',
   '<h2>生成文件</h2>'+table(['核对项目','实测'],[
     ['安装包字节',theme.bytes],['安装包文件',theme.files],['PHP 语法及直访保护',theme.phpFiles],
     ['轻量安装包字节',theme.lite.bytes],['共享文件摘要',theme.integrity],
@@ -90,7 +100,8 @@ file('settings-cdn','公共 CDN 配置与故障回退','公开页面默认使用
   '<h2>独立抽测默认公网目录</h2><p>仅核对该轮文件内容，不推断其他供应商、运营商和地区的可用性。</p>'+network);
 
 const rows=f=>read(f).trim().split(/\r?\n/).slice(1).map(s=>s.split('\t'));
-const previous=new Map(rows('docs/audit/1.18.0.tsv').map(r=>[r.slice(0,3).join('/'),r.slice(3)]));
+const baseline=previousAudit(version);
+const previous=new Map(rows('docs/audit/'+baseline+'.tsv').map(r=>[r.slice(0,3).join('/'),r.slice(3)]));
 const measurements=rows(base+'report/measurements.tsv');
 assert.equal(measurements.length,previous.size);
 const delta=[];
@@ -100,7 +111,7 @@ for(const r of measurements) {
   if(r.slice(3).join('/')!==ref.join('/')) delta.push([id,ref[2],r[5],ref[3],r[6]]);
 }
 file('settings-regression','升级兼容与双站回归',report.records.length+' 组页面与视口，'+measurements.length+
-  ' 条区域记录。相较 1.18.0，'+delta.length+' 条测量变化。相同的差异计数不代表每个像素相同。',
+  ' 条区域记录。相较 '+baseline+'，'+delta.length+' 条测量变化。相同的差异计数不代表每个像素相同。',
   '<h2>兼容性</h2><p>旧 CC 开关继续区分授权与不声明。保留完整托管和公共库镜像的旧优先级。两项加载开关同时开启时点击优先。</p>'+
   '<p>缓存及面板 '+cache.total+' 项通过。未覆盖项目为 '+escape(cache.skipped.join('、')||'无')+'。</p>'+
   '<h2>变动记录</h2>'+table(['视口 / 页面 / 区域','旧像素差','新像素差','旧百分比','新百分比'],delta)+

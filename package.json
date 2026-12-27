@@ -7,6 +7,13 @@
     "node": ">=22.14"
   },
   "scripts": {
+    "version:set": "node scripts/release.mjs set",
+    "docs:build": "node scripts/docs.mjs build",
+    "docs:check": "node scripts/docs.mjs check",
+    "verify": "node scripts/verify.mjs",
+    "release:check": "node scripts/release.mjs check",
+    "release:prepare": "node scripts/release.mjs prepare",
+    "release": "node scripts/release.mjs publish",
     "build": "node scripts/build.mjs",
     "sync": "node scripts/build.mjs --sync",
     "watch": "node scripts/watch.mjs",

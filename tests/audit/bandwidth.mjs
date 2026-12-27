@@ -1,3 +1,4 @@
+import {historicalZip, bandwidthVersion} from './baselines.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -7,8 +8,7 @@ import {chromium} from 'playwright';
 import {measure} from './low.mjs';
 
 const sha=data=>createHash('sha256').update(data).digest('hex');
-const previous=fs.readFileSync('.work/stable-1.14.0.zip');
-assert.equal(sha(previous),'9215b44ea06e90cf32e9da3bfcd6d6ea2c5469c9b73d24b51143d9cd48afb978');
+const previous=historicalZip(bandwidthVersion);
 const current=fs.readFileSync('dist/chirpy-emlog.zip');
 const version=JSON.parse(fs.readFileSync('package.json')).version;
 const dir=fs.mkdtempSync(path.resolve('.work','bandwidth-'));
@@ -24,7 +24,7 @@ function install(data,slot,ver) {
   assert(fs.readFileSync(root+'/chirpy-emlog/header.php','utf8').includes('Version: '+ver));
   return root+'/chirpy-emlog';
 }
-const old=install(previous,'old','1.14.0'),now=install(current,'now',version);
+const old=install(previous,'old',bandwidthVersion),now=install(current,'now',version);
 const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
 const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
 report.chromium=browser.version();
@@ -44,7 +44,7 @@ try {
     for (const {rate,scene,profile,modes} of cases) {
       for (const mode of round%2?modes:[...modes].reverse()) {
         const prior=mode==='previous';
-        const row=await measure(browser,prior?old:now,prior?'1.14.0':version,scene,rate,
+        const row=await measure(browser,prior?old:now,prior?bandwidthVersion:version,scene,rate,
           prior?'cdn':mode,profile);
         report.network.push({...row,mode,round});
         fs.writeFileSync('.work/bandwidth-progress.json',JSON.stringify(report));

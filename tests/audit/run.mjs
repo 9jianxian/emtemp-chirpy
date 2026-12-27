@@ -1,3 +1,4 @@
+import {historicalZip, lowVersion, scaleVersion} from './baselines.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -91,10 +92,7 @@ const baseline=scale && process.argv.includes('--baseline');
 const stress=scale && process.argv.includes('--stress');
 if (baseline) {
   // Only execute the locally verified historical installer in the isolated app.
-  const zip=fs.readFileSync(low?'.work/stable-1.12.0.zip':'.work/stable-1.11.0.zip');
-  assert.equal(createHash('sha256').update(zip).digest('hex'),low?
-    'c2bb313f58e163d033987981fb291042b5bc2b8900e8169c008fb8503770ea1d':
-    '99ab49ff3405cf9aa249cada5a85252dbe76b69c36aacd187a09f00326e43fae');
+  const zip=historicalZip(low?lowVersion:scaleVersion);
   extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),tmp+'/previous');
   extract(zip,tmp+'/previous/content/templates');
 }

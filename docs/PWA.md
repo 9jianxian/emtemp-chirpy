@@ -1,4 +1,4 @@
-# 1.18.0 站点应用与离线提示
+# 站点应用与离线提示
 
 在「外观 → 模板 → Chirpy 设置 → PWA 应用 → 安装为应用」选择模式。原站点无需改表、改路由或在网站根目录增加文件。使用 EMLOG 的模板设置插件 `tpl_options` 保存选项。1.17 的模式和短名称沿用旧键，旧版没有这些键时保持关闭。
 
@@ -37,4 +37,4 @@
 
 ## 验证
 
-[部署报告](DEPLOYMENT-1.18.md)记录实测及未覆盖范围。[子目录测试](../tests/worker.mjs)随 `npm test` 和安装包冒烟测试运行。[浏览器专项](../tests/audit/pwa.mjs)需按[审计手册](AUDIT.md)准备临时 EMLOG 环境。
+[历史部署报告](reports/history/1.18.0/DEPLOYMENT-1.18.md)记录实测及未覆盖范围。[子目录测试](../tests/worker.mjs)随 `npm test` 和安装包冒烟测试运行。[浏览器专项](../tests/audit/pwa.mjs)需按[审计手册](AUDIT.md)准备临时 EMLOG 环境。

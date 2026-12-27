@@ -55,7 +55,7 @@ function add(parent,values){
 }
 if(data.load.length){
   $('pressure').hidden=false;
-  $('note').textContent='首次同时发起 '+data.cold.length+' 个首页请求，实际重建标签 '+data.cold.filter(r=>r.parts.links).length+' 次。下表为 1.12.0 两种模式。';
+  $('note').textContent='首次同时发起 '+data.cold.length+' 个首页请求，实际重建标签 '+data.cold.filter(r=>r.parts.links).length+' 次。下表为 '+data.version+' 两种模式。';
   const s=data.sustained;
   $('sustained').textContent=s.seconds.toFixed(1)+' 秒 · '+s.count+' 次请求 · '+s.writes+' 次写入 · '+s.rps.toFixed(2)+' 请求/秒 · P95 '+s.p95.toFixed(1)+' ms';
   for(const [kind,title] of Object.entries({tags:'标签',related:'推荐'})){

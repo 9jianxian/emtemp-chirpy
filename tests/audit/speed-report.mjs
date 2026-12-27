@@ -1,3 +1,4 @@
+import {bandwidthVersion} from './baselines.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -54,7 +55,7 @@ for(const row of network) {
 }
 assert.equal(groups.size,41);
 const pick=(rows,fn,i=1)=>rows.map(fn).sort((a,b)=>a-b)[i];
-const label={home:'首页',post:'文章',diagram:'图表',previous:'1.14.0',cdn:'默认',smart:'低带宽访客',hosted:'完整镜像',cpu:'低性能主机',origin:'低带宽源站',
+const label={home:'首页',post:'文章',diagram:'图表',previous:bandwidthVersion,cdn:'默认',smart:'低带宽访客',hosted:'完整镜像',cpu:'低性能主机',origin:'低带宽源站',
   minimal:'系统字体',local:'仅本站',failure:'阻断',plain:'纯文字',slow:'慢图',sized:'预留尺寸',smartPost:'精简文章'};
 const total=r=>r.origin.bytes+r.cdn.bytes;
 const amount=n=>n.toLocaleString('zh-CN');
@@ -114,7 +115,7 @@ assert(vitals.find(x=>x.cache==='toPost')?.cached>0);
 const cached={cold:'冷访问',warm:'再次访问',toPost:'首页转文章'};
 report('bandwidth','低带宽主机与访客体验',
   '低带宽访客配置使样本首页冷访问总量减少 <strong>'+delta('home')+'%</strong>，普通文章减少 <strong>'+delta('post')+'%</strong>。精简字体由本站传输。若源站出口紧张且 CDN 稳定，优先保留原版字体。',
-  '<h2>源站流量与上版对照</h2>'+table(['1 Mbps','1.14.0 B','默认 B','较上版减少','访客方案 B','镜像 B'],['home','post'].map(scene=>{
+  '<h2>源站流量与历史基准对照</h2>'+table(['1 Mbps',bandwidthVersion+' B','默认 B','较历史基准减少','访客方案 B','镜像 B'],['home','post'].map(scene=>{
     const origin=m=>pick(at(scene,m),r=>r.origin.bytes);
     return [label[scene],amount(origin('previous')),amount(origin('cdn')),(100-100*origin('cdn')/origin('previous')).toFixed(1)+'%',amount(origin('smart')),amount(origin('hosted'))];
   }))+'<h2>41 组条件，每组三轮冷访问</h2><p>Chromium '+model.chromium+'，390 × 844。表中流量为字节，速率为 Mbps，延迟和耗时为毫秒。除末列及最慢 LCP 外均取中位数。每列独立计算。滑动表格查看全部指标。</p>'+
@@ -201,8 +202,14 @@ try {
     }
     return [all,pairs,Object.keys(images).length];
   });
-  assert.deepEqual(count,[270,245,783]);
   const auditData=read('.work/audit/report/results.json');
+  const shots=auditData.records.flatMap(r=>Object.values(r.shots));
+  const pairs=shots.filter(s=>s.pixels!=null).length;
+  assert.equal(shots.length,270);
+  assert(pairs>0);
+  assert.equal(shots.filter(s=>s.diff).length,pairs);
+  const filesInReport=new Set(shots.flatMap(s=>[s.a,s.b,s.diff]).filter(Boolean));
+  assert.deepEqual(count,[shots.length,pairs,filesInReport.size]);
   assert.equal(auditData.version,version);
   assert.equal(auditData.records.length,118);
   for(const r of auditData.records) for(const site of [r.emlog,r.jekyll]) {

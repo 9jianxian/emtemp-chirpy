@@ -2,6 +2,8 @@
 
 [返回项目首页](../README.md) · [协作约束](../AGENTS.md) · [版本记录](../CHANGELOG.md)
 
+正式版位于 `main`，旧版位于 `archive`。开发、审核和发布分别参见[项目架构](development/ARCHITECTURE.md)、[测试层次](development/TESTING.md)和[发布步骤](development/RELEASE.md)。
+
 ## 图片、图表与管理页
 
 - 以 [查看器测试](../tests/viewer.mjs) 复测三种图片模式。完成构建后可用 `node tests/browser.mjs dist/chirpy-emlog chromium viewer` 单测。输出为 `.work/viewer-chromium.json` 与 `.work/screenshots/viewer-*.png`。候选版遵循 CHIRPY_RESULTS。三引擎用例运行真实滚轮、鼠标和键盘输入，只有 Chromium 使用 CDP 模拟两个独立触点。
@@ -54,7 +56,7 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 ## 设置和版权声明
 
 - 先检查 [options.php](../theme/options.php) 的默认值，再核对插件实际生成的控件。插件默认页选项会选第一项，主题使用编号 0 明确表示不绑定。图片控件可能补全站点前缀。开关关闭须存 0。自定义声明应验证文末、页脚、空值、换行、转义和旧 CC 状态。
-- 只在模板管理页加载 [设置脚本](../theme/assets/js/settings.js)。插件异步插入表单并自动提交，切换分组、隐藏字段和关闭弹层都需保留配置。新字段同步更新[清单](SETTINGS.md)和[表单用例](../tests/audit/settings.mjs)。通过 `npm run audit:settings` 验证整表保存、重开及恢复。面板和跨浏览器专项按[复测步骤](AUDIT.md)执行。
+- 只在模板管理页加载 [设置脚本](../theme/assets/js/settings.js)。插件异步插入表单并自动提交，切换分组、隐藏字段和关闭弹层都需保留配置。新字段运行 `npm run docs:build` 更新[清单](CONFIGURATION.md)和[表单用例](../tests/audit/settings.mjs)。通过 `npm run audit:settings` 验证整表保存、重开及恢复。面板和跨浏览器专项按[复测步骤](AUDIT.md)执行。
 - 公开地址模板只替换路径中的一个资源提交，设置预览和运行时读取同一静态资源锁。修改地址或优先级需检查旧版 `cdn`、显式公共、完整镜像、仅本站及错误地址。不要让设置页自动联网。单独联机抽测用 `npm run audit:cdn`。
 
 ## 静态资源与限速复现
@@ -76,7 +78,7 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 1. 运行 `npm run candidate:check`。它比较上游 master 与稳定提交。已验证的相同候选仅在适配源码、测试、清单和锁文件一致，且 ZIP 校验通过时复用。没有新提交时可用 `npm run candidate -- <完整提交号>` 指定版本演练。
 2. 在 [候选报告](../scripts/upstream.mjs) 输出的独立目录中核对 `report.json` 和 `report.md`。文件分类来自两个 Git 树的实际路径差异，删除与新增均计入。静态资源子模块记录新旧提交。分类仅提示优先检查的位置，不能证明运行时兼容性。
 3. 验证失败时查看报告中的阶段与命令行日志。失败目录不作为已验证缓存，`latest.json` 仅索引上次通过的候选。成功时核对 ZIP 的 SHA-256、候选锁文件、`screenshots/` 和 `performance.json`。需要应用时固定到报告中的完整提交，运行 `npm run sync -- <提交号>` 后再进行双站审计。
-4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [只读检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。工作流中预留的每日 UTC 03:17 计划和手动触发受默认分支限制，当前不在 `main` 安装工作流。
+4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [只读检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。默认分支 main 已配置每日 UTC 03:17 计划与手动触发，预演始终使用开发分支。
 
 在候选目录下查看 `comparison.md` 与 `comparison.json`。`stable/` 保存本次从根锁文件重建的稳定版，候选目录根部保存目标版本。两个构建都使用当前适配代码。先查看有变化的条目，再点开四幅原图核对。两侧都变时还要看版内偏差和上游文件范围。主题发布版本之间的比较另用解压包和专项测试。稳定构建或候选验证失败时先看 `report.json` 的阶段，截图数与最后一张图也会在构建工作流的失败通知中显示。
 
@@ -115,7 +117,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 - [缓存实现](../theme/catalog.php)使用 `content/cache/chirpy12-站点标识/`。仅在已启用的请求中初始化。独立目录建议预先建在站点根目录外，在 EMLOG 配置定义 `CHIRPY_CACHE_DIR` 为规范绝对路径。PHP 进程须能创建文件、加锁、重命名和清理。父目录不能允许所有人写入，站点子目录权限为 0700，数据文件为 0600。Windows 上另核对 ACL。
 - 原生设置插件内先启用「显示缓存管理入口」，再从后台「数据」进入 [Chirpy 缓存](../theme/cache_admin.php)。面板不执行任意路径或回调。只允许管理员带当前会话的 POST 令牌执行预热、清理、读写自检与状态导出。自检会建私有目录并写入、核对、删除一份随机试写文件。导出仅列白名单字段。锁忙时稍后重试，出现待刷新提示时执行预热，并检查目录私有权限和文件锁。预热推荐只算最近三篇无密码公开文章的候选编号。空推荐最多缓存 60 秒。按类清理会轮换该类版本，清理无效项保留尚有效的文件。
 - 目录不可用、密钥太短、锁超时、记录签名或结构错误时按实时路径处理。检查磁盘配额、PHP 日志、站点密钥、路径规范化和 Web 访问限制。1.11 的 `chirpy11-*.php` 留给旧版本，回滚前刷新旧版缓存版本号。关闭期间修改文章后，重新启用前也要更新「手动刷新缓存」。
-- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-1.19.0.html` 的未测项目及包摘要。具体边界见[缓存审计](CACHE-SECURITY.md)。
+- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-<主题版本>.html` 的未测项目及包摘要。具体边界见[缓存审计](reports/history/1.13.0/CACHE-SECURITY.md)。
 - [编辑钩子](../theme/plugins.php)监听保存、删除、审核及后台批量处理。缓存键还包含站点、表前缀、人工版本号和核心缓存文件状态。外部导入程序在成功提交且主题已加载的情况下可调用 `chirpy_expire_catalog()`。未触发钩子的直接写库不能保证立即生效。多节点部署须共享可锁定的缓存目录，或关闭缓存。只缓存公开标签统计和推荐编号。
 - [归档](../theme/timeline.php)按 PHP 当前时区计算起止时间，排序先日期后文章编号。`ch_year` 和 `ch_part` 仅在按年模式生效。空年份返回相邻年份和空状态。完整模式仍由上游时间线布局渲染。筛选脚本只出现在启用筛选的非空标签索引。
 - 执行 `npm test`，核对缓存过期、损坏、并发写入期间失效、目录不可用、保护文章、关闭功能时的资源及链接。再执行 `npm run audit:compare -- --browsing-only` 和 `npm run audit:compare -- --comments-only` 核对真实后台选项、翻页、原生审核、锚点和回复。压测入口与临时库说明见[审计手册](AUDIT.md)。
@@ -224,12 +226,12 @@ npm run audit:compare -- --browsing-only
 
 ## 验收与回滚
 
-- 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
+- 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果按版本写入[报告目录](reports/README.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
 - `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 257 组截图（122 组本地、36 组模拟 CDN、45 组智能精简、54 组完整静态镜像）。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。
-- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和三个产物 `chirpy-emlog`、`chirpy-assets`、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载同一个安装包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
+- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`（发布候选、静态资源、说明及摘要）、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载并核对同一批完整包和轻量包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
 
 ## 性能优化与恢复
 

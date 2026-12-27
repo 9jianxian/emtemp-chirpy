@@ -4,11 +4,13 @@
 
 ## 选择验证方式
 
+按下方说明准备独立环境。[当前报告和历史记录](reports/README.md)按版保存。完整发布前执行 `npm run verify`，单项排查按表格选择。输出名中的 `<主题版本>` 从 package.json 读取。[对照版本](../tests/audit/baselines.mjs)取 docs/audit 中较早的最近一份正式 TSV，专项基准包单独固定。
+
 | 目的 | 命令 | 得到什么 |
 | --- | --- | --- |
-| 复查交付包 | `npm run audit:theme` | 核对两个安装包与静态 ZIP，验证 PHP 直访保护、入口、包含路径、资源及摘要，见[模板审查](SECURITY-1.19.md) |
+| 复查交付包 | `npm run audit:theme` | 核对两个安装包与静态 ZIP，验证 PHP 直访保护、入口、包含路径、资源及摘要，见[模板审查](reports/history/1.19.0/SECURITY-1.19.md) |
 | 复查安装和离线功能 | `npm run audit:pwa` | 临时 EMLOG 开发模式、四个核心挂载点、Chrome 安装清单、离线、更新与停用，见[PWA](PWA.md) |
-| 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共享样式的 122 组组件对比 |
+| 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共 257 组组件对比（含本地 122 组） |
 | 复查移动交互 | `npm run test:engines` | 使用已安装的 Firefox 和 WebKit 检查目录跳转、菜单、边栏、搜索、灯箱和视口切换，见[维护手册](MAINTENANCE.md) |
 | 对比两个独立构建 | `npm run audit` | 真实 Jekyll 静态站与真实 EMLOG 动态站的页面、局部截图、交互和结构数据 |
 | 重试测量 | `npm run audit:compare` | 重用已编译站点与现有安装包，重新创建临时数据库及浏览器上下文 |
@@ -25,15 +27,15 @@
 
 1.10.0 增加[图文阅读原版输入](../tests/audit/gallery-jekyll.md)和[移植版输入](../tests/audit/gallery-emlog.md)。这组使用各端支持的尺寸写法，测试横图、竖图、长图、图注和图后标题。两边独立渲染。保留原有 Typography 原文用例，不移除原版专属属性。`growth` 记录滚动加载前后的文档高度变化。CLS 与 LCP 另用 `npm run test:perf` 测量。
 
-完成一次 `npm run audit` 后可运行 `npm run audit:scale`。需要对照 1.11.0 及验证升级、回滚时，按[专项报告](PERFORMANCE.md)准备已核验的旧包，运行 `npm run audit:scale -- --baseline`。两个包在同一临时数据库上交替访问，各有独立的模板目录、PHP 服务进程和站点缓存。
+完成一次 `npm run audit` 后可运行 `npm run audit:scale`。需要对照 1.11.0 及验证升级、回滚时，按[专项报告](reports/history/1.12.0/PERFORMANCE.md)准备已核验的旧包，运行 `npm run audit:scale -- --baseline`。两个包在同一临时数据库上交替访问，各有独立的模板目录、PHP 服务进程和站点缓存。
 
 1.12.0 的 `npm run audit:scale -- --baseline --stress` 增加五万、十万篇，另启 31 个 PHP 进程并共用同一站点缓存。逐进程记录请求起止、查询类型和耗时，独立请求采集查询计划。默认与加速模式分别验证正文、推荐、搜索和标签。完整归档与每页 100 篇的加速归档分开核对。运行前确保有足够内存供多进程和 Chrome 加载完整归档，避免同时运行其他性能测试。`npm run audit:scale -- --longforms-only` 可在小型临时库快速复查长文、代码块和附件批量取数。
 
-本轮分档为 1、4、8、16 和 32 个并行进程。每档轮换热点、分散文章和四种搜索词。另做 30 秒八进程混合读写，四次更新同一篇合成文章，并在每轮读回核对。完成后运行 `npm run audit:scale:check`，检查分位数、每档分布、浏览器输出和窄屏离线表格。
+压力分档为 1、4、8、16 和 32 个并行进程。每档轮换热点、分散文章和四种搜索词。另做 30 秒八进程混合读写，四次更新同一篇合成文章，并在每轮读回核对。完成后运行 `npm run audit:scale:check`，检查分位数、每档分布、浏览器输出和窄屏离线表格。
 
-`npm run audit:cache` 要求已经构建 ZIP 且准备好双站样本。独立站只在该专项启用三种合成用户身份和隔离的面板路由。测试使用 EMLOG 登录、会话和令牌接口，检查拒绝路径、预热命中、自检、导出白名单、清理和权限变化。另用一次性目录验证失效、主进程清理与重建进程竞争、进程中止恢复。保留 `dist/chirpy-cache-1.13.0.json`、同名 HTML 和 `.work/audit/cache-*.png`。报告不包含凭据。详见[缓存专项](CACHE-SECURITY.md)。
+`npm run audit:cache` 要求已经构建 ZIP 且准备好双站样本。独立站只在该专项启用三种合成用户身份和隔离的面板路由。测试使用 EMLOG 登录、会话和令牌接口，检查拒绝路径、预热命中、自检、导出白名单、清理和权限变化。另用一次性目录验证失效、主进程清理与重建进程竞争、进程中止恢复。保留 `dist/chirpy-cache-<主题版本>.json`、同名 HTML 和 `.work/audit/cache-*.png`。报告不包含凭据。详见[缓存专项](reports/history/1.13.0/CACHE-SECURITY.md)。
 
-本轮另测图文和组件手册的主栏截图、文章标签和许可声明。`end` 记录评论区、页脚与文末容器的实际布局框，一侧缺少的区域保留为空。分别查看主栏与整页的差异，避免将原生评论产生的高度归入正文样式。
+另测图文和组件手册的主栏截图、文章标签和许可声明。`end` 记录评论区、页脚与文末容器的实际布局框，一侧缺少的区域保留为空。分别查看主栏与整页的差异，避免将原生评论产生的高度归入正文样式。
 
 已验证 Windows x64、Node 24、Git、PHP 8.1 CLI、MySQL Community Server 8.0.31、Ruby 3.4.10、Bundler 2.6.9 和 Chrome。PHP 除[网站所需扩展](../README.md)外还需要 mysqli。Ruby 和 MySQL 服务端程序只用于开发审计。
 
@@ -49,7 +51,7 @@ npm run audit
 
 缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
 
-## 1.19.0 安装包与 PWA
+## 安装包与 PWA
 
 使用 `npm run audit:pwa:engines` 在 Firefox 和 WebKit 验证注册与断网回退。测试会短暂停止自己创建的 PHP 进程，保留数据库并在同一端口重启。结果见 `.work/audit/pwa-engines.json`。站点检查的身份、令牌、脱敏导出、临时文件变动和浏览器管理操作由 `npm run audit:pwa` 验证。
 
@@ -57,13 +59,13 @@ npm run audit
 
 按上文完成本机准备后执行 `npm run audit:pwa`。测试进程启用临时站的开发模式，用测试插件观察挂载点。先验证空配置，再在临时库切换模式。检查浏览器实际解析的清单，模拟安装事件，断网访问、重试、更新及注销。在临时主题副本中修改版本标记模拟新版，结束后恢复。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
 
-## 1.19.0 查看器与后台融合
+## 查看器与后台融合
 
-`npm test` 和 `npm run test:engines` 记录三引擎滚轮焦点、图表归位与图片模式。Chromium 另测多点触控、全屏和图表下载。见[查看器专项](VIEWER-1.19.md)。交互弹层与后台单独检查，不将其计入同版 257 组组件像素对比。完整安装包内的 GLightbox 继续用于原版模式。性能用例在相同文章下对比增强、原版与关闭模式。
+`npm test` 和 `npm run test:engines` 记录三引擎滚轮焦点、图表归位与图片模式。Chromium 另测多点触控、全屏和图表下载。见[查看器专项](reports/history/1.19.0/VIEWER-1.19.md)。交互弹层与后台单独检查，不将其计入同版 257 组组件像素对比。完整安装包内的 GLightbox 继续用于原版模式。性能用例在相同文章下对比增强、原版与关闭模式。
 
-[后台专项](ADMIN-1.19.md)使用独立站点和临时身份，保留 EMLOG 原始页头、页脚、侧栏、样式与脚本。测试路由只为受控管理员请求提供必要静态文件，复现原生工作目录。权限和导出边界见[安全与回归](SECURITY-1.19.md)。
+[后台专项](reports/history/1.19.0/ADMIN-1.19.md)使用独立站点和临时身份，保留 EMLOG 原始页头、页脚、侧栏、样式与脚本。测试路由只为受控管理员请求提供必要静态文件，复现原生工作目录。权限和导出边界见[安全与回归](reports/history/1.19.0/SECURITY-1.19.md)。
 
-## 1.19.0 设置与升级审计
+## 设置与升级审计
 
 使用独立测试库，勿指向现有站点。首次运行先完成上方准备。每一步成功后再执行下一步。
 
@@ -83,11 +85,11 @@ npm run audit:cdn
 npm run audit:settings:reports
 ```
 
-[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只在临时库启用核心离线模式。除模板入口和指定插件表单外，携带测试标识的管理员可用 GET 巡检 15 个固定页面，覆盖控制台错误、资源状态和主题面板资源隔离。模板页分别测试直接进入、预加载后进入、关闭后重开。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 97 项核对，变更数量前先复核旧字段及其迁移方式。
+[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只在临时库启用核心离线模式。除模板入口和指定插件表单外，携带测试标识的管理员可用 GET 巡检 15 个固定页面，覆盖控制台错误、资源状态和主题面板资源隔离。模板页分别测试直接进入、预加载后进入、关闭后重开。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本版按 97 项核对，变更数量前先复核旧字段及其迁移方式。
 
-[离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-1.19.0.html`、`dist/chirpy-settings-1.19.0.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-1.19.0.json`。自定义地址实测见[公共 CDN](CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
+[离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-<主题版本>.html`、`dist/chirpy-settings-<主题版本>.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-<主题版本>.json`。自定义地址实测见[公共 CDN](reports/history/1.16.0/CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
 
-## 1.15.0 四份离线报告
+## 以 1.14.0 为基准的带宽与资源报告
 
 先按本机准备步骤安装依赖和独立站。保留发布时的 1.14.0 安装包为 `.work/stable-1.14.0.zip`，SHA-256 应为 `9215b44ea06e90cf32e9da3bfcd6d6ea2c5469c9b73d24b51143d9cd48afb978`。核对来源与构建环境后使用，不可用当前包代替。按顺序执行以下命令。
 
@@ -102,12 +104,12 @@ npm run audit:bandwidth
 npm run audit:reports
 ```
 
-- 若要加入真实 jsDelivr 文件比对，在生成报告前单独运行 `npm run audit:cdn`。该命令用 curl 下载清单中的 18 个公开文件并核对内容。离线复现时不要留用上次的 `.work/cdn115.json`。三种浏览器的故障测试全部拦截请求，不需要镜像账号。
+- 若要加入真实 jsDelivr 文件比对，在生成报告前单独运行 `npm run audit:cdn`。该命令用 curl 下载清单中的 18 个公开文件并核对内容。离线复现时不要留用上次的 `.work/cdn-<主题版本>.json`。三种浏览器的故障测试全部拦截请求，不需要镜像账号。
 - [限速脚本](../tests/audit/bandwidth.mjs)使用独立解压目录，比较同一内容的两个版本。每组三次，第二轮交换顺序。报告中冷访问模拟文本 gzip、每个来源的串行带宽预算和可选的共享下行。访客基线 3 Mbps、100 ms、浏览器 CPU 放慢 4 倍和 PHP 32 MiB，单独改变访客下行、延迟、CPU 或 PHP 限额。另测完整镜像及各方案。PHP 32、64 MiB 为上限，CPU 放慢只作用于浏览器。另用本机 HTTP 服务器测真实缓存，避免路由拦截禁用缓存。
-- [报告脚本](../tests/audit/speed-report.mjs)检查安装包与静态包摘要、123 次限速样本、15 次 HTTP 访问、三种引擎及面板测试，核对 36 组相同页面在两种字体模式下的原始尺寸。另验证双站查看器 270 个区域、245 组叠图与差异按钮、783 张内嵌 PNG，输出 `dist/chirpy-reports-1.15.0.zip`，包含四份 HTML、三份 JSON 和一份 TSV。报告 ZIP 只供阅读。
-- [双站审计](COMPATIBILITY.md)、[低带宽主机](BANDWIDTH.md)、[CDN](CDN.md)和[前端资源](RESOURCES.md)记录本次结论。修改模板设置或列表时追加 `npm run audit:compare -- --browsing-only`。沿用以下 1.12.0 基线另测 SQL 与搜索，结果单独保留。
+- [报告脚本](../tests/audit/speed-report.mjs)检查安装包与静态包摘要、123 次限速样本、15 次 HTTP 访问、三种引擎及面板测试，核对 36 组相同页面在两种字体模式下的原始尺寸。另验证双站查看器 270 个区域、按实际可比区域核对叠图、差异按钮与内嵌 PNG 总数，输出 `dist/chirpy-reports-<主题版本>.zip`，包含四份 HTML、三份 JSON 和一份 TSV。报告 ZIP 只供阅读。
+- [双站审计](reports/history/1.19.0/COMPATIBILITY.md)、[低带宽主机](reports/history/1.15.0/BANDWIDTH.md)、[CDN](reports/history/1.15.0/CDN.md)和[前端资源](reports/history/1.15.0/RESOURCES.md)记录历史结论。修改模板设置或列表时追加 `npm run audit:compare -- --browsing-only`。沿用以下 1.12.0 基线另测 SQL 与搜索，结果单独保留。
 
-## 1.13.0 低带宽与实时搜索
+## 以 1.12.0 为基准的低带宽与实时搜索
 
 先按上文准备独立 MySQL、EMLOG、Chromium 和双站样本，运行 `npm run build`。保留从 [1.12.0 源码](https://github.com/9jianxian/emtemp-chirpy/tree/2858907d665d8b03ab476c70f04dd5433c090711) 构建的旧安装包，复制到 `.work/stable-1.12.0.zip`。对照包 SHA-256 为 `c2bb313f58e163d033987981fb291042b5bc2b8900e8169c008fb8503770ea1d`。哈希不匹配时先查构建环境和文件差异，测试拒绝加载未知的旧 PHP 代码。
 
@@ -116,9 +118,9 @@ npm run audit:low
 npm run audit:low:check
 ```
 
-第一条命令在临时站部署两版，使用 1,000 篇合成文章和 32 MiB PHP 限额。分开测量关闭插件、只开启 tpl_options 的公开与空搜索。按版本交替，每组计时九次。随后在浏览器拦截全部流量，首页、普通文章、仅图表的独立页面分别模拟 1、2、3 Mbps 源站。另测 1 Mbps 仅本站、失败回退和延迟加载。模拟 CDN 使用包内锁定文件。详情见[限速方法](LOW-BANDWIDTH.md)和[搜索结果](SEARCH.md)。
+第一条命令在临时站部署两版，使用 1,000 篇合成文章和 32 MiB PHP 限额。分开测量关闭插件、只开启 tpl_options 的公开与空搜索。按版本交替，每组计时九次。随后在浏览器拦截全部流量，首页、普通文章、仅图表的独立页面分别模拟 1、2、3 Mbps 源站。另测 1 Mbps 仅本站、失败回退和延迟加载。模拟 CDN 使用包内锁定文件。详情见[限速方法](reports/history/1.13.0/LOW-BANDWIDTH.md)和[搜索结果](reports/history/1.13.0/SEARCH.md)。
 
-第二条命令对照当前安装包摘要、查询计数、样本数量和流量，输出 `dist/chirpy-low-1.13.0.html`、`dist/chirpy-search-1.13.0.html`，并在 320、1440 px 检查离线表格。保存 `dist/chirpy-low-1.13.0.json` 作为两份报告共同的原始记录。此次不执行扩容和混合压力测试。双站对照在临时路由中锁定本地模式以排除外部网络变量，默认 CDN 的 36 组外观对照随 `npm test` 单独验证。
+第二条命令对照当前安装包摘要、查询计数、样本数量和流量，输出 `dist/chirpy-low-<主题版本>.html`、`dist/chirpy-search-<主题版本>.html`，并在 320、1440 px 检查离线表格。保存 `dist/chirpy-low-<主题版本>.json` 作为两份报告共同的原始记录。此次不执行扩容和混合压力测试。双站对照在临时路由中锁定本地模式以排除外部网络变量，默认 CDN 的 36 组外观对照随 `npm test` 单独验证。
 
 ## 隔离方式
 

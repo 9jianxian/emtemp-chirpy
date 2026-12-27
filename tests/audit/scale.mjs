@@ -1,3 +1,4 @@
+import {scaleVersion} from './baselines.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -87,7 +88,7 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
     assert.doesNotMatch(text,/Fatal error|Warning:|Notice:|Deprecated:/);
     for(let i=0;i<50 && !fs.existsSync(marker);i++) await delay(10);
     const timing=JSON.parse(fs.readFileSync(marker,'utf8'));
-    assert.equal(timing.template,which==='previous'&&!upgraded?'1.11.0':version);
+    assert.equal(timing.template,which==='previous'&&!upgraded?scaleVersion:version);
     assert(timing.queries>0 && timing.rows>0 && timing.sqlMs>0 && timing.peak>0);
     const main=route==='search'?JSON.parse(text).data:text.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert(main,which+' '+route+' '+text.slice(0,110));
@@ -175,11 +176,11 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
       for (let i=-1;i<7;i++) {
         for (const name of (i%2?[...names].reverse():names)) {
           const sample=await request(name,posts,route);
-          if (i>=0) records.push({version:name==='previous'?'1.11.0':version,posts,route,i,...sample});
+          if (i>=0) records.push({version:name==='previous'?scaleVersion:version,posts,route,i,...sample});
         }
       }
       for(const name of names) {
-        const build=name==='previous'?'1.11.0':version;
+        const build=name==='previous'?scaleVersion:version;
         const rows=records.filter(r=>r.posts===posts&&r.version===build&&r.route===route);
         assert.equal(rows.length,7);
         const stats=Object.fromEntries(fields.map(k=>[k,+median(rows.map(r=>r[k])).toFixed(3)]));
@@ -212,7 +213,7 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
     console.log('Template upgrade and rollback kept all five routes intact.');
   }
   const name='dist/chirpy-scale-'+version;
-  const payload={core,node:process.version,records,summary,populations,plans,load,cold,browser};
+  const payload={version,core,node:process.version,records,summary,populations,plans,load,cold,browser};
   if (stress) {
     const run=(route,options)=>request('emlog',max,route,false,options);
     for (const route of Object.keys(routes)) await run(route,{plan:true});
