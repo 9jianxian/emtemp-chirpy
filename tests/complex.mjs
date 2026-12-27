@@ -73,10 +73,15 @@ export async function checkEmbeds(open,host) {
     assert(Math.abs(w/h-ratio)<.02 && cls==='embed-video' && sandbox,JSON.stringify(frames));
   }
   assert.equal(frames[2][2],'');
+  const ids=()=>page.locator('main .mermaid > svg').evaluateAll(nodes=>nodes.map(svg=>svg.id));
+  const original=await ids();
+  assert.equal(original.length,2);
   const button=page.getByRole('button',{name:'放大图表',exact:true}).first();
   await button.tap();
-  const dialog=page.locator('#ch-diagram[open]');
-  await dialog.waitFor();
+  const dialog=page.locator('#ch-diagram');
+  await page.locator('#ch-diagram[open] svg').waitFor();
+  assert.equal(await dialog.locator('svg').first().getAttribute('id'),original[0]);
+  assert.deepEqual(await ids(),original.slice(1));
   await dialog.getByRole('button',{name:'放大',exact:true}).tap();
   assert.equal(await dialog.locator('output').innerText(),'125%');
   await page.keyboard.press('-');
@@ -84,9 +89,12 @@ export async function checkEmbeds(open,host) {
   await page.setViewportSize({width:844,height:390});
   await fit(page);
   await page.keyboard.press('Escape');
+  // The browser clears [open] before dispatching close. Only the handler
+  // moves the SVG back to its original position and removes the dialog.
   await dialog.waitFor({state:'detached'});
   assert(await button.evaluate(el=>document.activeElement===el));
   assert.equal(await page.locator('main .mermaid svg').count(),2);
+  assert.deepEqual(await ids(),original);
   await page.close();
 }
 
@@ -147,6 +155,8 @@ export async function checkComplex(open,host,screenshot,compare,src) {
   await page.locator('.ch-diagram-trigger').first().click();
   await screenshot(page,'complex-diagram-dark');
   await page.locator('#ch-diagram [aria-label="关闭图表"]').click();
+  await page.locator('#ch-diagram').waitFor({state:'detached'});
+  assert.equal(await page.locator('main .mermaid > svg').count(),2);
   await page.setViewportSize({width:320,height:640});
   await fit(page);
   const math=page.locator('mjx-container[display="true"]');
