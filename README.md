@@ -10,9 +10,9 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 1.19.2** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
+**Chirpy for EMLOG 1.20.0** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
 
-[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v1.19.2/chirpy-assets-1.19.2.zip)
+[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v1.20.0/chirpy-assets-1.20.0.zip)
 <!-- /release -->
 
 **第一次安装请选择完整版。** GitHub 的 Code → Download ZIP 和 Release 中的 Source code 都是项目源码。静态资源包只供自有 CDN 使用。
@@ -29,6 +29,10 @@
 4. 匿名公开页面默认使用 jsDelivr，并提供本站回退。内网站点或希望避免公共库请求的站点，请选择「CDN 与资源 → 公共资源 → 仅本站」。详见[资源加载说明](docs/CDN.md)。
 
 从旧版升级请先备份，完整替换模板目录并刷新缓存。开启独立托管时同步部署同版资源。安装目录为 `chirpy-emlog`，与早期独立移植版分开，旧版专属配置不会自动迁移。
+
+从 1.20.0 起，启用或升级模板时会在「外观 → 导航」补齐分类、标签和归档。手工覆盖旧版后，请以管理员身份打开一次模板或导航管理页。前台默认使用 Chirpy 原版导航。切换到「EMLOG 导航」后可拖动排序。详见[导航清理说明](docs/INSTALL.md)。
+
+「设置 → 基础信息 → 首页底部信息」中的 HTML 显示在署名下方，原有插件钩子位置不变。[查看页脚示例](docs/FEATURES.md)
 
 ## 阅读与管理
 
@@ -48,6 +52,8 @@
 - [构建](docs/development/BUILD.md) · [上游同步](docs/development/UPSTREAM.md) · [测试](docs/AUDIT.md) · [正式发布](docs/development/RELEASE.md) · [维护](docs/MAINTENANCE.md)
 
 `main` 展示稳定版，`feat/chirpy-upstream-sync` 用于开发。之前的手动移植版保存在 [archive 分支](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。
+
+[上游检查](https://github.com/9jianxian/emtemp-chirpy/actions/workflows/upstream.yml)每天对照开发分支的锁文件。正式版与普通提交在 [Issues](https://github.com/9jianxian/emtemp-chirpy/issues) 分开提示。预演通过后生成草稿 PR，维护者确认后再合并，正式发布独立进行。详见[订阅与审核方法](docs/development/UPSTREAM.md)。
 
 ## 致谢与许可
 

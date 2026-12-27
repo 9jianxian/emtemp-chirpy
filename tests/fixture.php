@@ -46,6 +46,14 @@ class Option {
             'search'=>'搜索','custom_text'=>'自定义组件'];
     }
     public static function get($key) {
+        if ($key === 'footer_info' && isset($GLOBALS['query']['footerPlan'])) {
+            return <<<'HTML'
+<a href="https://beian.miit.gov.cn/" target="_blank">桂ICP备12345678号-1</a>
+<span> | </span>
+<img src="/blog/samples/icon.svg" alt="备案图标" height="15">
+<a href="https://beian.mps.gov.cn/" rel="noreferrer" target="_blank">桂公网安备40000000000036</a>
+HTML;
+        }
         if ($key === 'footer_info' && isset($GLOBALS['query']['footerIcons'])) {
             return <<<'HTML'
 <a href="/blog/">备案信息</a> <span> | </span>

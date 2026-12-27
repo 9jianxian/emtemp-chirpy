@@ -32,7 +32,7 @@ for (const [name,bytes] of Object.entries(light)) assert.equal(hash(bytes),hash(
 const integrity=JSON.parse(read('views/integrity.json'));
 assert.deepEqual(Object.keys(integrity).sort(),names.filter(n=>!omitted.includes(n)&&n!=='views/integrity.json').sort());
 for (const [file,digest] of Object.entries(integrity)) assert.equal(hash(buf(file)),digest,file);
-for (const key of ['header','footer','echo_log','log_list','page','module','side','404','pw','user','plugins','options']) {
+for (const key of ['header','footer','install_prompt','callback','echo_log','log_list','page','module','side','404','pw','user','plugins','options']) {
   assert(names.includes(key+'.php'),key);
 }
 const header=read('header.php');
@@ -85,6 +85,8 @@ for (const name of views) {
   const html=read(name);
   once(html,"doAction('index_head')");
   once(html,"doAction('index_footer')");
+  once(html,"View::getView('footer')");
+  assert.match(html,/<footer\b[^>]*>[\s\S]*?View::getView\('footer'\)[^<]*<\/footer>[\s\S]*?View::getView\('install_prompt'\)[\s\S]*?doAction\('index_footer'\)[\s\S]*?<\/body>/,name);
   once(html,'?chirpy_pwa=manifest');
   once(html,'data-ch-pwa=');
   const direct=html.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,'');

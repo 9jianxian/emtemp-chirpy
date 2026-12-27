@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {parse} from 'yaml';
 import {previousAudit} from './audit/baselines.mjs';
+import './upstream-review.mjs';
 
 const workflow=name=>parse(fs.readFileSync('.github/workflows/'+name+'.yml','utf8'));
 const {permissions,on,jobs}=workflow('build');

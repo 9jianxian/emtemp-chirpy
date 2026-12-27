@@ -5,6 +5,19 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
+// No database or Storage classes are loaded here. Any attempted access fails.
+for (const [role,login] of [['visitor',0],['writer',1],['editor',1],['admin',0]]) {
+  execFileSync('php',['-r',`define('EMLOG_ROOT',getcwd());
+    define('ROLE',$argv[2]);define('ISLOGIN',(bool)$argv[3]);
+    require $argv[1].'/callback.php';
+    callback_init();callback_up();callback_rm();ChirpyMenuRegistration::reconcile(false,true);`,
+    root,role,String(login)]);
+}
+const footerPage=page('pwa=1&footerPlan=1');
+assert.match(footerPage,/<footer\b[\s\S]*?class="ch-site-notes"[\s\S]*?桂公网安备[\s\S]*?<\/footer>\s*<div id="ch-install"[\s\S]*?hook-index_footer/);
+for (const marker of ['class="ch-site-notes"','id="ch-install"','hook-index_footer'])
+  assert.equal(footerPage.split(marker).length,2,marker);
+assert.doesNotMatch(page(''),/ch-site-notes/);
 const hosted='delivery&hosted=https://static.example.org/b/';
 const native=page('post=2&photos&native&dimensions&steady');
 assert.match(native,/<img [^>]*width="1200" height="630"[^>]*alt="HTML"/);

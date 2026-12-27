@@ -88,7 +88,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     assert.equal((await admin.request.post(origin+'/sample-user',{headers:{'X-Audit-Key':key},form:{sample:0}})).status(),204);
     await inspectAdminPages(admin,origin,key,check);
     await admin.goto(origin+'/?post=303');
-    const badge=admin.locator('.ch-site-notes img[alt="备案图标"]');
+    const badge=admin.locator('footer > .ch-site-notes img[alt="备案图标"]');
     await badge.evaluate(img=>img.decode());
     check('页脚使用 EMLOG 保存的 HTML，96 像素图标显示为 5 像素',
       await badge.evaluate(img=>img.naturalHeight===96 && img.height===5 && img.width===5));
@@ -293,7 +293,12 @@ export async function verifySettings(origin,key,seed,app,version) {
     await change(()=>form.locator('#ch_links .ch-row button').click());
     await load();
     check('移除最后一条社交链接后自动保存空值',(await values()).ch_links==='');
+    assert.equal((await values()).ch_navigation,'1');
+    const menu=(await html()).match(/<ul class="nav ch-menu">[\s\S]*?<\/nav>/)?.[0]||'';
+    check('EMLOG 导航显示补齐的分类和已有标签，保留隐藏归档',
+      menu.includes('?chirpy=categories') && menu.includes('?chirpy=tags') && !menu.includes('?chirpy=archives'));
     await choose('navigation','0');
+    check('关闭导航扩展后仍使用 Chirpy 原版',!(await html()).includes('class="nav ch-menu"'));
     seed('hide-about');
     check('绑定页隐藏后回到主题简介',(await html()).includes('?chirpy=about'));
     assert.deepEqual(errors,[]);

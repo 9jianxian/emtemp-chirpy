@@ -77,6 +77,13 @@ foreach (['save_log', 'del_log', 'approved_log', 'rejected_log'] as $chirpyHook)
 // EMLOG's native tag edits and some bulk operations have no per-item hook.
 if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], true)) {
     $chirpyAdmin = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+    // Manual ZIP replacement bypasses EMLOG's upgrade callback. Migrate only
+    // from the active theme's native management pages, never a public visit.
+    if (ROLE==='admin' && dirname($chirpyAdmin)===str_replace('\\','/',EMLOG_ROOT.'/admin')
+        && in_array(basename($chirpyAdmin), ['template.php','navbar.php'], true)
+        && Input::getStrVar('action')==='' && realpath(TEMPLATE_PATH)===__DIR__) {
+        addAction('adm_head','chirpy_migrate_menu');
+    }
     if (ROLE==='admin' && function_exists('_g') && basename($chirpyAdmin)==='template.php') {
         addAction('adm_footer','chirpy_settings_editor');
     }
@@ -130,6 +137,12 @@ function chirpy_panel_links()
     foreach (chirpy_admin_panels() as $key=>$title) {
         echo '<a class="collapse-item" id="menu_chirpy_'.$key.'" href="index.php?chirpy_'.$key.'=1">Chirpy '.$title.'</a>';
     }
+}
+
+function chirpy_migrate_menu()
+{
+    require_once View::getView('callback');
+    ChirpyMenuRegistration::reconcile(false, true);
 }
 
 function chirpy_settings_editor()

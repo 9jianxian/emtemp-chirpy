@@ -142,7 +142,10 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (process.argv[4]==='viewer') {
+  if (process.argv[4]==='viewport') {
+    await checkViewport(open,host);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='viewer') {
     await checkViewer(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='complex') {

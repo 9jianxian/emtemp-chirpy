@@ -78,7 +78,9 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 1. 运行 `npm run candidate:check`。它比较上游 master 与稳定提交。已验证的相同候选仅在适配源码、测试、清单和锁文件一致，且 ZIP 校验通过时复用。没有新提交时可用 `npm run candidate -- <完整提交号>` 指定版本演练。
 2. 在 [候选报告](../scripts/upstream.mjs) 输出的独立目录中核对 `report.json` 和 `report.md`。文件分类来自两个 Git 树的实际路径差异，删除与新增均计入。静态资源子模块记录新旧提交。分类仅提示优先检查的位置，不能证明运行时兼容性。
 3. 验证失败时查看报告中的阶段与命令行日志。失败目录不作为已验证缓存，`latest.json` 仅索引上次通过的候选。成功时核对 ZIP 的 SHA-256、候选锁文件、`screenshots/` 和 `performance.json`。需要应用时固定到报告中的完整提交，运行 `npm run sync -- <提交号>` 后再进行双站审计。
-4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [只读检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。默认分支 main 已配置每日 UTC 03:17 计划与手动触发，预演始终使用开发分支。
+4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [自动检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。默认分支 main 已配置每日 UTC 03:17 计划与手动触发，预演始终使用开发分支。
+
+5. 使用 `npm run test:review` 离线核对 [Issue 与草稿 PR](../scripts/upstream-review.mjs)。排查权限时先看 discover、preview、notify 各任务结果。禁止给预演任务增加写权限。重复任务只更新变动的记录，人工开始评审或推送过的分支留给维护者处理。详见[审核流程](development/UPSTREAM.md)。
 
 在候选目录下查看 `comparison.md` 与 `comparison.json`。`stable/` 保存本次从根锁文件重建的稳定版，候选目录根部保存目标版本。两个构建都使用当前适配代码。先查看有变化的条目，再点开四幅原图核对。两侧都变时还要看版内偏差和上游文件范围。主题发布版本之间的比较另用解压包和专项测试。稳定构建或候选验证失败时先看 `report.json` 的阶段，截图数与最后一张图也会在构建工作流的失败通知中显示。
 
@@ -121,6 +123,12 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 - [编辑钩子](../theme/plugins.php)监听保存、删除、审核及后台批量处理。缓存键还包含站点、表前缀、人工版本号和核心缓存文件状态。外部导入程序在成功提交且主题已加载的情况下可调用 `chirpy_expire_catalog()`。未触发钩子的直接写库不能保证立即生效。多节点部署须共享可锁定的缓存目录，或关闭缓存。只缓存公开标签统计和推荐编号。
 - [归档](../theme/timeline.php)按 PHP 当前时区计算起止时间，排序先日期后文章编号。`ch_year` 和 `ch_part` 仅在按年模式生效。空年份返回相邻年份和空状态。完整模式仍由上游时间线布局渲染。筛选脚本只出现在启用筛选的非空标签索引。
 - 执行 `npm test`，核对缓存过期、损坏、并发写入期间失效、目录不可用、保护文章、关闭功能时的资源及链接。再执行 `npm run audit:compare -- --browsing-only` 和 `npm run audit:compare -- --comments-only` 核对真实后台选项、翻页、原生审核、锚点和回复。压测入口与临时库说明见[审计手册](AUDIT.md)。
+
+### 导航生命周期与页脚
+
+- [回调](../theme/callback.php)仅由管理员执行。启用或升级时按本站路径逐项去重，通过 `Navi_Model` 追加并刷新导航缓存。`chirpy_menu.entries` 记录本模板创建的编号。手工升级的首次检查由 [adm_head](../theme/plugins.php) 触发。排查时先核对站点路径、导航隐藏状态和存储记录，不要按名称批量删除。
+- 执行 `npm run audit:settings`。除了实际后台的保存回显，还会在同一临时库执行[模板回调](../tests/audit/menu.php)，覆盖子目录、重复启用、旧版入口、拖动、改址和删除。另跑浏览专项检查默认与自定义菜单。
+- [编译器](../scripts/compile.mjs)将[底部信息](../theme/footer.php)放在上游结束标签前。EMLOG 站长 HTML 保留原值，主题附加文字仍转义。安装区位于标签后，`index_footer` 保持原挂载点。`npm test` 验证桌面与窄屏布局，`npm run audit:theme` 核对打包后八种布局的顺序和挂载次数。
 
 ### 搜索、翻页和左侧导航
 

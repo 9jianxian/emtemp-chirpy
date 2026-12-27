@@ -75,13 +75,36 @@ export async function checkViewport(open,host) {
   await page.emulateMedia({reducedMotion:'reduce'});
   for (const query of ['?footerIcons=1','?post=2&plain=1&footerIcons=1']) {
     await page.goto(host+query);
-    const icons=page.locator('.ch-site-notes img');
+    const icons=page.locator('footer > .ch-site-notes img');
     await icons.evaluateAll(list=>Promise.all(list.map(img=>img.decode())));
     const sizes=await icons.evaluateAll(list=>list.map(img=>[img.width,img.height]));
     assert.deepEqual(sizes,[[5,5],[18,28],[22,14],[12,12],[40,21],[54,54]],'EMLOG footer image sizes');
     await fits(page);
   }
   console.log('Custom footer HTML image sizes passed on home and post pages.');
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:640});
+    await page.emulateMedia({colorScheme:width===390?'light':'dark'});
+    await page.goto(host+'?footerPlan=1');
+    await settle(page);
+    const footer=page.locator('#tail-wrapper > footer');
+    assert.equal(await footer.locator(':scope > .ch-site-notes a[target="_blank"]').count(),2);
+    const [left,right,notes,box]=await footer.evaluate(el=>
+      [...el.querySelectorAll(':scope > p, :scope > .ch-site-notes'),el].map(n=>n.getBoundingClientRect().toJSON()));
+    const gap=notes.top-Math.max(left.bottom,right.bottom);
+    assert(gap>=0 && gap<=10 && notes.bottom<=box.bottom,JSON.stringify({width,gap,notes,box}));
+    assert(Math.abs(notes.left+notes.right-box.left-box.right)<2);
+    if (width>=992) assert(left.right<=right.left && Math.abs(left.top-right.top)<1);
+    else {
+      // Firefox rounds DOMRect.top and height separately. Adjacent flex rows
+      // must share the exact same painted boundary on the device pixel grid.
+      const scale=await page.evaluate(()=>devicePixelRatio);
+      assert.equal(Math.round(left.bottom*scale),Math.round(right.top*scale),JSON.stringify({width,left,right}));
+    }
+    await fits(page);
+    await footer.screenshot({path:(process.env.CHIRPY_RESULTS||'.work')+'/screenshots/footer-'+width+'.png',scale:'css',animations:'disabled'});
+  }
+  await page.emulateMedia({colorScheme:null});
   for (const query of ['?stress=1','?stress=1&post=2&plain=1&longTitle=1&banner='+('Test'.repeat(36))]) {
     await page.goto(host+query);
     await settle(page);

@@ -1,6 +1,6 @@
 # 模板设置手册
 
-Chirpy for EMLOG 1.19.2 · 12 组 · 97 个存储字段。来自[设置定义](../theme/options.php)和[表单联动](../theme/assets/js/settings.js)。更新定义后运行 `npm run docs:build`。
+Chirpy for EMLOG 1.20.0 · 12 组 · 97 个存储字段。来自[设置定义](../theme/options.php)和[表单联动](../theme/assets/js/settings.js)。更新定义后运行 `npm run docs:build`。
 
 在「外观 → 模板」启用 Chirpy 和 tpl_options 后进入设置。更改自动保存。可恢复单项、当前分组或全部配置。暂时隐藏的值仍保留。
 

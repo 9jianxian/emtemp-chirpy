@@ -186,6 +186,9 @@ try {
   } else if (settingsOnly) {
     const {verifySettings}=await import('./settings.mjs');
     await verifySettings(urls.emlog,editKey,seed,app,version);
+    for (const args of [[],['subdirectory']]) {
+      cmd('php',[source+'/menu.php',urls.emlog,...args],{cwd:app,env,stdio:'inherit'});
+    }
   } else if (cacheOnly) {
     const {verifyPanel}=await import('./panel.mjs');
     await verifyPanel(urls.emlog,editKey,seed,app);

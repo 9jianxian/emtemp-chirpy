@@ -134,9 +134,10 @@ export function compile(src, out, version) {
   const footer = include('footer').replace('https://jekyllrb.com','https://www.emlog.net/').replace('>Jekyll<','>EMLOG<');
   const license = '<?php if ($ccBy): ?>';
   const legacyFooter = bind(footer,{'if site.data.locales[include.lang].copyright.brief':'$ccBy'});
-  write('footer', once(legacyFooter,license,
-    '<?php if ($noticeFooter !== ""): ?><span><?= ch_e($noticeFooter) ?></span><?php elseif ($ccBy): ?>') +
-    "\n<?php require View::getView('footer'); ?>");
+  const credited = once(legacyFooter,license,
+    '<?php if ($noticeFooter !== ""): ?><span><?= ch_e($noticeFooter) ?></span><?php elseif ($ccBy): ?>');
+  write('footer', once(credited,'</footer>',"<?php require View::getView('footer'); ?>\n</footer>") +
+    "\n<?php if ($pwa) require View::getView('install_prompt'); ?>");
   for (const [name, list, variable] of [
     ['update-list','update_list','$recent'],['trending-tags','trending_tags','$trending'],['related-posts','relate_posts','$related']
   ]) {

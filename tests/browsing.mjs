@@ -123,8 +123,9 @@ export async function checkBrowsing(open,host,screenshot,compare,reference) {
     assert.equal(await selected.innerText(),'开发');
     if (mobile) await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().left===0);
     await page.evaluate(()=>document.fonts.ready);
-    assert.equal(await page.locator('#tail-wrapper footer + div').evaluate(el=>getComputedStyle(el).marginTop),'0px');
-    const footer=page.locator('#tail-wrapper footer + .ch-site-notes');
+    assert.equal(await page.locator('#tail-wrapper footer + .ch-site-notes').count(),0);
+    const footer=page.locator('#tail-wrapper footer > .ch-site-notes');
+    assert.equal(await footer.evaluate(el=>getComputedStyle(el).marginTop),'7px');
     assert.equal(await footer.evaluate(el=>getComputedStyle(el).textAlign),'center');
     assert.equal(await footer.locator('a[href*="beian.mps.gov.cn"]').count(),1);
     await page.mouse.move(width-1,1);

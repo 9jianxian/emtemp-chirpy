@@ -2,7 +2,6 @@ name: Check Chirpy upstream
 on:
   push:
     branches: [feat/chirpy-upstream-sync]
-  # The schedule lives on main. Always preview against development, never publish.
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -10,10 +9,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: chirpy-upstream-review
+  cancel-in-progress: false
+
 jobs:
-  check:
+  discover:
+    if: github.repository == '9jianxian/emtemp-chirpy' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/chirpy-upstream-sync')
+    permissions:
+      contents: read
+      issues: read
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.inspect.outputs.base }}
+      commit: ${{ steps.inspect.outputs.commit }}
+      tag: ${{ steps.inspect.outputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,35 +33,66 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Compare the upstream revision
-        id: revision
-        run: |
-          set -euo pipefail
-          revision=$(git ls-remote --exit-code https://github.com/cotes2020/jekyll-theme-chirpy.git refs/heads/master | cut -f1)
-          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-          locked=$(node -p "require('./upstream.lock.json').commit")
-          echo "Locked $locked, upstream $revision"
-          if [[ "$revision" != "$locked" ]]; then
-            echo "commit=$revision" >> "$GITHUB_OUTPUT"
-          fi
+      - id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upstream-review.mjs inspect
+
+  preview:
+    needs: discover
+    if: needs.discover.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.discover.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - uses: shivammathur/setup-php@v2
-        if: steps.revision.outputs.commit
         with:
           php-version: '8.1'
           extensions: mbstring, dom, libxml
           coverage: none
       - name: Build isolated candidate
-        if: steps.revision.outputs.commit
         env:
-          REVISION: ${{ steps.revision.outputs.commit }}
+          REVISION: ${{ needs.discover.outputs.commit }}
         run: |
           npm ci --ignore-scripts
           npx playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
           npm run candidate -- "$REVISION"
       - uses: actions/upload-artifact@v6
-        if: always() && steps.revision.outputs.commit
+        if: always()
         with:
           name: upstream-review
           path: .work/candidates/run-*/
-          if-no-files-found: warn
+          if-no-files-found: error
+
+  notify:
+    needs: [discover, preview]
+    if: always() && !cancelled() && needs.discover.result == 'success' && needs.preview.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.discover.outputs.base }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Maintain notification and draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.discover.outputs.base }}
+          REVISION: ${{ needs.discover.outputs.commit }}
+          RELEASE_TAG: ${{ needs.discover.outputs.tag }}
+          RESULT: ${{ needs.preview.result }}
+        run: node scripts/upstream-review.mjs notify
