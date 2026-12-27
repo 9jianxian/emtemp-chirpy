@@ -162,6 +162,17 @@
     }
     for (const img of content.querySelectorAll('img[src]')) {
       if (img.closest('picture,.img-link,pre,code,button') || !/^https?:/i.test(img.src)) continue;
+      // Parsedown keeps a standalone HTML image outside the following italic paragraph.
+      // Restore Chirpy's caption structure without touching mixed prose or explicit links.
+      if (img.parentElement===content && img.nextElementSibling?.matches('p')) {
+        const caption=img.nextElementSibling;
+        if (caption.firstElementChild?.matches('em:only-child') &&
+            [...caption.childNodes].every(n=>n.nodeType!==3 || !n.data.trim()) &&
+            (img.nextSibling===caption || (img.nextSibling?.nodeType===3 &&
+              !img.nextSibling.data.trim() && img.nextSibling.nextSibling===caption))) {
+          caption.prepend(img);
+        }
+      }
       let link = img.closest('a');
       if (!link) {
         link = element('a','popup');
@@ -195,11 +206,29 @@
 
   // Keep the source of the cover, the lightbox target and the theme in sync.
   const dual = [];
+  let thumbnails;
+  function showThumbnail(img) {
+    if (img.complete || !img.isConnected || !img.parentElement.classList.contains('shimmer')) return;
+    const url = new URL(img.dataset.chThumb,document.baseURI);
+    if (url.origin!==location.origin || !/\/content\/uploadfile\/\d{6}\/thum-[\w.-]+$/.test(url.pathname)) return;
+    const box=img.parentElement;
+    box.style.setProperty('--ch-thumb','url("'+url.href+'")');
+    if (!img.hasAttribute('width') && /^\d+\/\d+$/.test(img.dataset.chRatio)) {
+      box.style.setProperty('--ch-shape',img.dataset.chRatio);
+      box.style.setProperty('--ch-width',img.dataset.chRatio.split('/')[0]+'px');
+    }
+    box.classList.add('ch-thumb');
+  }
   for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img[src]')) {
     const box = img.parentElement;
     const original = img.src;
     let preview;
     function loaded() {
+      if (img.dataset.chThumb) {
+        thumbnails?.unobserve(img);
+        box.classList.remove('ch-thumb');
+        for (const prop of ['--ch-thumb','--ch-shape','--ch-width']) box.style.removeProperty(prop);
+      }
       preview?.remove();
       box.classList.remove('shimmer','ch-img-error');
       box.removeAttribute('data-alt');
@@ -230,6 +259,16 @@
     if (img.complete) {
       if (img.naturalWidth) loaded();
       else failed();
+    } else if (img.dataset.chThumb && box.classList.contains('img-link')) {
+      if ('IntersectionObserver' in window) {
+        thumbnails ||= new IntersectionObserver(entries=>{
+          for (const e of entries) if (e.isIntersecting) {
+            thumbnails.unobserve(e.target);
+            showThumbnail(e.target);
+          }
+        },{rootMargin:'320px 0px'});
+        thumbnails.observe(img);
+      } else showThumbnail(img);
     } else if (img.dataset.chLqip) {
       preview = element('span','ch-lqip');
       const url = new URL(img.dataset.chLqip,document.baseURI);

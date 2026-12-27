@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chirpy for EMLOG · 大型站点性能报告</title>
+<style>
+:root{color-scheme:light dark;--bg:#fcfcfd;--paper:white;--fg:#252931;--muted:#606e7c;--edge:#e0e5ea;--blue:#1266aa;--base:#96a6b4}
+@media(prefers-color-scheme:dark){:root{--bg:#191a1d;--paper:#202227;--fg:#e3e6ed;--muted:#abb4c1;--edge:#373e47;--blue:#6bb6f6;--base:#697f94}}
+*{box-sizing:border-box}body{margin:0 auto;background:var(--bg);color:var(--fg);font:16px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums;max-width:1080px;padding:3rem 5%}h1,h2,p{margin:.4rem 0}h1{font-size:clamp(1.7rem,4vw,2.25rem)}h2{font-size:1.23rem;margin-top:2rem}small,p{color:var(--muted)}b{color:var(--blue)}header{border-bottom:1px solid var(--edge);padding-bottom:1rem}
+section{background:var(--paper);border:1px solid var(--edge);border-radius:12px;padding:1.3rem;margin:1rem 0}select{font:inherit;border:1px solid var(--edge);border-radius:.4rem;background:var(--paper);color:var(--fg);padding:.3rem .6rem}nav,.legend{display:flex;gap:1.4rem;flex-wrap:wrap;align-items:center}nav{margin:1.5rem 0}label{font-size:.94rem}.legend{font-size:.86rem;color:var(--muted)}i{display:inline-block;height:.65rem;width:.9rem;border-radius:2px;background:var(--c);margin-right:.45rem}
+.group{display:grid;grid-template-columns:5rem auto 6rem;gap:.25rem .65rem;align-items:center;margin:1.35rem 0;font-size:.88rem}.route{grid-area:1/1/-1/2}.value{text-align:right}.bar{background:var(--c);height:12px;border-radius:2px}.scroll{overflow:auto}table{width:100%;white-space:nowrap;border-collapse:collapse;font-size:.9rem}td,th{border-bottom:1px solid var(--edge);text-align:right;padding:.5rem .45rem}th{font-weight:500;color:var(--muted)}td:first-child,th:first-child{text-align:left}.current{font-weight:600}summary{cursor:pointer;color:var(--blue)}details{margin-top:1.5rem}code{word-break:break-all}footer{font-size:.9rem;margin-top:2rem;color:var(--muted)}@media(max-width:560px){body{padding:1.4rem .8rem}section{padding:.9rem}.group{grid-template-columns:4rem auto 4rem;font-size:.8rem}}
+@media print{body{padding:0;max-width:none}section{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+<header><b>Chirpy for EMLOG</b><h1>大型站点性能专项报告</h1><p id="intro"></p></header>
+<nav><label>文章规模 <select id="size"></select></label>
+<label>对照指标 <select id="metric"><option value="ms">页面生成时间（ms）</option><option value="peak">PHP 峰值内存（MiB）</option><option value="sqlMs">数据库时间（ms）</option><option value="queries">查询次数</option><option value="rows">数据库返回行数</option><option value="bytes">响应正文（KiB）</option></select></label></nav>
+<section><div id="legend" class="legend"></div><div id="chart"></div><p id="summary"></p></section>
+<h2>各页面测量中位数</h2><p>每个场景预热一次，再采集七次。数字越小代表该项耗用越少。</p>
+<div class="scroll"><table><thead><tr><th>页面</th><th>版本</th><th>生成 ms</th><th>SQL ms</th><th>查询数</th><th>返回行</th><th>峰值 MiB</th><th>正文 KiB</th></tr></thead><tbody id="stats"></tbody></table></div>
+<details><summary>展开七轮原始测量</summary><div class="scroll"><table><thead><tr><th>页面</th><th>版本</th><th>轮次</th><th>生成 ms</th><th>SQL ms</th><th>查询数</th><th>返回行</th><th>峰值 MiB</th><th>正文 KiB</th></tr></thead><tbody id="raw"></tbody></table></div></details>
+<h2>如何解读</h2>
+<p>使用隔离的 EMLOG 与 MySQL，文章每篇含四个标签。首页和实时搜索每页 20 条，归档输出全部文章。生成时间从测试路由开始到 PHP 关闭回调，包含 SQL。返回行数取自数据库结果集。正文大小不含图片、字体或脚本。</p>
+<p>时延会随设备、磁盘与系统负载波动。结果仅描述本地串行访问，未测并发吞吐、外部插件或生产站点。</p>
+<footer id="env"></footer>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id),labels={home:'首页',post:'文章',tags:'标签',archives:'归档',search:'实时搜索'};
+const versions=[...new Set(data.summary.map(r=>r.version))].reverse();
+const fmt=(r,k)=>['rows','queries'].includes(k)?r[k].toLocaleString('zh-CN'):(r[k]/({peak:1048576,bytes:1024}[k]||1)).toFixed(2);
+const colour=v=>v===versions.at(-1)?'var(--blue)':'var(--base)';
+$('intro').textContent=versions.join(' → ')+' · '+data.records.length+' 次计时采样 · '+(versions.length===2?'新旧版本交替访问':'单版本测试');
+$('env').textContent='PHP '+data.records[0].php+' · Node '+data.node+' · EMLOG '+data.core.slice(0,12);
+for(const n of [100,1000,10000]) $('size').add(new Option(n.toLocaleString('zh-CN')+' 篇',n));
+$('size').value='10000';
+function table(el,rows,raw) {
+  el.replaceChildren();
+  for(const r of rows) {
+    const tr=el.insertRow();
+    if (!raw && r.version===versions.at(-1)) tr.className='current';
+    for (const v of [labels[r.route],r.version,...(raw?[r.i+1]:[]),...['ms','sqlMs','queries','rows','peak','bytes'].map(k=>fmt(r,k))]) tr.insertCell().textContent=v;
+  }
+}
+function render(){
+  const n=Number($('size').value),k=$('metric').value, rows=data.summary.filter(r=>r.posts===n);
+  const max=Math.max(1,...rows.map(r=>r[k]));
+  $('chart').replaceChildren();
+  for (const [route,title] of Object.entries(labels)){
+    const group=document.createElement('div'); group.className='group';group.style.gridTemplateRows='repeat('+versions.length+',1fr)';
+    const label=document.createElement('span');label.className='route';label.textContent=title;group.append(label);
+    for(const v of versions){
+      const r=rows.find(r=>r.route===route && r.version===v);
+      const bar=document.createElement('div');bar.className='bar';bar.style.setProperty('--c',colour(v));bar.style.width=(r[k]/max*100)+'%';
+      const value=document.createElement('span');value.className='value';value.textContent=fmt(r,k);
+      group.append(bar,value);
+    }
+    $('chart').append(group);
+  }
+  $('summary').textContent='横轴从零开始，显示同一规模下五类页面的'+$('metric').selectedOptions[0].text+'。';
+  table($('stats'),rows,false);table($('raw'),data.records.filter(r=>r.posts===n),true);
+}
+for (const v of versions) {
+  const span=document.createElement('span'),i=document.createElement('i'); i.style.setProperty('--c',colour(v));span.append(i,'v'+v);$('legend').append(span);
+}
+$('size').onchange=$('metric').onchange=render;render();
+</script></html>

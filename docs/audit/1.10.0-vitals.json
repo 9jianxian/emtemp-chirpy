@@ -1,0 +1,74 @@
+[
+  {
+    "name": "home",
+    "cache": "cold",
+    "lcp": 76,
+    "cls": 0,
+    "bytes": 820957,
+    "resources": 19,
+    "cached": 0
+  },
+  {
+    "name": "home",
+    "cache": "warm",
+    "lcp": 32,
+    "cls": 0,
+    "bytes": 0,
+    "resources": 19,
+    "cached": 19
+  },
+  {
+    "name": "plain",
+    "cache": "cold",
+    "lcp": 96,
+    "cls": 0.00028,
+    "bytes": 847519,
+    "resources": 21,
+    "cached": 0
+  },
+  {
+    "name": "plain",
+    "cache": "warm",
+    "lcp": 32,
+    "cls": 0,
+    "bytes": 0,
+    "resources": 21,
+    "cached": 21
+  },
+  {
+    "name": "slow",
+    "cache": "cold",
+    "lcp": 88,
+    "cls": 0.32614,
+    "bytes": 936020,
+    "resources": 27,
+    "cached": 0
+  },
+  {
+    "name": "slow",
+    "cache": "warm",
+    "lcp": 40,
+    "cls": 0,
+    "bytes": 0,
+    "resources": 27,
+    "cached": 27
+  },
+  {
+    "name": "sized",
+    "cache": "cold",
+    "lcp": 116,
+    "cls": 0,
+    "bytes": 936020,
+    "resources": 27,
+    "cached": 0
+  },
+  {
+    "name": "sized",
+    "cache": "warm",
+    "lcp": 40,
+    "cls": 0,
+    "bytes": 0,
+    "resources": 27,
+    "cached": 27
+  }
+]

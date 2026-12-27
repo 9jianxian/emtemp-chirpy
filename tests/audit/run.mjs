@@ -12,6 +12,8 @@ import {verifyTags} from './tags.mjs';
 import {verifyWidgets} from './widgets.mjs';
 import {verifyComments} from './comments.mjs';
 import {verifyBrowsing} from './browsing.mjs';
+import {scaleTest,instrument} from './scale.mjs';
+import {createHash} from 'node:crypto';
 
 const core = 'e64b8f67c31f098ab05b87ae509417680fafa794';
 const base = path.resolve('.work/audit');
@@ -80,6 +82,15 @@ const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:k
 const widgetsOnly=process.argv.includes('--widgets-only');
 const commentsOnly=process.argv.includes('--comments-only');
 const browsingOnly=process.argv.includes('--browsing-only');
+const scale=process.argv.includes('--scale');
+const baseline=scale && process.argv.includes('--baseline');
+if (baseline) {
+  // Only execute the locally verified historical installer in the isolated app.
+  const zip=fs.readFileSync('.work/stable-1.9.0.zip');
+  assert.equal(createHash('sha256').update(zip).digest('hex'),'6c53d5d1447aeb0f2124ae2fd014e8c516b1b477da73d6945fa1dde0c0fc5335');
+  extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),tmp+'/previous');
+  extract(zip,tmp+'/previous/content/templates');
+}
 const editKey=browsingOnly?key():'';
 if (widgetsOnly) {
   const plugin=app+'/content/plugins/reader';
@@ -87,7 +98,7 @@ if (widgetsOnly) {
   fs.copyFileSync(path.join(source,'../sidebar_plugin.php'),plugin+'/reader.php');
 }
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
-  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly})
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly,scale})
 });
 const init=tmp+'/init.sql';
 const server=process.env.CHIRPY_MYSQLD||'mysqld';
@@ -102,6 +113,7 @@ try {
     "CREATE USER 'audit_boot'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_KEY+"';",
     "GRANT SHUTDOWN ON *.* TO 'audit_boot'@'127.0.0.1';",
     "GRANT SELECT,INSERT,CREATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';",
+    ...(scale ? ["GRANT UPDATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';"] : []),
     "CREATE USER 'chirpy_read'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_READ+"';",
     "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';",
     ...(commentsOnly||browsingOnly ? ["GRANT INSERT ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"] : [])
@@ -110,20 +122,27 @@ try {
     '--init-file='+init,'--socket='+tmp+'/mysql.sock'],tmp,process.env,'mysql');
   await waitFor(db,dbPort);
   const tagsOnly=process.argv.includes('--tags-only');
-  const ports=tagsOnly||widgetsOnly||commentsOnly||browsingOnly?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
+  const ports=tagsOnly||widgetsOnly||commentsOnly||browsingOnly||scale?{emlog:await port()}:{jekyll:await port(),emlog:await port()};
+  if (baseline) ports.previous=await port();
   const urls=Object.fromEntries(Object.entries(ports).map(([key,n])=>[key,'http://'+host+':'+n]));
   seed('seed',urls.emlog);
+  if (baseline) fs.copyFileSync(app+'/config.php',tmp+'/previous/config.php');
   fs.unlinkSync(init);
   for (const [name,n] of Object.entries(ports)) {
     const original=name==='jekyll';
-    const php=start('php',['-S',host+':'+n,...(original?[]:[source+'/router.php'])],original?reference:app,
+    const cwd=original?reference:tmp+'/'+name;
+    if (scale) instrument(cwd);
+    const php=start('php',['-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
+        AUDIT_SCALE:scale?'1':'0',
         AUDIT_COMMENTS:commentsOnly?'1':'0',AUDIT_EDIT_KEY:editKey},name);
     await waitFor(php,n);
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
-  if (browsingOnly) {
+  if (scale) {
+    await scaleTest({urls,version,tmp,seed,core});
+  } else if (browsingOnly) {
     await verifyBrowsing(urls.emlog,editKey);
   } else if (commentsOnly) {
     await verifyComments(urls.emlog);

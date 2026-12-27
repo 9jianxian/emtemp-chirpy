@@ -93,7 +93,12 @@ export async function verifyBrowsing(origin,key) {
     await visit('?post=305');
     assert.equal(await page.locator('#ch-password').count(),1);
     console.log('EMLOG full-text search, visibility, filters, password, dates and pagination passed.');
+    await page.route('**/content/uploadfile/202612/*',r=>r.fulfill({contentType:'image/svg+xml',
+      body:'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>'}));
     await visit('?post=301');
+    const lake=page.locator('main .content img[alt="湖畔"]');
+    assert.deepEqual(await lake.evaluate(i=>[i.getAttribute('width'),i.getAttribute('height'),i.dataset.chThumb]),
+      ['1200','630',origin+'/content/uploadfile/202612/thum-lake.jpg']);
     await page.waitForSelector('#toc .toc-link');
     assert.equal(await page.locator('#toc .toc-link').count(),3);
     await page.waitForSelector('main article[data-ch-resume="301"] header img[src$="512x512.png"]');

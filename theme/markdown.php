@@ -20,12 +20,28 @@ final class Renderer extends ParsedownExtended
         ]);
     }
 
+    private $attachments;
+
+    // Only the article renderer collects images. Summaries never query attachments.
+    public function article($source, $sizes, $previews)
+    {
+        if ((!$sizes && !$previews) || strpos($source, '![') === false) return $this->text($source);
+        require_once \View::getView('attachments');
+        $this->attachments = new Attachments($sizes, $previews);
+        try {
+            return $this->attachments->apply($this->text($source));
+        } finally {
+            $this->attachments = null;
+        }
+    }
+
     // Native lazy loading must be present before the HTML preload scanner runs.
     protected function inlineImage($Excerpt)
     {
         $image = parent::inlineImage($Excerpt);
         if (isset($image['element']['attributes']['src'])) {
             $image['element']['attributes'] += ['loading'=>'lazy', 'decoding'=>'async'];
+            if ($this->attachments) $this->attachments->collect($image['element']['attributes']);
         }
         return $image;
     }

@@ -209,7 +209,8 @@ async function checkControls(open,host,screenshot) {
   await page.goto(host);
   const value=await page.evaluate(()=>JSON.parse(localStorage.getItem('chirpy:reading:/blog/:2')));
   assert(value.fraction>.2 && value.fraction<1);
-  assert.deepEqual(Object.keys(value).sort(),['fraction','time']);
+  assert.deepEqual(Object.keys(value).sort(),['block','fraction','hint','offset','section','time']);
+  assert(value.section && Number.isInteger(value.block) && value.offset>=0);
   await page.goto(host+enabled);
   await page.waitForFunction(y=>Math.abs(scrollY-y)<8,y);
   await page.goto(host+enabled+'#custom-heading');

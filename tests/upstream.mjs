@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {classify,startCandidate,verified} from '../scripts/upstream.mjs';
+import {compareBuilds} from '../scripts/comparison.mjs';
+import {PNG} from 'pngjs';
 
 const base=JSON.parse(fs.readFileSync('upstream.lock.json','utf8'));
 const files=['_includes/nav.html','_sass/a.scss','_javascript/x.js','assets/lib','rollup.config.js','_posts/b.md','other'];
@@ -14,6 +17,21 @@ try {
   good.update('检查',{changes});
   good.pass(base,Buffer.from('test'));
   assert(verified(scratch,base.commit,'key'));
+  for (const name of ['stable','']) {
+    const dir=path.join(good.folder,name);
+    fs.mkdirSync(path.join(dir,'screenshots'),{recursive:true});
+    fs.writeFileSync(path.join(dir,'performance.json'),JSON.stringify({pages:{home:{requests:1,bytes:12,loadedMs:15,nodes:8}}}));
+    if(name) fs.writeFileSync(path.join(dir,'chirpy-emlog.zip'),'test');
+    for (const kind of ['reference','emlog']) {
+      const img=new PNG({width:2,height:1});
+      img.data.fill(255);
+      if (!name && kind==='emlog') img.data[0]=0;
+      fs.writeFileSync(path.join(dir,'screenshots','home-'+kind+'.png'),PNG.sync.write(img));
+    }
+  }
+  assert.deepEqual(compareBuilds(good.folder,10),{total:1,changed:1,stableBytes:4,candidateBytes:10});
+  const table=JSON.parse(fs.readFileSync(path.join(good.folder,'comparison.json')));
+  assert.deepEqual(table.rows,[{name:'home',ref:0,theme:1,before:0,after:1,check:'仅移植图变化'}]);
   assert(!verified(scratch,base.commit,'other'));
   assert(!verified(scratch,'new','key'));
   const bad=startCandidate(scratch,base,'a'.repeat(40),'key');

@@ -11,7 +11,11 @@ function chirpy_render_markdown($article, &$result)
     }
     if (!isset($article['content_raw'])) return;
     require_once View::getView('markdown');
-    $result['log_content'] = (new \Chirpy\Markdown\Renderer())->text($article['content_raw']);
+    $renderer = new \Chirpy\Markdown\Renderer();
+    $public = (string)($article['password'] ?? '') === '' && function_exists('_g');
+    $result['log_content'] = $renderer->article($article['content_raw'],
+        $public && (string)_g('ch_image_size') === '1',
+        $public && (string)_g('ch_image_preview') === '1');
     if (isset($article['excerpt_raw']) && $article['excerpt_raw'] !== '') {
         $result['excerpt'] = (new \Chirpy\Markdown\Renderer())->text($article['excerpt_raw']);
     }

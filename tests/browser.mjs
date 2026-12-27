@@ -12,6 +12,8 @@ import { checkReading, checkEngine } from './reading.mjs';
 import { checkComplex, checkEmbeds } from './complex.mjs';
 import { checkPerformance } from './performance.mjs';
 import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
+import {checkStability} from './stability.mjs';
+import {checkVitals} from './vitals.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -126,7 +128,11 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (engine!=='chromium') {
+  if (process.argv[4]==='stability') {
+    await checkStability(open,host,engine);
+    assert.deepEqual(errors,[]);
+  } else if (engine!=='chromium') {
+    await checkStability(open,host,engine);
     await checkEngine(open,host,engine);
     await checkEmbeds(open,host);
     await checkViewport(open,host);
@@ -134,6 +140,7 @@ try {
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='perf') {
     await checkPerformance(open,host,root);
+    await checkVitals(browser,root);
     assert.deepEqual(errors,[]);
   } else {
     const original = reference(root,src);
@@ -141,6 +148,8 @@ try {
     await checkLayout(open,host,compare,original.layout);
     phase='viewport';
     await checkViewport(open,host);
+    phase='stability';
+    await checkStability(open,host,engine);
     phase='deferred';
     await checkDeferred(open,host);
     phase='body';
@@ -149,6 +158,7 @@ try {
     await checkReading(open,host,screenshot,compare,original);
     phase='performance';
     if (!process.argv[3]) await checkPerformance(open,host,root);
+    if (!process.argv[3]) await checkVitals(browser,root);
     if (!process.argv[3]) await checkExisting(original);
     assert.deepEqual(errors,[]);
   }

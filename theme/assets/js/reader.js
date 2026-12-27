@@ -110,13 +110,65 @@
   if (key && !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
     try {
       const stored = JSON.parse(localStorage.getItem(key));
-      if (stored && Date.now()-stored.time < 30*86400000 && stored.fraction>0 && stored.fraction<1)
-        previous = stored.fraction;
+      if (stored && Number.isFinite(stored.time) && Date.now()>=stored.time &&
+          Date.now()-stored.time < 30*86400000 && Number.isFinite(stored.fraction) &&
+          stored.fraction>0 && stored.fraction<1) previous = stored;
     } catch { /* Storage is optional. */ }
   }
   function fraction() {
     const r = content.getBoundingClientRect();
     return Math.max(0,Math.min(1,(64-r.top)/Math.max(1,r.height-innerHeight+64)));
+  }
+  // Save a section and its block offset, never the text of the paragraph.
+  // Explicit URLs and browser history take priority over these local bookmarks.
+  const isHeading = el => /^H[1-6]$/.test(el.tagName);
+  // A short matching hint lets a moved paragraph survive insertions above it.
+  // Do not persist the text itself, or scan the whole article on every scroll.
+  function hint(node) {
+    if (node.tagName!=='P') return null;
+    const text=node.textContent.trim();
+    if (!text) return null;
+    let value=text.length;
+    for (let i=0;i<Math.min(160,text.length);i++) value=(Math.imul(value,31)+text.charCodeAt(i))>>>0;
+    return value;
+  }
+  function bookmark() {
+    const mark = {time:Date.now(),fraction:fraction()};
+    let heading, block=0, top, active;
+    for (const node of content.children) {
+      if (!node.getClientRects().length) continue;
+      const rect=node.getBoundingClientRect();
+      if (rect.top>64) break;
+      if (isHeading(node)) {heading=node;block=0;}
+      else block++;
+      active=node;
+      top=rect.top;
+    }
+    if (heading?.id) Object.assign(mark,{section:heading.id,block,offset:64-top,hint:hint(active)});
+    return mark;
+  }
+  function destination(mark) {
+    const heading=headings.find(h=>h.id===mark.section && h.parentElement===content);
+    if (heading && Number.isInteger(mark.block) && mark.block>=0 && Number.isFinite(mark.offset)) {
+      let node=mark.block===0?heading:null;
+      let i=0, nearest, distance=Infinity;
+      for (let el=heading.nextElementSibling;mark.block && el && !isHeading(el);el=el.nextElementSibling) {
+        if (!el.getClientRects().length) continue;
+        if (++i===mark.block) node=el;
+        if (Number.isInteger(mark.hint) && hint(el)===mark.hint && Math.abs(i-mark.block)<distance) {
+          nearest=el;
+          distance=Math.abs(i-mark.block);
+        }
+        if (node && (!Number.isInteger(mark.hint) || !distance)) break;
+      }
+      if (nearest) node=nearest;
+      if (!node) return scrollY+heading.getBoundingClientRect().top-64;
+      const rect=node.getBoundingClientRect();
+      const offset=Math.min(Math.max(0,mark.offset),Math.max(0,rect.height+24));
+      return scrollY+rect.top-64+offset;
+    }
+    const r=content.getBoundingClientRect();
+    return scrollY+r.top-64+Math.max(0,r.height-innerHeight+64)*mark.fraction;
   }
   let frame;
   function update() {
@@ -133,30 +185,45 @@
     if (!content.getClientRects().length) return;
     if (anchor && anchor.isConnected) anchor.scrollIntoView({block:'start',behavior:'instant'});
     else if (previous) {
-      const r=content.getBoundingClientRect();
-      const y=scrollY+r.top-64+Math.max(0,r.height-innerHeight+64)*previous;
-      scrollTo({top:y,behavior:'instant'});
+      scrollTo({top:destination(previous),behavior:'instant'});
     }
     paint();
     // Tocbot measures live heading offsets on scroll, including late image,
     // math and diagram layout. Do not rebuild the menu or steal focus.
     if (toc) document.dispatchEvent(new Event('scroll'));
   }
-  const release = () => { anchor=null;previous=null; };
+  let resting, idle;
+  const release = () => { anchor=null;previous=null;resting=null; };
   for (const type of ['wheel','touchstart','pointerdown','keydown'])
     window.addEventListener(type,release,{passive:true,capture:true});
   window.addEventListener('hashchange',()=>{
-    previous=null;
+    release();
     anchor=targetByHash();
     if (anchor) requestAnimationFrame(reflow);
   });
   if (progress) window.addEventListener('scroll',paint,{passive:true});
+  if (key) {
+    // Capture only after scrolling stops. Reapply on a width change, never on
+    // a software keyboard height change, a history traversal or a fragment jump.
+    window.addEventListener('scroll',()=>{
+      clearTimeout(idle);
+      idle=setTimeout(()=>{
+        if (previous || anchor || location.hash || !content.getClientRects().length) return;
+        const mark=bookmark();
+        resting=mark.section && mark.fraction>0 && mark.fraction<1 ? {mark,width:innerWidth} : null;
+      },180);
+    },{passive:true});
+    window.addEventListener('resize',()=>{
+      if (resting && !location.hash && innerWidth!==resting.width && !previous && !anchor) previous=resting.mark;
+    });
+    window.addEventListener('pageshow',event=>{if (event.persisted) release();});
+  }
   if (key) window.addEventListener('pagehide',()=>{
     if (!content.getClientRects().length) return;
-    const amount=fraction();
+    const mark=bookmark();
     try {
-      if (amount>0.01 && amount<0.99)
-        localStorage.setItem(key,JSON.stringify({time:Date.now(),fraction:amount}));
+      if (mark.fraction>0.01 && mark.fraction<0.99)
+        localStorage.setItem(key,JSON.stringify(mark));
       else localStorage.removeItem(key);
     } catch { /* Restricted storage cannot block reading. */ }
   });

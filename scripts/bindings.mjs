@@ -116,7 +116,7 @@ export function collections(name, text) {
       .replace('{{ post.date | date: df_strftime_m }}', "/ <?= date('m', $item['date']) ?>");
     return bind(text, {'for post in site.posts': '$archive as $i => $item',
       'if cur_year != last_year':'$year !== $lastYear', 'unless forloop.first': '$i === 0',
-      'if forloop.last': '$i + 1 === count($archive)'});
+      'if forloop.last': '$item[\'last\']'}).replace(/\n[ \t]*/g,' ');
   }
   return bind(once(text,'{{ page.posts | size }}','<?= $total ?>'), {
     'for post in page.posts':'$posts as $item'

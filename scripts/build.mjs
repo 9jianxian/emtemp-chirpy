@@ -11,12 +11,21 @@ import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
 import { adaptReader } from './reader.mjs';
 import {adapterKey, classify, startCandidate, verified} from './upstream.mjs';
+import {compareBuilds} from './comparison.mjs';
 
 const root = process.cwd();
 const read = file => fs.readFileSync(file, 'utf8');
 const json = file => JSON.parse(read(file));
 const [mode = '--build', ref = 'master'] = process.argv.slice(2);
 const preview = ['--candidate','--candidate-if-changed'].includes(mode);
+const control=process.env.CHIRPY_CONTROL;
+if (control) {
+  delete process.env.CHIRPY_CONTROL;
+  if (mode!=='--build'||!/^run-[a-zA-Z0-9]+$/.test(control)) throw Error('Invalid comparison folder');
+  const folder=path.resolve('.work/candidates',control,'stable');
+  fs.mkdirSync(folder);
+  process.env.CHIRPY_RESULTS=folder;
+}
 if ((!preview && !['--sync', '--check', '--build', '--if-changed'].includes(mode)) || !/^[\w][\w./-]*$/.test(ref) || ref.includes('..')) {
   throw Error('Use npm run sync -- <branch|tag|commit>');
 }
@@ -104,6 +113,12 @@ fs.cpSync('theme', out, {recursive:true});
 candidate?.update('编译资源与视图');
 bundleMarkdown(checkout, stage, out);
 const run = (args, cwd = src) => execFileSync(process.execPath, args, {cwd, stdio:'inherit'});
+if (candidate) {
+  candidate.update('独立重建锁定版本');
+  execFileSync(process.execPath,['scripts/build.mjs','--build'],{cwd:root,stdio:'inherit',
+    env:{...process.env,CHIRPY_BROWSER:'1',CHIRPY_CONTROL:path.basename(candidate.folder)}});
+  candidate.update('编译候选版本');
+}
 const bootstrap = '/node_modules/bootstrap/dist/css/bootstrap.min.css';
 put(src + bootstrap, read(root + bootstrap));
 adaptReader(src, read, put);
@@ -181,7 +196,13 @@ if (mode !== '--build' || process.env.CHIRPY_BROWSER === '1') run(['tests/browse
 const zip = {};
 for (const f of files) zip['chirpy-emlog/' + f.replaceAll('\\','/')] = fs.readFileSync(path.join(out,f));
 const data = zipSync(zip, {level: 7, mtime: new Date(2020,0,1)});
+if (control) {
+  put(process.env.CHIRPY_RESULTS+'/chirpy-emlog.zip',data);
+  process.exit(0);
+}
 if (candidate) {
+  candidate.update('对照组件和性能');
+  candidate.update('对照完成',{comparison:compareBuilds(candidate.folder,data.length)});
   candidate.pass(next,data);
   console.log('Verified candidate: '+candidate.folder+'/chirpy-emlog.zip');
   process.exit(0);

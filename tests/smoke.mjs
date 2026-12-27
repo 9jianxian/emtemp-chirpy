@@ -3,6 +3,19 @@ import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
+for (const flags of ['','&dimensions','&previews','&dimensions&previews','&dimensions&previews&protected']) {
+  const html=page('post=2&photos&edge'+flags);
+  const photos=html.match(/<img [^>]*content\/uploadfile\/[^>]*>/g);
+  assert.equal(photos.length,8);
+  assert(!html.includes('data-ch-attachment'));
+  const sized=flags.includes('dimensions') && !flags.includes('protected');
+  const preview=flags.includes('previews') && !flags.includes('protected');
+  assert.equal(photos.filter(p=>p.includes('width="1200" height="630"')).length,sized?2:0);
+  assert.equal(photos.filter(p=>p.includes('width="360" height="560"')).length,sized?1:0);
+  assert.equal(photos.filter(p=>p.includes('data-ch-thumb="/blog/content/uploadfile/202612/thum-lake.jpg"')).length,preview?2:0);
+  assert.match(photos[7],/width="87" height="41" loading="eager"/);
+  assert(photos.slice(3,7).every(p=>!p.includes(' width=')&&!p.includes('data-ch-thumb')));
+}
 for (const [query,checks] of [
   ['', ['id="post-list"', 'col-md-12','hook-index_loglist_top','page=10','fa-thumbtack']],
   ['cover=1&page=5',['col-md-7','preview-img shimmer','?page=4','?page=6']],

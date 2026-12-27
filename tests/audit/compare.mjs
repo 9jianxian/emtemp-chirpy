@@ -10,8 +10,14 @@ const views=[
   ['dark',1440,960,'dark'],['mobile-dark',390,844,'dark'],['tablet',820,1180,'light'],
   ['compact',320,640,'light'],['landscape',844,390,'dark'],['wide',1920,1080,'light']
 ];
-const filters=new Set(['home','baseline','typography','guide','categories','tags','archives']);
+const filters=new Set(['home','page2','baseline','typography','guide','categories','tags','archives',
+  'parent','category','tag','about','missing','gallery']);
 const regions={
+  gallery:{lake:'img[alt="湖面"]',ridge:'img[alt="山路"]',pines:'img[alt="长图"]',
+    photoCaption:'main .content .img-link + em',returnHeading:'main .content h2:last-of-type'},
+  parent:{entries:'#page-category ul'},category:{entries:'#page-category ul'},tag:{entries:'#page-tag ul'},
+  about:{intro:'main .content'},missing:{notice:'main .content'},
+  page2:{cards:'#post-list',pager:'main nav[aria-label="Page Navigation"]'},
   guide:{tip:'.prompt-tip',info:'.prompt-info',warning:'.prompt-warning',danger:'.prompt-danger',
     quote:'main .content > blockquote:nth-of-type(5)',details:'main details',keyboard:'main p:has(kbd)',
     definitions:'main dl',video:'main video',audio:'main audio',frame:'main iframe'},
@@ -52,13 +58,14 @@ function routes(posts) {
     ['category','/categories/demo/','/?sort=2'],['tags','/tags/','/?chirpy=tags'],
     ['tag','/tags/typography/','/?tag=typography'],['archives','/archives/','/?chirpy=archives'],
     ['about','/about/','/?chirpy=about'],['missing','/404.html','/?post=99999'],
-    ['guide','/guide/','/?post=800']
+    ['guide','/guide/','/?post=800'],['gallery','/gallery/','/?post=801']
   ];
 }
 
 // Both sites receive identical geometric fixtures for the demo CDN. No third-party embeds.
 function sample(file) {
-  const [w,h]=file.includes('devices-mockup')?[1200,630]:file.includes('devtools')?[1212,668]:[972,589];
+  const [w,h]=file.includes('ridge.jpg')?[360,560]:file.includes('pines.jpg')?[480,1440]:
+    file.includes('devices-mockup')?[1200,630]:file.includes('devtools')?[1212,668]:[972,589];
   const bg=file.includes('dark')?'#253547':'#d8e7f2';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 1200 630">'+
     '<rect width="1200" height="630" fill="'+bg+'"/><path fill="#7da3c0" d="M0 515L290 225 620 490 980 162 1200 352V630H0Z"/>'+
@@ -130,7 +137,7 @@ async function load(browser,url,view,id,name,result) {
   for (let i=0;i<first.data.length;i+=4)
     if (first.data.readUInt32LE(i)!==repeat.data.readUInt32LE(i)) values.repeatPixels++;
   if(mode==='desktop'||mode==='mobile') {
-    if(['baseline','typography','guide'].includes(id)) {
+    if(['baseline','typography','guide','gallery'].includes(id)) {
       // An unloaded image without intrinsic dimensions has a zero-sized box.
       // Include it in the scroll pass, excluding only actual hidden alternatives.
       values.imagePass=await page.evaluate(async()=>{
@@ -148,12 +155,18 @@ async function load(browser,url,view,id,name,result) {
       await page.waitForTimeout(350);
       values.missingImages=values.imagePass.failed;
       values.settledHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
+      values.growth=values.settledHeight-values.height;
+      if (id==='gallery') {
+        assert.equal(values.imagePass.count,3,name+' gallery images');
+        assert.equal(values.imagePass.failed,0);
+        assert.equal(values.growth,0,name+' gallery height');
+      }
       await snap('full');
     }
     for(const [part,selector] of Object.entries(regions[id]||{})) {
       if(mode==='mobile' && ['profile','panel'].includes(part)) continue;
       const el=page.locator(selector).first();
-      if (id==='guide') assert(await el.isVisible(),name+' guide: '+part);
+      if (id==='guide'||id==='gallery') assert(await el.isVisible(),name+' '+id+': '+part);
       if(await el.isVisible()) await snap(part,el);
     }
     if (id==='guide') {
@@ -242,6 +255,7 @@ export async function compare({urls,site,core,version,result}) {
 function review({jekyll:a,emlog:b,shots}) {
   const differs=(x,y)=>JSON.stringify(x)!==JSON.stringify(y);
   const notes=[];
+  if(a.imagePass && b.imagePass) notes.push('滚动加载前后整页高度变化 · 原版 '+a.growth+' px，移植版 '+b.growth+' px。高度差不能直接换算为 CLS。');
   if(a.components && b.components) {
     for (const [name,first] of Object.entries(a.components)) {
       const second=b.components[name];

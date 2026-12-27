@@ -7,6 +7,10 @@ $key = getenv('AUDIT_KEY');
 if (!$key || !$port) exit(1);
 $db = new mysqli('127.0.0.1', 'audit_boot', $key, 'chirpy_test', $port);
 $db->set_charset('utf8mb4');
+if (preg_match('/^scale-(100|1000|10000)$/D', $argv[1], $matches)) {
+    require __DIR__.'/scale.php';
+    exit;
+}
 if ($argv[1] === 'stop') {
     $db->query('SHUTDOWN');
     exit;
@@ -57,6 +61,10 @@ $options = [];
 foreach ($defaults as $m) $options[$m[1]] = $m[3] ?? $m[2];
 if (!isset($options['nonce_templet'])) throw new RuntimeException('Review EMLOG options');
 $config = $site['config'];
+if (!empty($site['scale'])) {
+    $site['posts'] = [];
+    $config['paginate'] = 20;
+}
 $options = array_replace($options, [
     'blogurl'=>$site['url'].'/', 'detect_url'=>'n', 'blogname'=>$config['title'], 'bloginfo'=>$config['tagline'],
     'nonce_templet'=>'chirpy-emlog', 'language'=>'zh_CN', 'index_lognum'=>$config['paginate'],
@@ -69,7 +77,7 @@ if (!empty($site['browsingOnly'])) {
     foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',
         'ch_progress'=>'1','ch_resume'=>'1','ch_first_image'=>'1','ch_share_wechat'=>'1','ch_toc_depth'=>'3',
         'ch_playback'=>'1','ch_diagram_zoom'=>'1',
-        'ch_lazy_diagrams'=>'1','ch_lazy_math'=>'1',
+        'ch_lazy_diagrams'=>'1','ch_lazy_math'=>'1','ch_image_size'=>'1','ch_image_preview'=>'1',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);
@@ -88,7 +96,9 @@ if (!empty($site['browsingOnly'])) {
 
 #### 细节
 
-旧文章','','1',2,'n','y','blog','',''),
+旧文章
+
+![湖畔](/content/uploadfile/202612/lake.jpg)','','1',2,'n','y','blog','',''),
         (302,'搜索演示 一',1609459201,'```mermaid
 graph LR
 A --> B
@@ -105,6 +115,7 @@ A --> B
         (309,'搜索演示 待审核',1609459207,'','','1',2,'n','n','blog','',''),
         (320,'个人简介',1609459210,'独立页面内容','','1',0,'n','y','page','','')");
     $db->query("INSERT INTO audit_tag (tid,tagname,gid) VALUES (80,'技术 C++ & C#','302,303,304,305')");
+    $db->query("INSERT INTO audit_attachment (filepath,width,height) VALUES ('../content/uploadfile/202612/thum-lake.jpg',1200,630)");
     $db->query("INSERT INTO audit_blog_fields (gid,field_key,field_value) VALUES
         (301,'chirpy_toc','4'),(301,'chirpy_cover_caption','测试图注'),
         (301,'chirpy_cover_dark','/content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-192x192.png'),
@@ -165,6 +176,12 @@ $stmt->execute();
 if ($db->query('SELECT content FROM audit_blog WHERE gid=800')->fetch_row()[0] !== $guide) {
     throw new RuntimeException('Standalone page body mismatch');
 }
+$gallery=file_get_contents(__DIR__.'/gallery-emlog.md');
+if (hash('sha256',$gallery) !== ($site['guides'][3]['hash'] ?? '')) throw new RuntimeException('Rebuild the gallery fixtures');
+$stmt=$db->prepare("INSERT INTO audit_blog (gid,title,date,content,excerpt,author,sortid,hide,checked,type)
+    VALUES (801,'图文阅读',1609459201,?,'',1,0,'n','y','page')");
+$stmt->bind_param('s',$gallery);
+$stmt->execute();
 $stmt = $db->prepare('INSERT INTO audit_blog (gid,title,date,content,excerpt,cover,sortid,top,tags)
     VALUES (?,?,?,?,?,?,?,?,?)');
 foreach ($site['posts'] as $p) {

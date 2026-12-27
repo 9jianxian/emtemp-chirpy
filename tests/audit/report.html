@@ -38,6 +38,7 @@ guide:'组件手册 · 独立页面',tip:'技巧',info:'信息',warning:'警告'
 desktop:'桌面浅色',mobile:'手机浅色',dark:'桌面深色','mobile-dark':'手机深色',tablet:'平板浅色',
 compact:'小屏手机',landscape:'横屏深色',wide:'宽屏',toc:'桌面目录',popup:'手机目录',cover:'封面',caption:'封面说明',tail:'文章底部',sharing:'分享栏',adjacent:'相邻文章',pinned:'置顶卡片',list:'列表主体',
 viewport:'首屏',full:'完整文章',header:'文章头部',cards:'文章卡片',tasks:'任务列表',code:'代码',table:'表格',prompts:'提示块',related:'相关文章',todo:'嵌套任务',filename:'Sass 代码',notes:'脚注'};
+Object.assign(names,{gallery:'图文阅读',lake:'横图',ridge:'竖图',pines:'长图',photoCaption:'图片说明',returnHeading:'图后标题',entries:'文章列表',intro:'简介',notice:'提示',pager:'分页'});
 const rows=r.records,buttons=Array.from($('tools').children);
 const paths=[...new Set(rows.map(x=>x.id))];
 $('version').textContent='Jekyll Chirpy '+r.upstream.version+'　/　EMLOG 移植版 '+r.version+'　·　Chromium '+r.browser;

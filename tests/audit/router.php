@@ -1,6 +1,19 @@
 <?php
 // Restrict the temporary PHP server to the front controller and theme assets.
 if (PHP_SAPI !== 'cli-server') exit;
+if (getenv('AUDIT_SCALE') === '1') {
+    $started = hrtime(true);
+    $GLOBALS['auditSql'] = [0,0,0];
+    register_shutdown_function(static function () use ($started) {
+        [$queries,$ns,$rows] = $GLOBALS['auditSql'];
+        $metrics = ['ms'=>(hrtime(true)-$started)/1e6, 'php'=>PHP_VERSION,'queries'=>$queries,
+            'sqlMs'=>$ns/1e6,'rows'=>$rows,'peak'=>memory_get_peak_usage(false)];
+        $source=(new ReflectionFunction('ch_archive'))->getFileName();
+        preg_match('/^Version: ([\d.]+)/m',file_get_contents(dirname($source).'/header.php'),$version);
+        $metrics['template']=$version[1];
+        file_put_contents(getcwd().'/timing.json',json_encode($metrics));
+    });
+}
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 // Exercise real hooks without exposing an admin session or accepting article text.
 if ($path === '/test-edit' && $_SERVER['REQUEST_METHOD'] === 'POST' && getenv('AUDIT_EDIT_KEY')

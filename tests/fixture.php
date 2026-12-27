@@ -96,6 +96,8 @@ function _g($key) {
     if ($key === 'ch_playback') return isset($q['speed']) ? '1' : '0';
     if ($key === 'ch_lazy_diagrams') return isset($q['delayDiagram']) ? '1' : '0';
     if ($key === 'ch_lazy_math') return isset($q['delayMath']) ? '1' : '0';
+    if ($key === 'ch_image_size') return isset($q['dimensions']) ? '1' : '0';
+    if ($key === 'ch_image_preview') return isset($q['previews']) ? '1' : '0';
     if ($key === 'ch_toc_depth') return $q['depth'] ?? '';
     if ($key === 'ch_cc' && isset($q['noCC'])) return '0';
     if (isset($q['reader']) && in_array($key,['ch_resume','ch_progress','ch_first_image'],true)) return '1';
@@ -209,6 +211,21 @@ class Database {
     public static function getInstance() { return new self; }
     public function query($statement) {
         self::$queries++;
+        if (strpos($statement,'SELECT filepath,width,height FROM test_attachment ') === 0) {
+            static $asked = false;
+            $q = $GLOBALS['query'];
+            if ($asked || isset($q['protected']) || !isset($q['photos']) ||
+                (!isset($q['dimensions']) && !isset($q['previews'])) ||
+                strpos($statement,'outside')!==false || strpos($statement,'custom')!==false) {
+                throw new Exception('Unexpected attachment lookup');
+            }
+            $asked = true;
+            return [
+                ['filepath'=>'../content/uploadfile/202612/thum-lake.jpg','width'=>1200,'height'=>630],
+                ['filepath'=>'../content/uploadfile/202612/portrait.jpg','width'=>360,'height'=>560],
+                ['filepath'=>'../content/uploadfile/202612/empty.jpg','width'=>0,'height'=>0]
+            ];
+        }
         if (strpos($statement, 'SELECT date FROM test_blog ') === 0) {
             static $read = false;
             if ($read || Input::getStrVar('widgets') !== 'all') throw new Exception('Unexpected date query');
@@ -273,6 +290,11 @@ if (isset($query['tagcase'])) {
 if (isset($query['untagged'])) {
     foreach ($logs as &$log) $log['tags'] = '';
     unset($log);
+}
+if (isset($query['dense'])) {
+    $long = str_repeat('Long标题',24);
+    $logs[0]['title']=$logs[0]['log_title']=$long;
+    $tagRows[0]['tagname']=$long;
 }
 $published = $logs;
 if (isset($query['fixture'])) exit(json_encode($logs));
@@ -527,6 +549,25 @@ if ($layoutCase) {
 }
 if (isset($query['zero'])) $excerpt_raw='0';
 if (isset($query['stress'])) $excerpt_raw=str_repeat('Unbroken',25);
+if (isset($query['photos'])) {
+    $upload = BLOG_URL.'content/uploadfile/202612/';
+    $content_raw = "## 画册\n\n![横图]({$upload}lake.jpg?v=2)\n*晨光*\n\n".
+        "![竖图]({$upload}portrait.jpg)\n\n![重复]({$upload}lake.jpg)\n\n".
+        "## 后记\n\n一段文字。\n\n".str_repeat("阅读笔记。\n\n",24);
+    if (isset($query['edge'])) {
+        $content_raw .= "![无记录]({$upload}missing.jpg)\n\n![无尺寸]({$upload}empty.jpg)\n\n".
+            "![外部](https://example.org/blog/content/uploadfile/202612/outside.jpg)\n\n".
+            "![越界]({$upload}../outside.jpg)\n\n".
+            "<img src=\"{$upload}custom.jpg\" width=\"87\" height=\"41\" loading=\"eager\">\n\n".
+            "`![示例]({$upload}outside.jpg)`";
+    }
+}
+if (isset($query['bookmark'])) {
+    $intro = str_repeat("导言。\n\n",isset($query['edited']) ? 60 : 17);
+    $insert = isset($query['edited']) ? "本节新增的段落。\n\n" : '';
+    $content_raw = "## 前言\n\n".$intro."## 深入阅读\n\n".$insert."第一段。\n\n第二段。\n\n目标段落。\n\n".
+        "## 结语\n\n".str_repeat("后记。\n\n",35);
+}
 if (isset($query['distant'])) {
     $gap=str_repeat("排版与阅读。\n\n",100);
     $content_raw="## 开始\n\n".$gap."## 第一节\n\n```mermaid\ngraph LR\nA-->B\n```\n\n".'$$x^2+y^2=z^2$$'."\n\n"
@@ -537,6 +578,7 @@ if (isset($query['bare'])) { $tags=''; $sortid=-1; $neighborLog=[]; }
 if (isset($query['protected'])) $password='x';
 $allow_remark = 'y';
 $logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
+if (isset($query['protected'])) $logData['password']='x';
 if (ISLOGIN) $logData += ['hide'=>'y','tags'=>'93'];
 foreach ($emHooks['article_content_echo'] as $callback) $callback($logData, $logData);
 $log_content = $logData['log_content'];

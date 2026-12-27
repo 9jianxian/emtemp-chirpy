@@ -57,6 +57,8 @@ export function startCandidate(dir,base,commit,key) {
       '变更文件 '+rows.length+' 个。具体路径和主题版本见 report.json。', '',
       '| 范围 | 文件 | 检查位置 |','| --- | --- | --- |',...rows,'',
       report.status==='passed'?'安装包 SHA-256 `'+report.sha256+'`':'本次尚无通过验证的候选包。','',
+      ...(report.comparison ? ['[组件截图及性能对照](comparison.md) · '+report.comparison.total+
+        ' 组，'+report.comparison.changed+' 组有变化。',''] : []),
       '稳定安装包和锁文件保持原样。人工核对后可运行 `npm run sync -- '+commit+'`。',''
     ].join('\n'));
   };

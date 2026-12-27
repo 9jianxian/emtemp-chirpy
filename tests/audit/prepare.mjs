@@ -44,6 +44,7 @@ const config = {
 fs.writeFileSync(src+'/_audit.yml',stringify(config));
 fs.copyFileSync('tests/audit/2019-08-10-baseline.md',src+'/_posts/2019-08-10-baseline.md');
 fs.copyFileSync('tests/audit/guide-jekyll.md',src+'/guide.md');
+fs.copyFileSync('tests/audit/gallery-jekyll.md',src+'/gallery.md');
 const posts = fs.readdirSync(src+'/_posts').filter(f=>f.endsWith('.md')).sort().map((file,i)=>{
   const raw = read(src+'/_posts/'+file);
   const [,front,body] = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
@@ -69,6 +70,9 @@ assert.ok(fs.existsSync(src+'/_site/guide/index.html'));
 const guides=['jekyll','emlog'].map(engine=>({
   slug:'guide-'+engine,hash:createHash('sha256').update(read('tests/audit/guide-'+engine+'.md')).digest('hex')
 }));
+assert.ok(fs.existsSync(src+'/_site/gallery/index.html'));
+for (const slug of ['gallery-jekyll','gallery-emlog']) guides.push({slug,
+  hash:createHash('sha256').update(read('tests/audit/'+slug+'.md')).digest('hex')});
 const meta = {source:path.basename(src),lock,config,posts,guides};
 fs.writeFileSync(work+'/site.json',JSON.stringify(meta,null,2));
 console.log('Built independent Jekyll production site:',src+'/_site');
