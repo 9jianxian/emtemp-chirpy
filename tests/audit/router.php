@@ -27,6 +27,7 @@ if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_
     });
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (getenv('AUDIT_PWA')==='1' && $path==='/content/uploadfile/202612/app.png') return false;
 if (getenv('AUDIT_PWA')==='1' && $path==='/other-worker.js') {
     header('Content-Type: application/javascript');
     echo 'self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));';
@@ -71,7 +72,8 @@ if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
         $_SERVER['SCRIPT_FILENAME']=getcwd().'/admin/index.php';
         require getcwd().'/init.php';
         header('X-Fixture-Role: '.ROLE);
-        if (Input::getIntVar('chirpy_cache')===1 || Input::getIntVar('chirpy_performance')===1) { http_response_code(403); exit; }
+        if (Input::getIntVar('chirpy_cache')===1 || Input::getIntVar('chirpy_performance')===1 ||
+            Input::getIntVar('chirpy_health')===1) { http_response_code(403); exit; }
         doAction('adm_menu_data');
         exit;
     }

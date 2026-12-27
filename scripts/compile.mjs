@@ -89,7 +89,7 @@ export function compile(src, out, version) {
   write('notification',include('notification'));
   write('metadata-hook', `<link rel="alternate" type="application/rss+xml" href="${blog}rss.php">
     <?php if ($pwa): ?><link rel="manifest" href="${blog}?chirpy_pwa=manifest">
-    <script defer data-ch-pwa="<?= ch_e($pwa) ?>" data-scope="${blog}" src="${path}assets/js/pwa.js"></script><?php endif; ?>
+    <script defer data-ch-pwa="<?= ch_e($pwa) ?>" data-scope="${blog}" src="${path}assets/js/pwa.js"<?php if (ch_option('pwa_ios')==='1'): ?> data-ios<?php endif; ?><?php if (ch_option('pwa_follow')==='1'): ?> data-follow<?php endif; ?>></script><?php endif; ?>
     <?php doAction('index_head'); ?>`);
   let head = once(include('head'), /{%[- ]+capture seo_tags[\s\S]*?{{ seo_tags }}/, `<meta name="description" content="<?= ch_e($metaDescription) ?>">
     <meta name="keywords" content="<?= ch_e($keywords) ?>">

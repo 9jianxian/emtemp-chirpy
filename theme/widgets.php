@@ -146,7 +146,8 @@ function ch_widget_url($value)
 
 function ch_widget_avatar($user)
 {
-    return ch_widget_url($user['avatar'] ?? '');
+    $src=ch_widget_url($user['avatar'] ?? '');
+    return ch_option('privacy')==='1' && !ch_local_resource($src) ? '' : $src;
 }
 
 function ch_widget_dates($calendar)

@@ -25,17 +25,21 @@ function ch_first_image($source, $rendered = null)
 function ch_cover($row, $rendered = null)
 {
     $src = ch_link_url($row['log_cover'] ?? '', true);
+    $privateAssets=ch_option('privacy')==='1';
+    if ($privateAssets && !ch_local_resource($src)) $src='';
     if (isset($src[0]) && $src[0] === '#') $src = '';
     $fields = $row['fields'] ?? [];
     if ((string)($row['password'] ?? '') !== '') return [$src, '', ''];
     if ($src === '' && ch_option('first_image') === '1') {
         $src = ch_first_image($row['content_raw'] ?? $row['content'] ?? '', $rendered);
+        if (ch_option('click_media')==='1' && !ch_local_resource($src)) $src='';
     }
     if ($src === '') $src=ch_link_url(ch_option('default_cover'),true);
-    if ($src === '') return ['', '', ''];
+    if ($src === '' || ($privateAssets && !ch_local_resource($src))) return ['', '', ''];
     $attrs = '';
     foreach (['dark','lqip'] as $key) {
         $url = ch_link_url($fields['chirpy_cover_'.$key] ?? '', true);
+        if ($privateAssets && !ch_local_resource($url)) continue;
         if ($url !== '' && $url[0] !== '#' && $url !== $src) $attrs .= ' data-ch-' . $key . '="' . ch_e($url) . '"';
     }
     $focus = trim((string)($fields['chirpy_cover_focus'] ?? ''));

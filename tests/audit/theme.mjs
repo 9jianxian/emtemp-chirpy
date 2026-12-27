@@ -23,6 +23,15 @@ const names=Object.keys(files).map(file=>{
 });
 assert.equal(new Set(names.map(k=>k.toLowerCase())).size,names.length);
 assert(zip.length<5*1024*1024);
+const small=fs.readFileSync('dist/chirpy-emlog-lite.zip');
+assert(small.length<=4.5*1024*1024);
+const light=unzipSync(small);
+const omitted=names.filter(name=>!light[prefix+name]);
+assert.deepEqual(omitted.sort(),'af ca da de es fr hi it ko nb nn sv'.split(' ').map(l=>'assets/lib/mathjax/sre/mathmaps/'+l+'.json'));
+for (const [name,bytes] of Object.entries(light)) assert.equal(hash(bytes),hash(files[name]),name);
+const integrity=JSON.parse(read('views/integrity.json'));
+assert.deepEqual(Object.keys(integrity).sort(),names.filter(n=>!omitted.includes(n)&&n!=='views/integrity.json').sort());
+for (const [file,digest] of Object.entries(integrity)) assert.equal(hash(buf(file)),digest,file);
 for (const key of ['header','footer','echo_log','log_list','page','module','side','404','pw','user','plugins','options']) {
   assert(names.includes(key+'.php'),key);
 }
@@ -84,7 +93,7 @@ for (const name of views) {
 once(read('views/home.php'),"doAction('index_loglist_top')");
 once(read('views/post.php'),"View::getView('comments')");
 once(read('comments.php'),"doAction('log_related', $logData)");
-for (const name of ['performance_admin.php','cache_admin.php']) {
+for (const name of ['performance_admin.php','cache_admin.php','health_admin.php']) {
   const panel=read(name);
   for (const rule of ["ROLE!=='admin'","'POST'","hash_equals(","LoginAuth::getToken()","private, no-store",
     "frame-ancestors 'none'","form-action 'self'",'X-Content-Type-Options: nosniff']) assert(panel.includes(rule),name+' '+rule);
@@ -113,6 +122,7 @@ for (const [file,bytes] of Object.entries(hosted)) {
 assert.deepEqual(Object.keys(manifest.files).sort(),names.filter(n=>n.startsWith('assets/')).sort());
 assert.equal(Object.keys(hosted).length,Object.keys(manifest.files).length+2);
 const result={version,php:php('echo PHP_VERSION;'),sha256:hash(zip),bytes:zip.length,files:names.length,
+  lite:{bytes:small.length,sha256:hash(small),omitted},integrity:Object.keys(integrity).length,
   phpFiles:phpFiles.length,includes,views:views.length,licenses:licenses.length,assets:Object.keys(manifest.files).length,
   workerFiles:Object.keys(allowed),sha256ByFile:Object.fromEntries(names.map(n=>[n,hash(buf(n))]))};
 console.log('Verified',version,'on PHP',result.php,zip.length,'bytes, SHA-256',result.sha256);

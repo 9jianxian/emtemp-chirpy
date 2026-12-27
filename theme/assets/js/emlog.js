@@ -116,6 +116,39 @@
 
   const content = $('main article > .content');
   if (content) {
+    const space=img=>{
+      const clear=()=>img.removeAttribute('data-ch-space');
+      if (img.complete) clear();
+      else {
+        img.addEventListener('load',clear,{once:true});
+        img.addEventListener('error',clear,{once:true});
+      }
+    };
+    for (const img of content.querySelectorAll('img[data-ch-space]')) space(img);
+    for (const btn of content.querySelectorAll('button.ch-consent')) {
+      const tpl=btn.nextElementSibling;
+      if (!tpl?.matches('template[data-ch-media]')) continue;
+      btn.addEventListener('click',event=>{
+        event.preventDefault();
+        const fragment=tpl.content;
+        const media=fragment.querySelector('iframe,video,audio,img');
+        if (!media) return;
+        for (const el of fragment.querySelectorAll('img,iframe')) el.referrerPolicy='no-referrer';
+        for (const el of fragment.querySelectorAll('img,iframe,video,audio,source,track')) {
+          for (const key of ['poster','srcset','srcdoc','src']) {
+            const attr='data-ch-wait-'+key;
+            if (!el.hasAttribute(attr)) continue;
+            el.setAttribute(key,el.getAttribute(attr));
+            el.removeAttribute(attr);
+          }
+        }
+        if (media.matches('video,audio,iframe')) prepareMedia(media);
+        btn.replaceWith(fragment);
+        tpl.remove();
+        if (media.hasAttribute('data-ch-space')) space(media);
+        if (!media.matches('img')) media.focus({preventScroll:true});
+      },{once:true});
+    }
     for (const ref of content.querySelectorAll('sup > a.footnote-ref')) {
       ref.classList.add('footnote');
       ref.setAttribute('role','doc-noteref');
@@ -154,11 +187,12 @@
       wrap.append(table);
     }
     // The source, sandbox, consent, controls and playback policy belong to the author.
-    for (const media of content.querySelectorAll('video,audio,iframe')) {
-      if (media.closest('pre,code') || media.matches('.embed-audio,.embed-video')) continue;
+    for (const media of content.querySelectorAll('video,audio,iframe')) prepareMedia(media);
+    function prepareMedia(media) {
+      if (media.closest('pre,code') || media.matches('.embed-audio,.embed-video')) return;
       const frame = media.tagName === 'IFRAME';
       if (frame && !media.hasAttribute('allowfullscreen') &&
-          !media.matches('[src*="/embed/"],[src*="player.bilibili.com/"],[src*="player.vimeo.com/"]')) continue;
+          !media.matches('[src*="/embed/"],[src*="player.bilibili.com/"],[src*="player.vimeo.com/"]')) return;
       media.classList.add(media.tagName === 'AUDIO' ? 'embed-audio' : 'embed-video');
       if (!frame) media.classList.add('file');
       const width = Number(media.getAttribute('width'));

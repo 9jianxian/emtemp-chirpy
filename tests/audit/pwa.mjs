@@ -1,9 +1,55 @@
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium,firefox,webkit} from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
+
+export async function verifyPwaEngines(origin,seed,version,temporarySite) {
+  assert.equal(new URL(origin).hostname,'127.0.0.1');
+  const engines=[];
+  seed('pwa-install');
+  seed('pwa-on');
+  for (const type of [firefox,webkit]) {
+    const browser=await type.launch();
+    try {
+      const page=await browser.newPage({viewport:{width:390,height:844}});
+      const errors=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(origin+'/');
+      assert.equal(await page.locator('link[rel=manifest]').count(),1);
+      const available=await page.evaluate(()=>window.isSecureContext && 'serviceWorker' in navigator);
+      assert(available,type.name()+' worker support');
+      await page.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:15000});
+      const registration=await page.evaluate(async()=>{
+        const reg=await navigator.serviceWorker.ready;
+        return [reg.scope,reg.active.scriptURL];
+      });
+      assert.deepEqual(registration,[origin+'/',origin+'/?chirpy_pwa=worker']);
+      await page.goto(origin+'/?post=303');
+      assert(await page.locator('main .content').isVisible());
+      await page.reload();
+      const stored=await page.evaluate(async()=>{
+        const name=(await caches.keys()).find(k=>k.startsWith('chirpy-emlog:%2F:'));
+        return (await (await caches.open(name)).keys()).map(r=>r.url);
+      });
+      assert(stored.length>0 && stored.length<=7 && stored.every(url=>url.startsWith(origin+'/content/templates/chirpy-emlog/assets/')));
+      await temporarySite(false);
+      const offline=await page.goto(origin+'/');
+      assert.equal(offline.status(),503);
+      assert.equal(await page.title(),'暂时离线');
+      await temporarySite(true);
+      await page.goto(origin+'/');
+      assert(await page.locator('#post-list').isVisible());
+      assert.deepEqual(errors,[]);
+      const result={engine:type.name(),version:browser.version(),cached:stored.length,offline:offline.status()};
+      engines.push(result);
+      console.log(result);
+    } finally {await browser.close();}
+  }
+  fs.writeFileSync('.work/audit/pwa-engines.json',JSON.stringify({version,engines,
+    sha256:createHash('sha256').update(fs.readFileSync('dist/chirpy-emlog.zip')).digest('hex')},null,2));
+}
 
 export async function verifyPwa(origin,key,seed,app,version) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
@@ -12,7 +58,8 @@ export async function verifyPwa(origin,key,seed,app,version) {
   const checks=[], errors=[];
   const check=(label,ok)=>{assert(ok,label); console.log('OK',label); checks.push(label);};
   const root=origin+'/', worker=root+'?chirpy_pwa=worker', manifest=root+'?chirpy_pwa=manifest';
-  const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark'});
+  const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:'dark'});
+  const page=await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror',e=>errors.push(e.message));
   const api=page.request;
@@ -53,10 +100,64 @@ export async function verifyPwa(origin,key,seed,app,version) {
       if (route==='?post=303') verifyHook(html,'log_related','普通正文','<!--probe-index_footer');
     }
     check('开发模式下七类页面的四个核心挂载点及文章参数',true);
+    const panel=root+'admin/index.php?chirpy_health=1';
+    const login=async (client,sample)=>assert.equal((await client.request.post(root+'sample-user',
+      {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
+    const manager=await browser.newPage();
+    await login(manager,0);
+    check('面板未开启时管理员也不能运行',(await manager.request.get(panel)).status()===403);
+    fs.mkdirSync(app+'/content/uploadfile/202612',{recursive:true});
+    fs.copyFileSync(theme+'/assets/img/favicons/web-app-manifest-192x192.png',app+'/content/uploadfile/202612/app.png');
     seed('pwa-install');
+    check('访客无法访问站点检查',(await api.get(panel)).status()===403);
+    for (const role of [1,2]) {
+      const staff=await browser.newPage();
+      await login(staff,role);
+      check(['','编辑无权检查','作者无权检查'][role],(await staff.request.get(panel)).status()===403);
+      await staff.close();
+    }
+    const access=await manager.goto(panel);
+    check('检查页禁止缓存与嵌入，默认不执行',access.status()===200 && access.headers()['cache-control'].includes('no-store') &&
+      access.headers()['x-frame-options']==='DENY' && !await manager.locator('article').count());
+    const run=async(token,operation='export')=>manager.request.post(panel,{form:{token,operation}});
+    check('操作拒绝空令牌及错误令牌',(await run('')).status()===403 && (await run('bad')).status()===403);
+    await manager.locator('[value=inspect]').click();
+    await manager.locator('#check-files').waitFor();
+    await manager.setViewportSize({width:360,height:720});
+    check('移动端检查结果不溢出',await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await manager.screenshot({path:'.work/audit/health-360.png',fullPage:true});
+    const token=await manager.locator('[name=token]').inputValue();
+    const report=await (await run(token)).json();
+    const inspect=report.checks;
+    assert.equal(inspect.files.state,'ok',JSON.stringify(inspect.files));
+    check('完整文件、外部图标回退与代理未知状态',inspect.icons.state==='advice' && inspect.headers.state==='unknown' &&
+      Object.keys(inspect).length===13 && (await run(token,'unknown')).status()===400);
+    check('导出不含主机、内容、路径、身份或会话值',
+      [token,origin,app,'fixture','我的阅读站','example.org','uploadfile','127.0.0.1'].every(v=>!JSON.stringify(report).includes(v)));
+    const asset=theme+'/assets/js/health.js', saved=fs.readFileSync(asset);
+    try {
+      fs.appendFileSync(asset,'\n// fixture');
+      check('发现文件变化',(await (await run(token)).json()).checks.files.state==='fix');
+    } finally { fs.writeFileSync(asset,saved); }
+    await manager.close();
     await page.reload();
     const response=await api.get(manifest);
     const appInfo=await response.json();
+    check('自定义名称、简介、主题色、错误背景和双尺寸回退',appInfo.name==='我的阅读站' &&
+      appInfo.description==='应用简介' && appInfo.theme_color==='#124780' && appInfo.background_color==='#ffffff' &&
+      appInfo.icons[0].src==='/content/uploadfile/202612/app.png' && appInfo.icons[1].src.endsWith('web-app-manifest-512x512.png'));
+    for (const [mode,color] of [['light','#f7f7f7'],['dark','#1b1b1e']]) {
+      await page.evaluate(mode=>{document.documentElement.dataset.bsTheme=mode;},mode);
+      check('窗口颜色跟随 '+mode,await page.evaluate(color=>[...document.querySelectorAll('meta[name=theme-color]')].every(m=>m.content===color),color));
+    }
+    for (const standalone of [false,true]) {
+      const mobile=await browser.newPage({userAgent:'iPhone Safari',viewport:{width:390,height:844}});
+      await mobile.addInitScript(value=>Object.defineProperty(navigator,'standalone',{value}),standalone);
+      await mobile.goto(root);
+      check(standalone?'独立窗口返回首页':'iOS 安装提示',await mobile.locator('#ch-install '+(standalone?'a':'span')).isVisible() &&
+        !await mobile.locator('#ch-install button').isVisible());
+      await mobile.close();
+    }
     check('同源动态清单和名称截断',response.headers()['content-type'].startsWith('application/manifest+json') &&
       appInfo.short_name==='阅读 & "Chirpy' && appInfo.name && appInfo.scope==='/' && appInfo.start_url==='/' && appInfo.id==='/' &&
       appInfo.display==='standalone' && appInfo.icons.length===2);
@@ -137,6 +238,28 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await page.context().setOffline(false);
     await Promise.all([page.waitForNavigation(),page.getByRole('link',{name:'重新加载'}).click()]);
     check('恢复联网重试后重新读取首页',await page.locator('#post-list').isVisible());
+    const tools=await page.context().newPage();
+    await login(tools,0);
+    await tools.goto(panel);
+    const status=tools.locator('[role=status]');
+    const operation=async (op,substring)=>{
+      await tools.locator('[data-operation='+op+']').click();
+      await until(op,async()=> (await status.innerText()).includes(substring));
+    };
+    await operation('read','缓存版本');
+    await tools.screenshot({path:'.work/audit/health-pwa.png',fullPage:true});
+    check('浏览器显示当前缓存版本和内容大小',/[a-f0-9]{24}，共 [1-7] 项，内容约 .+ KiB/.test(await status.innerText()));
+    tools.once('dialog',d=>d.dismiss());
+    await operation('clear','已取消');
+    assert((await paths()).length>0);
+    tools.once('dialog',d=>d.accept());
+    await operation('clear','共 0 项');
+    check('确认后清空当前目录缓存，保留其他应用',!(await paths()).length && (await keys()).includes('other-app'));
+    await operation('update','已检查更新');
+    await tools.close();
+    await page.context().clearCookies();
+    await page.reload();
+    await until('清理后再次写入',async()=> (await paths()).length>0);
     const next=active.replace(/const current = "[a-f0-9]{24}"/,'const current = "333333333333333333333333"');
     assert.notEqual(next,active);
     fs.writeFileSync(file,next);
@@ -151,6 +274,11 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await until('更新激活',async()=> (await keys()).includes('chirpy-emlog:%2F:'+'3'.repeat(24)) &&
       !(await keys()).some(k=>k.startsWith('chirpy-emlog:%2F:')&&!k.endsWith('33333333')));
     check('确认更新后不重载当前页面',await page.evaluate(()=>window.keepDraft==='unfinished'));
+    fs.writeFileSync(file,active);
+    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update();});
+    await toast.locator('[aria-label="Update"]').click();
+    await until('回滚',async()=> (await keys()).some(k=>k.endsWith(active.match(/const current = "(\w+)"/)[1])));
+    check('版本回滚不丢草稿',await page.evaluate(()=>window.keepDraft==='unfinished'));
     seed('pwa-off');
     await page.goto(root+'?post=303');
     await until('停用注销',async()=>!(await registrations()).length);

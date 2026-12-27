@@ -144,7 +144,84 @@ async function deferredModes(open,host) {
   await page.close();
 }
 
+async function lateMedia(open,host,engine) {
+  const metrics=[];
+  for (const width of [390,1440]) {
+    const page=await open({width,height:width===390?844:960});
+    const remote=[];
+    const svg={contentType:'image/svg+xml',body:sampleImage('landscape')};
+    await page.route('**/blog/*.jpg',r=>r.fulfill(svg));
+    await page.route('**/media.example.org/**',r=>{
+      remote.push(r.request().url());
+      return r.fulfill(svg);
+    });
+    await page.goto(host+'?post=2&policy&privacy');
+    await ready(page);
+    const consent=page.locator('main .content button.ch-consent');
+    assert.equal(await consent.count(),5);
+    assert.deepEqual(remote,[]);
+    await consent.first().focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>document.querySelector('img[alt="远程"]')?.naturalWidth>0);
+    assert.deepEqual(remote,['https://media.example.org/test.png']);
+    assert.equal(await consent.count(),4);
+    await page.addInitScript(()=>{
+      window.shift=0;
+      if (PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
+        new PerformanceObserver(list=>{
+          for (const e of list.getEntries()) if (!e.hadRecentInput) window.shift+=e.value;
+        }).observe({type:'layout-shift',buffered:true});
+      } else window.shift=null;
+    });
+    for (const flags of ['','&dimensions','&image_ratio=1','&steady','&image_ratio=1&steady&fail']) {
+      let release;
+      const held=new Promise(resolve=>{release=resolve;});
+      const timer=setTimeout(release,9000);
+      const match='**/content/uploadfile/202612/**';
+      await page.route(match,async route=>{
+        await held;
+        const portrait=route.request().url().includes('portrait');
+        return route.fulfill({contentType:'image/svg+xml',body:flags.includes('fail')?'':sampleImage(portrait?'portrait':'landscape')});
+      });
+      try {
+        await page.goto(host+'?post=2&photos'+flags,{waitUntil:'domcontentloaded'});
+        await page.waitForSelector('main .content .img-link',{state:'attached'});
+        // Isolate the optional correction from each engine's own scroll anchoring.
+        await page.addStyleTag({content:'html,body,main,*{overflow-anchor:none!important;scroll-behavior:auto!important}'});
+        const target=page.locator('main .content p').filter({hasText:'阅读笔记'}).nth(2);
+        await page.evaluate(async()=>Promise.all([...document.fonts].filter(f=>f.status==='loading').map(f=>f.loaded)));
+        await target.evaluate(el=>scrollBy({top:el.getBoundingClientRect().top-82,behavior:'instant'}));
+        await page.waitForTimeout(350);
+        const top=()=>target.evaluate(el=>el.getBoundingClientRect().top);
+        const before=await top();
+        const placeholders=await page.locator('main .content img[data-ch-space]').count();
+        assert.equal(placeholders,flags.includes('image_ratio')?3:0);
+        release();
+        await page.waitForFunction(()=>[...document.querySelectorAll('main .content img')].every(i=>i.complete));
+        await ready(page);
+        await page.waitForTimeout(220);
+        const delta=await top()-before;
+        metrics.push({width,flags:flags||'default',before,delta,shiftSum:await page.evaluate(()=>window.shift)});
+        if (flags.includes('steady') || flags.includes('dimensions')) assert(Math.abs(delta)<=1,JSON.stringify(metrics));
+        assert.equal(await page.locator('main .content img[data-ch-space]').count(),0);
+        if (flags.includes('steady')) {
+          await page.keyboard.press('PageDown');
+          await page.waitForTimeout(400);
+          assert(await top()<before-20,'release on keyboard input');
+        }
+      } finally {
+        clearTimeout(timer);
+        release();
+        await page.unroute(match);
+      }
+    }
+    await page.close();
+  }
+  fs.writeFileSync((process.env.CHIRPY_RESULTS || '.work')+'/late-'+engine+'.json',JSON.stringify(metrics,null,2)+'\n');
+}
+
 export async function checkStability(open,host,engine) {
+  await lateMedia(open,host,engine);
   await slowPictures(open,host,engine);
   console.log(engine,'image dimensions, thumbnails, rotation and settled layout passed.');
   await bookmarks(open,host);

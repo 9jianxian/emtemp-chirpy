@@ -13,6 +13,8 @@ $options = ['TplOptionsNavi'=>['type'=>'radio','name'=>'Chirpy','values'=>[
     'ch-cdn'=>'CDN 与资源',
     'ch-speed'=>'性能优化',
     'ch-scale'=>'缓存与归档',
+    'ch-security'=>'安全与隐私',
+    'ch-pwa'=>'PWA 应用',
     'ch-footer'=>'页脚',
 ]]];
 $add = static function ($key, $name, $type, $default, $description='', $extra=[]) use (&$options, &$group) {
@@ -26,8 +28,6 @@ $add('subtitle', '侧栏副标题', 'text', '', '留空使用 EMLOG 站点描述
 $add('avatar', '侧栏头像', 'image', '');
 $add('favicon', '网站图标', 'image', '', '可填写本站路径或完整 HTTPS 图片地址，留空保持原版。');
 $add('touch_icon', 'Apple Touch Icon', 'image', '', '可填写本站路径或完整 HTTPS 图片地址，留空保持原版。');
-$add('pwa', '安装为应用（PWA）', 'radio', '0', '使用 HTTPS。仅安装提供应用清单。离线模式另在本站目录注册 Service Worker，只缓存指定主题资源，断网时提供重试页，不保存文章。已有其他 PWA 时请选仅安装。', ['values'=>['0'=>'关闭','1'=>'仅安装','offline'=>'安装与离线提示']]);
-$add('pwa_short', '应用短名称', 'text', '', '用于手机主屏幕，最多显示 12 个字符。留空使用侧栏站点名或 EMLOG 站点名称。');
 $add('about', '关于页面', 'radio', '0', '默认使用下方简介。绑定页面删除或隐藏后恢复简介。', ['values'=>['0'=>'不绑定，使用简介']]);
 $add('intro', '关于页简介', 'text', '', '未绑定页面时优先显示这段纯文本，留空沿用站长简介或站点副标题。', ['multi'=>true]);
 
@@ -55,7 +55,9 @@ $add('resume', '记住阅读位置', 'checkon', '0', '仅保存在当前浏览�
 
 $group='media';
 $add('image_retry', '显示图片重试按钮', 'checkon', '1', '仅在图片加载失败后显示，点击才重新请求。');
-$add('image_size', '自动读取本地附件尺寸', 'checkon', '0', '为正文中有尺寸记录的本站 Markdown 图片预留空间，保留作者指定的尺寸。');
+$add('image_size', '自动读取本地附件尺寸', 'checkon', '0', '为正文 Markdown 和 HTML 图片批量匹配已登记的本站尺寸，保留作者属性。');
+$add('image_ratio', '未知尺寸图片占位', 'radio', '0', '仅在正文图片没有宽高时预留空间。加载或失败后恢复原比例。', ['values'=>['0'=>'关闭','1'=>'横图 16∶9','2'=>'横图 4∶3','3'=>'正方形','4'=>'竖图 3∶4']]);
+$add('steady', '稳定长文章阅读位置', 'checkon', '0', '图片或图表改变高度时尽量保持当前段落。仅在本页内存生效，独立于记住阅读位置。');
 $add('card_thumbs', '列表封面使用已有缩略图', 'checkon', '0', '仅对能核对尺寸的本地附件提供多分辨率候选。文章详情和灯箱保留原图。');
 $add('header_thumbs', '文章头图按需选图', 'checkon', '0');
 $add('responsive', '正文响应式图片', 'checkon', '0', '按屏幕尺寸和像素密度选取已有附件缩略图或原图，优先于低清预览。');
@@ -111,6 +113,25 @@ $add('cache_epoch', '缓存版本号（高级）', 'text', '', '批量导入后�
 $add('private_tags', '隐藏密码文章的标签和推荐', 'checkon', '0', '从主题标签计数、实时搜索标签和相关推荐中排除密码文章。原生归档、搜索标题和访问权限不变。');
 $add('archive_mode', '归档显示方式', 'radio', 'all', '', ['values'=>['all'=>'完整时间线','year'=>'按年浏览','batch'=>'按年分批，每页 100 篇']]);
 $add('tag_filter', '标签快速筛选', 'checkon', '0');
+
+$group='security';
+$add('safe_content', '投稿正文安全模式', 'checkon', '0', '所有作者的文章和页面原文均启用 Parsedown 安全模式，原始 HTML 显示为文字。可信插件后续输出仍由插件负责。');
+$add('click_media', '外部媒体点击加载', 'checkon', '0', '常规正文外部图片、音视频、嵌入框点击确认后才加载。第三方脚本不在此范围内。');
+$add('privacy', '外部资源隐私模式', 'checkon', '0', '强制主题资源使用本站，限制外部头像和封面，并启用正文外部媒体点击加载。保留原 CDN 配置。');
+$add('csp', '前台内容安全策略', 'radio', '0', '先用观察模式在控制台检查插件。限制模式仅允许本站脚本，会切换为本站资源，可能阻止自定义脚本。', ['values'=>['0'=>'关闭','1'=>'仅观察','2'=>'限制执行']]);
+$add('health', '站点健康检查', 'checkon', '0', '仅管理员可从后台数据菜单进入，手动检查文件和配置、管理本机 PWA，支持脱敏导出。');
+
+$group='pwa';
+$add('pwa', '安装为应用（PWA）', 'radio', '0', '使用 HTTPS。仅安装提供应用清单。离线模式另在本站目录注册 Service Worker，只缓存指定主题资源，断网时提供重试页，不保存文章。已有其他 PWA 时请选仅安装。', ['values'=>['0'=>'关闭','1'=>'仅安装','offline'=>'安装与离线提示']]);
+$add('pwa_short', '应用短名称', 'text', '', '用于手机主屏幕，最多显示 12 个字符。留空使用侧栏站点名或 EMLOG 站点名称。');
+$add('pwa_name', '应用名称', 'text', '', '留空沿用侧栏站点名或 EMLOG 站点名称。');
+$add('pwa_desc', '应用简介', 'text', '', '纯文本，最多 200 个字符。', ['multi'=>true]);
+$add('pwa_icon_192', '应用图标 192 × 192', 'image', '', '选择本站上传目录中的同尺寸 PNG。不可验证时使用原版图标。');
+$add('pwa_icon_512', '应用图标 512 × 512', 'image', '', '选择本站上传目录中的同尺寸 PNG。不可验证时使用原版图标。');
+$add('pwa_theme', '应用主题色', 'text', '', '六位十六进制色值，如 #2a1e6b。留空沿用原版。');
+$add('pwa_bg', '启动背景色', 'text', '', '六位十六进制色值，如 #ffffff。留空沿用原版。');
+$add('pwa_follow', '窗口颜色跟随明暗模式', 'checkon', '0', '仅对支持主题色的浏览器窗口生效。');
+$add('pwa_ios', 'iOS 主屏幕安装提示', 'checkon', '0', '在支持的 iPhone 或 iPad 上提供页脚说明。');
 
 $group='footer';
 $add('owner', '页脚署名', 'text', '');

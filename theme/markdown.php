@@ -26,12 +26,24 @@ final class Renderer extends ParsedownExtended
     // Only the article renderer collects images. Summaries never query attachments.
     public function article($source, $sizes, $previews, $responsive=false)
     {
-        if ((!$sizes && !$previews && !$responsive) || strpos($source, '![') === false) return $this->text($source);
+        $native = $sizes && stripos($source, '<img') !== false;
+        if ((!$sizes && !$previews && !$responsive) || (!$native && strpos($source, '![') === false)) return $this->text($source);
         require_once \View::getView('attachments');
         $this->attachments = new Attachments($sizes, $previews, $responsive);
         $this->imageIndex = $responsive ? 0 : null;
         try {
-            return $this->attachments->apply($this->text($source));
+            $html=$this->text($source);
+            if ($native) {
+                require_once \View::getView('content');
+                $html=\ch_tags($html,'img',function ($tag) {
+                    $attrs=\ch_attributes($tag);
+                    if (empty($attrs['src']) || isset($attrs['style']) || isset($attrs['data-ch-attachment'])) return $tag;
+                    $this->attachments->collect($attrs);
+                    if (!isset($attrs['data-ch-attachment'])) return $tag;
+                    return '<img data-ch-attachment="'.$attrs['data-ch-attachment'].'"'.substr($tag,4);
+                });
+            }
+            return $this->attachments->apply($html);
         } finally {
             $this->attachments = null;
             $this->imageIndex = null;

@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -31,6 +31,10 @@ jobs:
         env:
           CHIRPY_BROWSER: '1'
       - run: npm run audit:theme
+      - name: Verify filesystem link isolation on Linux
+        run: |
+          php tests/catalog.php dist/chirpy-emlog --report > .work/filesystem.json
+          node -e "const r=require('./.work/filesystem.json'); console.log(r); require('node:assert/strict').deepEqual(r.skipped,[])"
       - name: Report progress if the browser process stopped
         if: failure() && hashFiles('.work/screenshots/*.png') != ''
         run: |
@@ -38,19 +42,21 @@ jobs:
           last=$(tail -n 1 <<< "$screenshots" | cut -d' ' -f2 | tr -cd 'A-Za-z0-9._-')
           count=$(wc -l <<< "$screenshots")
           echo "::notice::Captured $count screenshots. Last file $last"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: chirpy-emlog
-          path: dist/chirpy-emlog.zip
+          path: |
+            dist/chirpy-emlog.zip
+            dist/chirpy-emlog-lite.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: chirpy-assets
           path: |
             dist/chirpy-assets-*.zip
             dist/chirpy-assets-*.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: screenshots
@@ -66,10 +72,10 @@ jobs:
       matrix:
         php: ['7.4', '8.2', '8.3']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - uses: shivammathur/setup-php@v2
@@ -77,7 +83,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: mbstring, dom, libxml
           coverage: none
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: chirpy-emlog
           path: .work/installer

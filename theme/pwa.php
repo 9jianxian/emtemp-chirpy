@@ -37,19 +37,27 @@ if (!in_array($chMode, ['1','offline'], true)) {
 $chText = static function ($value) {
     return trim(html_entity_decode(strip_tags((string)$value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 };
-$chName = $chText(_g('ch_title'));
+$chName = $chText(_g('ch_pwa_name'));
+if ($chName === '') $chName = $chText(_g('ch_title'));
 if ($chName === '') $chName = $chText(Option::get('blogname'));
 if ($chName === '') $chName = 'Chirpy';
 $chShort = $chText(_g('ch_pwa_short'));
+$chColor = static function ($key,$fallback) {
+    $color=trim((string)_g('ch_pwa_'.$key));
+    return preg_match('/^#[0-9a-f]{6}$/iD',$color) ? $color : $fallback;
+};
+require_once View::getView('app_icon');
 header('Content-Type: application/manifest+json; charset=UTF-8');
 echo json_encode([
     'id'=>$chScope, 'scope'=>$chScope, 'start_url'=>$chScope, 'display'=>'standalone', 'lang'=>'zh-CN',
     'name'=>$chName, 'short_name'=>mb_substr($chShort !== '' ? $chShort : $chName, 0, 12, 'UTF-8'),
-    'theme_color'=>'#2a1e6b', 'background_color'=>'#ffffff',
+    'description'=>mb_substr($chText(_g('ch_pwa_desc')),0,200,'UTF-8'),
+    'theme_color'=>$chColor('theme','#2a1e6b'), 'background_color'=>$chColor('bg','#ffffff'),
     'icons'=>array_map(static function ($size) use ($chAssets) {
         $dim = $size.'x'.$size;
-        return ['src'=>$chAssets.'img/favicons/web-app-manifest-'.$dim.'.png',
-            'sizes'=>$dim, 'type'=>'image/png', 'purpose'=>$size === 512 ? 'any maskable' : 'any'];
+        $icon=ch_app_icon($size);
+        return ['src'=>$icon ?: $chAssets.'img/favicons/web-app-manifest-'.$dim.'.png',
+            'sizes'=>$dim, 'type'=>'image/png', 'purpose'=>!$icon && $size === 512 ? 'any maskable' : 'any'];
     }, [192,512])
 ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_UNESCAPED_UNICODE);
 exit;

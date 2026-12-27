@@ -17,13 +17,17 @@ function chirpy_render_markdown($article, &$result)
     if (!isset($article['content_raw'])) return;
     require_once View::getView('markdown');
     $renderer = new \Chirpy\Markdown\Renderer();
+    $safe = function_exists('_g') && (string)_g('ch_safe_content') === '1';
+    if ($safe) $renderer->setSafeMode(true);
     $public = (string)($article['password'] ?? '') === '' && function_exists('_g');
     $result['log_content'] = $renderer->article($article['content_raw'],
         $public && (string)_g('ch_image_size') === '1',
         $public && (string)_g('ch_image_preview') === '1',
         $public && (string)_g('ch_responsive') === '1');
     if (isset($article['excerpt_raw']) && $article['excerpt_raw'] !== '') {
-        $result['excerpt'] = (new \Chirpy\Markdown\Renderer())->text($article['excerpt_raw']);
+        $excerpt=new \Chirpy\Markdown\Renderer();
+        if ($safe) $excerpt->setSafeMode(true);
+        $result['excerpt'] = $excerpt->text($article['excerpt_raw']);
     }
 }
 
@@ -76,6 +80,15 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
     if (ROLE==='admin' && function_exists('_g') && basename($chirpyAdmin)==='template.php') {
         addAction('adm_footer','chirpy_settings_editor');
     }
+    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_health')==='1') {
+        addAction('adm_menu_data','chirpy_health_link');
+        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_health')===1) {
+            LoginAuth::checkLogin();
+            User::checkRolePermission();
+            require View::getView('health_admin');
+            exit;
+        }
+    }
     if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_perf_panel')==='1'
         && is_callable(['TplOptions','getInstance'])) {
         addAction('adm_menu_data','chirpy_performance_link');
@@ -108,6 +121,11 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
     }
 }
 
+function chirpy_health_link()
+{
+    echo '<a class="collapse-item" href="index.php?chirpy_health=1">Chirpy 站点检查</a>';
+}
+
 function chirpy_cache_link()
 {
     echo '<a class="collapse-item" href="index.php?chirpy_cache=1">Chirpy 缓存</a>';
@@ -129,7 +147,7 @@ function chirpy_settings_editor()
         $settings['defaults'][$key]=$spec['default'];
     }
     $base=htmlspecialchars(TEMPLATE_URL,ENT_QUOTES,'UTF-8').'assets/';
-    echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=116">',
+    echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=118">',
         '<script defer data-ch-settings="',htmlspecialchars(json_encode($settings),ENT_QUOTES,'UTF-8'),
-        '" src="'.$base.'js/settings.js?v=117"></script>';
+        '" src="'.$base.'js/settings.js?v=118"></script>';
 }

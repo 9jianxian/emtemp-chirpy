@@ -12,7 +12,10 @@ if (in_array($argv[1],['pwa-install','pwa-on','pwa-off'],true)) {
         ? "INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)"
         : "UPDATE audit_tpl_options_data SET data=? WHERE template='chirpy-emlog' AND name=?");
     foreach (['ch_pwa'=>['pwa-on'=>'offline','pwa-install'=>'1','pwa-off'=>'0'][$argv[1]],
-        'ch_pwa_short'=>'阅读 & "Chirpy" 长名称'] as $name=>$value) {
+        'ch_pwa_short'=>'阅读 & "Chirpy" 长名称','ch_pwa_name'=>'我的阅读站','ch_pwa_desc'=>'应用简介',
+        'ch_pwa_theme'=>'#124780','ch_pwa_bg'=>'bad','ch_pwa_follow'=>'1','ch_pwa_ios'=>'1',
+        'ch_pwa_icon_192'=>'content/uploadfile/202612/app.png','ch_pwa_icon_512'=>'https://example.org/invalid.png',
+        'ch_health'=>'1'] as $name=>$value) {
         $setting=serialize($value);
         if ($argv[1]==='pwa-install') $stmt->bind_param('ss',$name,$setting);
         else $stmt->bind_param('ss',$setting,$name);

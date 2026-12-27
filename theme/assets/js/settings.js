@@ -133,6 +133,20 @@
         if(img && lastSaved[k]) img.src=lastSaved[k];
       }
       const label=name.dataset.name;
+      if (k==='ch_pwa_theme'||k==='ch_pwa_bg') {
+        const swatch=node('input');
+        swatch.type='color';
+        swatch.setAttribute('aria-label',label+'取色器');
+        const sync=()=>{swatch.value=/^#[0-9a-f]{6}$/i.test(field.value)?field.value:(k==='ch_pwa_bg'?'#ffffff':'#2a1e6b');};
+        field.addEventListener('input',sync);
+        swatch.addEventListener('change',event=>{
+          event.stopPropagation();
+          field.value=swatch.value;
+          field.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        field.after(swatch);
+        sync();
+      }
       if(field.type==='checkbox') {
         // tpl_options emits an empty hidden value. Store explicit zero, including default-on switches.
         wrap.querySelector('input[type=hidden]').value='0';
@@ -140,7 +154,7 @@
         field.setAttribute('aria-label',label);
         body(k).append(node('small','','ch-state'));
       } else if(field.type!=='radio') field.setAttribute('aria-label',label);
-      if(['ch_default_cover','ch_share_image','ch_favicon','ch_touch_icon'].includes(k)
+      if(['ch_default_cover','ch_share_image','ch_favicon','ch_touch_icon','ch_pwa_icon_192','ch_pwa_icon_512'].includes(k)
           && field.value.startsWith(config.site+'/')) field.value=field.value.slice(config.site.length);
       const restore=button('恢复默认',()=>reset(k.startsWith('ch_lazy_')?[k,k.replace('_lazy_','_click_')]:[k]));
       restore.setAttribute('aria-label','恢复默认 · '+label);
@@ -211,19 +225,26 @@
       if (value('ch_assets')==='cdn') put('ch_assets',value('ch_static_host').trim()?'hosted':'public');
       for (const render of sync) render();
       const mode=value('ch_assets');
-      const local=config.local || mode==='local', pub=mode==='public';
+      const restricted=value('ch_privacy')==='1' || value('ch_csp')==='2';
+      const local=config.local || restricted || mode==='local', pub=mode==='public';
       active('ch_mirror',!local && pub);
       active('ch_static_host',!local && !pub);
       active('ch_cdn_memory',!local);
       active('ch_icons',value('ch_navigation')==='1');
       active('ch_intro',value('ch_about')==='0');
-      active('ch_pwa_short',value('ch_pwa')!=='0');
+      for (const key of Object.keys(config.defaults).filter(k=>k.startsWith('ch_pwa_'))) active(key,value('ch_pwa')!=='0');
+      for (const key of ['ch_pwa_theme','ch_pwa_bg']) {
+        const el=input(key);
+        el.maxLength=7;
+        el.setCustomValidity(value('ch_pwa')==='0'||!el.value||/^#[0-9a-f]{6}$/i.test(el.value)?'':'请填写 # 和六位十六进制颜色');
+      }
+      active('ch_click_media',value('ch_privacy')!=='1');
       for(const key of ['ch_notice','ch_notice_url','ch_notice_footer']) active(key,value('ch_cc')==='custom');
       active('ch_related_slots',value('ch_related_cache')==='1');
       const caching=value('ch_related_cache')==='1' || value('ch_tag_cache')==='1';
       for(const key of ['ch_cache_epoch','ch_cache_ttl']) active(key,caching);
       const base=pub?url(value('ch_mirror').trim()||template,true):url(value('ch_static_host'),false);
-      effective.textContent=config.local?'配置文件已强制仅本站':local?'仅本站':base?'公开页面使用 '+base:'地址无效，当前回退本站';
+      effective.textContent=config.local?'配置文件已强制仅本站':restricted?'隐私或内容安全策略强制仅本站':local?'仅本站':base?'公开页面使用 '+base:'地址无效，当前回退本站';
       test.hidden=local || !base;
       test.href=base+(pub?'dayjs/dayjs.min.js':'release.json');
       for(const k of keys) {
@@ -246,7 +267,7 @@
     // The plugin auto-submits every change through jQuery's delegated handler.
     window.jQuery(form).on('submit',e=>{if(!update()){e.stopPropagation();e.preventDefault();}});
     form.addEventListener('change',update);
-    form.addEventListener('input',e=>{if(['ch_mirror','ch_static_host','ch_notice_url'].includes(e.target.name)) update();});
+    form.addEventListener('input',e=>{if(['ch_mirror','ch_static_host','ch_notice_url','ch_pwa_theme','ch_pwa_bg'].includes(e.target.name)) update();});
     update();
     const current=location.hash.slice(1);
     if (['ch-scale','ch-speed','ch-cdn'].includes(current))

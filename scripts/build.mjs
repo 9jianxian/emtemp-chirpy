@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { unzipSync, zipSync } from 'fflate';
+import { unzipSync } from 'fflate';
+import { installer, optionalSpeech } from './installer.mjs';
 import * as sass from 'sass';
 import semver from 'semver';
 import { compile } from './compile.mjs';
@@ -215,6 +216,13 @@ const revision=createHash('sha256').update(hosted.manifest.version).update(hoste
   .update(active).digest('hex').slice(0,24);
 put(out+'/views/worker.js',once(active,'__REVISION__',JSON.stringify(revision)));
 const files = fs.readdirSync(out, {recursive:true}).filter(f => fs.statSync(path.join(out,f)).isFile()).sort();
+const integrity={};
+for (const file of files) {
+  const name=file.replaceAll('\\','/');
+  if (!optionalSpeech.test(name)) integrity[name]=createHash('sha256').update(fs.readFileSync(path.join(out,file))).digest('hex');
+}
+put(out+'/views/integrity.json',JSON.stringify(integrity));
+files.push('views/integrity.json');
 candidate?.update('PHP 与同步回归');
 run(['tests/upstream.mjs'],root);
 for (const file of files.filter(f=>f.endsWith('.php'))) execFileSync('php',['-l',path.join(out,file)]);
@@ -224,7 +232,7 @@ if (candidate) process.env.CHIRPY_RESULTS=path.resolve(candidate.folder);
 if (mode !== '--build' || process.env.CHIRPY_BROWSER === '1') run(['tests/browser.mjs', out], root);
 const zip = {};
 for (const f of files) zip['chirpy-emlog/' + f.replaceAll('\\','/')] = fs.readFileSync(path.join(out,f));
-const data = zipSync(zip, {level: 7, mtime: new Date(2020,0,1)});
+const data = installer(zip);
 if(data.length>5*1024*1024) throw Error('Theme ZIP exceeds 5 MiB. Review packaged assets.');
 if (control) {
   put(process.env.CHIRPY_RESULTS+'/chirpy-emlog.zip',data);
@@ -238,10 +246,13 @@ if (candidate) {
   process.exit(0);
 }
 put(stage + '/chirpy-emlog.zip', data);
+const lite = installer(zip,true);
+if (lite.length>4.5*1024*1024) throw Error('Lightweight ZIP exceeds 4.5 MiB.');
+put(stage + '/chirpy-emlog-lite.zip', lite);
 put(stage+'/'+hosted.base+'.zip',hosted.pack());
 put(stage+'/'+hosted.base+'.json',JSON.stringify(hosted.manifest,null,2));
 fs.mkdirSync('dist', {recursive:true});
-for (const file of ['chirpy-emlog','chirpy-emlog.zip']) {
+for (const file of ['chirpy-emlog','chirpy-emlog.zip','chirpy-emlog-lite.zip']) {
   const target = 'dist/' + file;
   if (fs.existsSync(target)) {
     try {

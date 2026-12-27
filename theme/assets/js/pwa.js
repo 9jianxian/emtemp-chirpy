@@ -7,11 +7,35 @@
       !location.pathname.startsWith(scope.pathname)) return;
 
   const install = document.getElementById('ch-install');
-  if (install && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+  if (script.hasAttribute('data-follow')) {
+    const root=document.documentElement;
+    const tags=document.querySelectorAll('meta[name="theme-color"]');
+    if (tags.length) {
+      const update=()=>tags.forEach(meta=>{
+        const dark=root.dataset.bsTheme ? root.dataset.bsTheme==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        meta.content=dark?'#1b1b1e':'#f7f7f7';
+      });
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change',update);
+      new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['data-bs-theme']});
+      update();
+    }
+  }
+  const standalone=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (install && standalone) {
+    install.hidden=install.querySelector('a').hidden=false;
+    install.querySelector('button').hidden=true;
+  } else if (install) {
+    if (script.hasAttribute('data-ios') && (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))) {
+      install.hidden=install.querySelector('span').hidden=false;
+      install.querySelector('button').hidden=true;
+    }
     let prompt;
     window.addEventListener('beforeinstallprompt', event => {
       event.preventDefault();
       prompt = event;
+      install.querySelector('span').hidden=true;
+      install.querySelector('button').hidden=false;
       install.hidden = false;
     });
     install.querySelector('button').addEventListener('click', async () => {

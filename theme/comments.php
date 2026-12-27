@@ -20,6 +20,7 @@ $show = static function ($ids, $depth = 0) use (&$show, $list, $canPost, $users,
         $initial = mb_substr(html_entity_decode($poster, ENT_QUOTES, 'UTF-8'), 0, 1, 'UTF-8');
         $photo = $uid === 1 ? $avatar : ($users[$uid]['avatar'] ?? '');
         if ($photo && !preg_match('~^(?:https?://|/)~i', $photo)) $photo = BLOG_URL . ltrim($photo, './');
+        if ($photo && ch_option('privacy')==='1' && !ch_local_resource($photo)) $photo='';
         $url = $row['url'] ?? '';
         ?>
         <li class="ch-comment" id="<?= (int)$id ?>">

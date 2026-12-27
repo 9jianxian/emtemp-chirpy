@@ -42,7 +42,8 @@ function ch_sources($commit)
     $mode=ch_option('assets');
     $host=trim(ch_option('static_host'));
     $public=trim(ch_option('mirror'));
-    if ((defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS) || $mode==='local') return ['local','',''];
+    if ((defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS) || $mode==='local'
+        || ch_option('privacy')==='1' || ch_option('csp')==='2') return ['local','',''];
     if ($mode==='hosted' || ($mode!=='public' && $host!=='')) {
         $host=ch_mirror($host);
         return [$host ? 'hosted' : 'invalid','',$host];
@@ -392,6 +393,16 @@ function ch_render($kind, $data)
     $config = json_decode(file_get_contents(View::getView('views/config', '.json')), true);
     require_once View::getView('navigation');
     require_once View::getView('reading');
+    require_once View::getView('content');
+    $privacy=ch_option('privacy')==='1';
+    $csp=ch_option('csp');
+    if (!headers_sent()) {
+        if ($privacy) header('Referrer-Policy: no-referrer');
+        if (in_array($csp,['1','2'],true)) {
+            $policy="base-uri 'self'; object-src 'none'; script-src 'self'; worker-src 'self'; frame-ancestors 'self'";
+            header('Content-Security-Policy'.($csp==='1'?'-Report-Only':'').': '.$policy,false);
+        }
+    }
     $users = $cache->readCache('user') ?: [];
     $profileTitle = trim(ch_option('title'));
     $profileSubtitle = trim(ch_option('subtitle'));
@@ -400,6 +411,7 @@ function ch_render($kind, $data)
     $owner = ch_option('owner') ?: ($users[1]['name'] ?? $name);
     $avatar = ch_option('avatar') ?: ($users[1]['avatar'] ?? '');
     if ($avatar && !preg_match('~^(?:https?://|/)~i', $avatar)) $avatar = BLOG_URL . ltrim($avatar, './');
+    if ($privacy && !ch_local_resource($avatar)) $avatar='';
     $defaultAvatar = !$avatar;
     if ($defaultAvatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
     $showViews = ch_option('views') === '1';
@@ -571,6 +583,11 @@ function ch_render($kind, $data)
     $empty = ($kind === 'home' && !$posts) || ($kind === 'tags' && !$allTags)
         || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive);
     if ($empty) $pages = 1;
+    $steady=$kind==='post' && ch_option('steady')==='1';
+    if ($isArticle) {
+        $body=ch_article_html($body,empty($protected) && empty($data['password']) ? ch_option('image_ratio') : '0',
+            $privacy || ch_option('click_media')==='1');
+    }
     $toc = $kind === 'post' ? ch_toc_depth($body, $data['fields'] ?? []) : 0;
     $mermaid = $isArticle && strpos($body, 'language-mermaid') !== false;
     $zoom = $mermaid && ch_option('diagram_zoom') === '1';
@@ -609,9 +626,14 @@ function ch_render($kind, $data)
     if ($staticHost) $cdn=false; // Use the local dependency list for full hosting.
     $favicon=ch_link_url(ch_option('favicon'),true);
     $touchIcon=ch_link_url(ch_option('touch_icon'),true);
+    if ($privacy) {
+        if (!ch_local_resource($favicon)) $favicon='';
+        if (!ch_local_resource($touchIcon)) $touchIcon='';
+    }
     $shareImage='';
     if ($kind!=='password' && empty($protected) && (string)($logData['password'] ?? '')==='' && (string)($data['password'] ?? '')==='') {
         $shareImage=$image ?: ch_link_url(ch_option('share_image'),true);
+        if ($privacy && !ch_local_resource($shareImage)) $shareImage='';
         if (strpos($shareImage,'/')===0) {
             $origin=parse_url(BLOG_URL);
             if (isset($origin['scheme'],$origin['host'])) $shareImage=$origin['scheme'].'://'.$origin['host'].(isset($origin['port'])?':'.$origin['port']:'').$shareImage;

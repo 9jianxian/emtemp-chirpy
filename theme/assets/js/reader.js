@@ -201,6 +201,10 @@
     if (anchor && anchor.isConnected) anchor.scrollIntoView({block:'start',behavior:'instant'});
     else if (previous) {
       scrollTo({top:destination(previous),behavior:'instant'});
+    } else if (pin?.node.isConnected && !document.querySelector('dialog[open]')) {
+      // Only correct the residual shift after native browser scroll anchoring.
+      const delta=pin.node.getBoundingClientRect().top-pin.top;
+      if (Math.abs(delta)>1) scrollBy({top:delta,behavior:'instant'});
     }
     paint();
     // Tocbot measures live heading offsets on scroll, including late image,
@@ -208,7 +212,8 @@
     if (toc) document.dispatchEvent(new Event('scroll'));
   }
   let resting, idle;
-  const release = () => { anchor=null;previous=null;resting=null; };
+  let pin, settle;
+  const release = () => { anchor=null;previous=null;resting=null;pin=null;clearTimeout(settle); };
   for (const type of ['wheel','touchstart','pointerdown','keydown'])
     window.addEventListener(type,release,{passive:true,capture:true});
   window.addEventListener('hashchange',()=>{
@@ -217,6 +222,25 @@
     if (anchor) requestAnimationFrame(reflow);
   });
   if (progress) window.addEventListener('scroll',paint,{passive:true});
+  if (article.hasAttribute('data-ch-steady')) {
+    // One visible block, kept in memory only. Avoid walking a long document.
+    const capture=()=>{
+      clearTimeout(settle);
+      settle=setTimeout(()=>{
+        if (previous || anchor || document.hidden || document.querySelector('dialog[open]')) return;
+        const r=content.getBoundingClientRect();
+        if (r.top>80 || r.bottom<100) {pin=null;return;}
+        let node=document.elementFromPoint(r.left+r.width/2,88);
+        if (!node || node===content || !content.contains(node)) return;
+        while (node.parentElement!==content) node=node.parentElement;
+        pin={node,top:node.getBoundingClientRect().top};
+      },180);
+    };
+    window.addEventListener('scroll',capture,{passive:true});
+    window.addEventListener('pageshow',event=>{if(event.persisted) release(); capture();});
+    window.addEventListener('pagehide',release);
+    capture();
+  }
   if (key) {
     const clear = document.createElement('button');
     clear.type = 'button';
@@ -274,7 +298,11 @@
     cancelAnimationFrame(resizeFrame);
     resizeFrame=requestAnimationFrame(reflow);
   }
-  if (window.ResizeObserver) new ResizeObserver(resized).observe(content);
+  if (window.ResizeObserver) new ResizeObserver(()=>{
+    // A pinned paragraph can be aligned before paint. No content sizes change.
+    if (pin && !previous && !anchor) reflow();
+    else resized();
+  }).observe(content);
   window.addEventListener('resize',resized);
   document.fonts.ready.then(resized);
   window.addEventListener('load',resized,{once:true});

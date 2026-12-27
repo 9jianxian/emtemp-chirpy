@@ -142,16 +142,29 @@ try {
   seed('seed',urls.emlog);
   if (baseline) fs.copyFileSync(app+'/config.php',tmp+'/previous/config.php');
   fs.unlinkSync(init);
+  let temporarySite;
   for (const [name,n] of Object.entries(ports)) {
     const original=name==='jekyll';
     const cwd=original?reference:tmp+'/'+name;
     if (scale) instrument(cwd);
-    const php=start('php',[...(scale?['-d',low?'memory_limit=32M':'memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
+    const launch=()=>start('php',[...(scale?['-d',low?'memory_limit=32M':'memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
         AUDIT_SCALE:scale?'1':'0',AUDIT_PWA:pwaOnly?'1':'0',
         AUDIT_CACHE:cacheOnly?'1':'0',AUDIT_SETTINGS:settingsOnly?'1':'0',AUDIT_CDN:settingsOnly?'1':'0',
         AUDIT_COMMENTS:commentsOnly?'1':'0',AUDIT_EDIT_KEY:editKey},name);
+    let php=launch();
     await waitFor(php,n);
+    if (pwaOnly && name==='emlog') temporarySite=async online=>{
+      // Browser offline emulation may leave service worker networking enabled.
+      if (online) {
+        php=launch();
+        await waitFor(php,n);
+      } else {
+        const stopped=once(php,'exit');
+        php.kill();
+        await stopped;
+      }
+    };
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
@@ -169,8 +182,9 @@ try {
     }
     await scaleTest({urls,version,tmp,seed,core,stress,workers});
   } else if (pwaOnly) {
-    const {verifyPwa}=await import('./pwa.mjs');
-    await verifyPwa(urls.emlog,editKey,seed,app,version);
+    const {verifyPwa,verifyPwaEngines}=await import('./pwa.mjs');
+    if (process.argv.includes('--pwa-engines')) await verifyPwaEngines(urls.emlog,seed,version,temporarySite);
+    else await verifyPwa(urls.emlog,editKey,seed,app,version);
   } else if (settingsOnly) {
     const {verifySettings}=await import('./settings.mjs');
     await verifySettings(urls.emlog,editKey,seed,app,version);

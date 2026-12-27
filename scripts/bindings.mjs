@@ -67,7 +67,7 @@ export function post(text) {
   text = once(text, /\s*{%- unless forloop.last -%},{%- endunless -%}/, "<?= $i + 1 < count($categories) ? ', ' : '' ?>");
   text = once(text, '{{ enable_toc }}', "<?= $toc ? 'true' : 'false' ?>");
   text = once(text, '<article class="px-1"', `<article class="px-1"<?php if ($toc && $toc !== 4): ?> data-ch-depth="<?= $toc ?>"<?php endif; ?>
-    <?php if ($progress): ?> data-ch-progress<?php endif; ?><?php if ($resume): ?> data-ch-resume="<?= $logid ?>"<?php endif; ?>`);
+    <?php if ($steady): ?> data-ch-steady<?php endif; ?><?php if ($progress): ?> data-ch-progress<?php endif; ?><?php if ($resume): ?> data-ch-resume="<?= $logid ?>"<?php endif; ?>`);
   text = once(text, /<em id="pageviews">[\s\S]*?<\/em>/, '<em id="pageviews"><?= (int)$views ?></em>');
   return bind(text, {
     'if page.description': "$description !== ''", 'if page.image': '$image',

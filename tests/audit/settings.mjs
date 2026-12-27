@@ -11,7 +11,7 @@ export async function verifySettings(origin,key,seed,app,version) {
   const groups=schema.TplOptionsNavi.values;
   delete schema.TplOptionsNavi;
   const keys=Object.keys(schema);
-  assert.equal(keys.length,78);
+  assert.equal(keys.length,93);
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
   const checks=[], errors=[];
@@ -57,10 +57,19 @@ export async function verifySettings(origin,key,seed,app,version) {
         text:spec.multi?'textarea':'input[type=text]',image:'.tpl-block-upload input[type=file]'}[spec.type];
       assert(await form.locator('#'+k+' '+selector).count(),k+' '+selector);
     }
-    check('10 组 78 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===10 &&
+    check('12 组 93 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===12 &&
       (await html()).includes('?chirpy=about') && initial.ch_image_retry==='1');
     check('旧配置默认关闭 PWA，隐藏短名称',initial.ch_pwa==='0' && await form.locator('#ch_pwa_short').isHidden());
+    await tab('pwa');
     await choose('pwa','offline');
+    await text('pwa_theme','#123abc');
+    await change(()=>form.locator('#ch_pwa_bg input[type=color]').evaluate(el=>{
+      el.value='#fafafa';
+      el.dispatchEvent(new Event('change',{bubbles:true}));
+    }));
+    check('背景取色器同步文本并保存',(await values()).ch_pwa_bg==='#fafafa' &&
+      (await (await guest.request.get(origin+'/?chirpy_pwa=manifest')).json()).background_color==='#fafafa');
+    check('自定义应用主题色写入清单',(await (await guest.request.get(origin+'/?chirpy_pwa=manifest')).json()).theme_color==='#123abc');
     await text('pwa_short','主屏阅读');
     check('离线选项与短名称生效',(await guest.request.get(origin+'/?chirpy_pwa=manifest')).status()===200 &&
       (await html()).includes('data-ch-pwa="offline"'));
@@ -68,6 +77,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     check('关闭后保留应用名称，移除安装入口',(await values()).ch_pwa_short==='主屏阅读' && !(await html()).includes('data-ch-pwa'));
     check('1.15 单选、社交链接、目录和授权沿用',initial.ch_cc==='1' && initial.ch_toc_depth==='3' &&
       initial.ch_gitlab==='https://gitlab.example.org/demo' && (await article()).includes('CC BY 4.0'));
+    await tab('profile');
     await change(()=>form.locator('#ch_about select').selectOption('320'));
     check('关于页绑定后简介隐藏',await form.locator('#ch_intro').isHidden() && !(await html()).includes('?chirpy=about'));
     await change(()=>form.locator('#ch_about select').selectOption('0'));
@@ -151,6 +161,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     // Set each original storage key through the real form. Exercise both 1.15 flags
     // together for the two merged selectors, including the historical click priority.
     const sample={ch_about:'320',ch_cc:'custom',ch_assets:'hosted',ch_toc_depth:'6',
+      ch_pwa_theme:'#123abc',ch_pwa_bg:'#ddeeff',
       ch_archive_mode:'year',ch_font_mode:'smart',ch_since:'2019',ch_related_slots:'258',
       ch_cache_ttl:'77',ch_mirror:'https://cdn.example.org/lib/',ch_static_host:'https://static.example.org/v1/',
       ch_notice_url:'https://example.org/terms',ch_links:'站点|https://example.org/|fas fa-book',
@@ -173,9 +184,24 @@ export async function verifySettings(origin,key,seed,app,version) {
     await load();
     const written=await values();
     for (const k of keys) assert.equal(written[k],sample[k],k+' after save');
-    check('78 项非默认输入全部保存及重载，旧双开关以点击为准',
+    check('93 项非默认输入全部保存及重载，旧双开关以点击为准',
       await form.locator('#ch_lazy_math select').inputValue()==='2' && await form.locator('#ch_lazy_diagrams select').inputValue()==='2');
+    check('隐私模式临时禁用完整托管',!(await article()).includes('data-host='));
+    const headers=(await guest.request.get(origin+'/?post=302')).headers();
+    check('隐私和 CSP 观察模式独立下发',headers['referrer-policy']==='no-referrer' &&
+      headers['content-security-policy-report-only']?.includes("script-src 'self'") && !headers['content-security-policy']);
+    await tab('security');
+    await choose('csp','2');
+    const strict=await guest.request.get(origin+'/?post=302');
+    check('限制执行只允许本站脚本',strict.headers()['content-security-policy']?.includes("script-src 'self'") &&
+      !strict.headers()['content-security-policy-report-only'] && !(await strict.text()).includes('data-host='));
+    await choose('csp','0');
+    await change(()=>form.evaluate(f=>{
+      f.querySelector('#ch_privacy input[role=switch]').checked=false;
+      window.jQuery(f).trigger('submit');
+    }));
     check('完整托管独立生效并保留公共地址',(await article()).includes('data-host="https://static.example.org/v1/"'));
+    await tab('profile');
     await tab('social');
     await form.locator('#ch_links summary').click();
     await change(()=>form.locator('#ch_links .ch-row button').click());

@@ -98,6 +98,9 @@ function _g($key) {
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
     if ($key==='ch_static_host') return $q['hosted'] ?? '';
     if ($key==='ch_pwa') return $q['pwa'] ?? '0';
+    if (in_array($key,['ch_steady','ch_click_media','ch_safe_content','ch_privacy','ch_pwa_ios','ch_pwa_follow'],true))
+        return isset($q[substr($key,3)])?'1':'0';
+    if ($key==='ch_image_ratio' || $key==='ch_csp') return $q[substr($key,3)] ?? '0';
     if (in_array($key,['ch_header_thumbs','ch_image_retry','ch_click_diagrams','ch_click_math'],true)) return isset($q[substr($key,3)])?'1':'0';
     if (isset($q['brand']) && in_array($key,['ch_favicon','ch_touch_icon','ch_share_image','ch_default_cover'],true)) return BLOG_URL.'samples/'.$key.'.svg';
     if ($key==='ch_font_mode') return $q['font'] ?? '';
@@ -617,6 +620,37 @@ if (isset($query['photos'])) {
             "<img src=\"{$upload}custom.jpg\" width=\"87\" height=\"41\" loading=\"eager\">\n\n".
             "`![示例]({$upload}outside.jpg)`";
     }
+}
+if (isset($query['native']) && isset($query['photos'])) {
+    $content_raw="## 原生图片\n\n<img src=\"{$upload}lake.jpg\" alt=\"HTML\">\n\n".
+        "![竖图]({$upload}portrait.jpg)\n\n".
+        "<img src=\"{$upload}custom.jpg\" width=\"73\">\n\n".
+        "<img src=\"{$upload}custom.jpg\" style=\"width:50%\">\n\n".
+        "<pre><img src=\"{$upload}outside.jpg\"></pre>\n\n".
+        "## 阅读目标\n\n".str_repeat("长文章中的阅读位置。\n\n",60);
+}
+if (isset($query['policy'])) {
+    $content_raw=<<<'MD'
+## 图片和外链
+
+<a href="https://example.org/" rel="nofollow opener" target="_blank">新窗口</a>
+
+<a href="javascript:noop()">无效链接</a>
+
+![远程](https://media.example.org/test.png)
+
+<iframe src="https://media.example.org/embed/test" sandbox=""></iframe>
+
+<video controls poster="//media.example.org/poster.png"><source src="/blog/local.mp4"></video>
+
+<audio controls><source src="https://media.example.org/song.mp3"></audio>
+
+<picture><source srcset="/blog/local.jpg 1x, https://media.example.org/double.jpg 2x"><img src="/blog/local.jpg"></picture>
+
+<picture><source srcset="/blog/local.jpg 1x, /blog/big.jpg 2x"><img src="/blog/local.jpg"></picture>
+
+<b data-sample="trusted">作者的 HTML</b>
+MD;
 }
 if (isset($query['bookmark'])) {
     $intro = str_repeat("导言。\n\n",isset($query['edited']) ? 60 : 17);

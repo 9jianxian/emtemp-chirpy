@@ -6,6 +6,24 @@ const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
 const hosted='delivery&hosted=https://static.example.org/b/';
+const native=page('post=2&photos&native&dimensions&steady');
+assert.match(native,/<img [^>]*width="1200" height="630"[^>]*alt="HTML"/);
+assert.match(native,/<img [^>]*width="360" height="560"/);
+assert.match(native,/data-ch-steady/);
+assert.doesNotMatch(native,/data-ch-attachment/);
+assert.doesNotMatch(page('post=2&photos&native&protected&dimensions&image_ratio=1'),/data-ch-space|width="1200" height="630"/);
+const trusted=page('post=2&policy');
+assert.match(trusted,/rel="nofollow noopener noreferrer"/);
+assert.doesNotMatch(trusted,/href="javascript:|class="post-tag ch-consent"|data-ch-space|data-ch-steady/);
+assert.match(trusted,/<b data-sample="trusted">/);
+assert.doesNotMatch(page('post=2&policy&safe_content'),/<b data-sample="trusted">|<iframe |<video controls/);
+for(const mode of ['privacy','click_media']) {
+  const html=page('post=2&policy&image_ratio=1&'+mode);
+  assert.equal(html.match(/<template data-ch-media>/g)?.length,5);
+  assert.match(html,/data-ch-space="1"/);
+}
+for(const mode of ['privacy','csp=2']) assert.doesNotMatch(page(hosted+'&'+mode),/data-host=|data-libs=/);
+assert.match(page(hosted+'&csp=1'),/data-host=/);
 assert.doesNotMatch(page('post=2&invalid_cover'),/invalid-cover/);
 for (const query of ['','pwa=wrong','post=2&protected&pwa=offline','preview=1&pwa=offline']) {
   assert.doesNotMatch(page(query),/chirpy_pwa=|js\/pwa\.js|id="ch-install"|id="notification"/);
