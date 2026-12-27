@@ -3,6 +3,40 @@ import fs from 'node:fs';
 import {chromium} from 'playwright';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {watchAdminConsole} from './panel.mjs';
+
+async function inspectAdminPages(admin,origin,key,check) {
+  const page=await admin.context().newPage();
+  const errors=[];
+  page.setDefaultTimeout(8000);
+  watchAdminConsole(page,errors);
+  page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+new URL(r.url()).pathname);});
+  await page.route('**/*',route=>{
+    const request=route.request();
+    if (new URL(request.url()).origin!==origin) return route.abort();
+    if (request.isNavigationRequest()) return route.continue({headers:{...request.headers(),'X-Audit-Read':key}});
+    return route.continue();
+  });
+  const paths=['index','article','page','comment','sort','tag','data','data?action=credits','link','navbar',
+    'plugin','user','widgets','setting','media'];
+  for(const name of paths) {
+    const start=errors.length;
+    const url=origin+'/admin/'+name.replace(/^(\w+)/,'$1.php');
+    const result=await page.goto(url);
+    await page.waitForTimeout(250);
+    const state=await page.evaluate(()=>({
+      shell:!!document.querySelector('#main-container'),
+      leaked:!!document.querySelector('[data-ch-settings],.ch-admin,script[src*="chirpy-emlog/assets/js/"]'),
+      php:/Fatal error:|Warning:|Notice:|Deprecated:/.test(document.body.innerText)
+    }));
+    if (!state.shell || state.leaked || state.php || result.status()!==200 || page.url()!==url)
+      errors.push(name+' '+result.status()+' '+JSON.stringify(state));
+    console.log('Native admin',name,errors.slice(start));
+  }
+  assert.deepEqual(errors,[]);
+  check('15 个原生后台页面无控制台错误或主题面板资源串入',true);
+  await page.close();
+}
 
 export async function verifySettings(origin,key,seed,app,version) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
@@ -16,12 +50,13 @@ export async function verifySettings(origin,key,seed,app,version) {
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
   const checks=[], errors=[];
   const check=(label,ok)=>{assert(ok,label);console.log('OK',label);checks.push(label);};
-  const admin=await browser.newPage({viewport:{width:1440,height:1000}});
+  const context=await browser.newContext({viewport:{width:1440,height:1000}});
+  const admin=await context.newPage();
   const guest=await browser.newPage();
   const editor=origin+'/admin/template.php?setting=1';
   const form=admin.locator('form[data-ch-editor]');
   admin.setDefaultTimeout(6500);
-  admin.on('pageerror',e=>{console.log(e.message);errors.push(e.message);});
+  watchAdminConsole(admin,errors);
   admin.on('response',r=>{if(r.status()>=400 && !r.url().includes('favicon')) console.log(r.status(),new URL(r.url()).pathname);});
   await admin.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   const html=async (path='',client=guest)=>(await client.request.get(origin+'/'+path)).text();
@@ -49,7 +84,26 @@ export async function verifySettings(origin,key,seed,app,version) {
   try {
     check('匿名请求无法访问测试后台',(await guest.request.get(editor)).status()===403);
     assert.equal((await admin.request.post(origin+'/sample-user',{headers:{'X-Audit-Key':key},form:{sample:0}})).status(),204);
+    await inspectAdminPages(admin,origin,key,check);
+    const templateList=origin+'/admin/template.php';
+    const preloaded=admin.waitForResponse(r=>r.request().method()==='GET' &&
+      new URL(r.url()).searchParams.get('template')==='chirpy-emlog');
+    await admin.goto(templateList);
+    assert.equal((await preloaded).status(),200);
+    await admin.waitForFunction(()=>window.jQuery.active===0);
+    check('模板列表未挂载设置前不创建编辑器注册表',await admin.evaluate(()=>typeof window.editorMap==='undefined'));
+    const shortcut=admin.locator('#menu_tpl_setting');
+    if (!await shortcut.isVisible()) await admin.locator('[data-target="#menu_view"]').click();
+    await shortcut.click();
+    await form.waitFor();
+    // tpl_options 4.2.13 reads the editor registry 100 ms after mounting the form.
+    await admin.waitForTimeout(180);
+    assert.deepEqual(errors,[]);
+    check('列表预加载后通过外观菜单首次打开设置无延迟异常',admin.url()===editor &&
+      await admin.evaluate(()=>!!window.editorMap));
     await load();
+    await admin.waitForTimeout(180);
+    check('直接访问模板设置无延迟异常',!errors.length);
     const initial=await values();
     for(const [k,spec] of Object.entries(schema)) {
       assert(Object.hasOwn(initial,k),k);
@@ -83,9 +137,13 @@ export async function verifySettings(origin,key,seed,app,version) {
     await change(()=>form.locator('#ch_about select').selectOption('0'));
     await text('intro','我的简介');
     check('主动解绑并显示自定义简介',(await html('?chirpy=about')).includes('我的简介'));
+    const registry=await admin.evaluateHandle(()=>window.editorMap);
     await admin.locator('.tpl-options-close').first().click();
     await admin.locator('.tpl-options-setting[data-template="chirpy-emlog"]').first().click();
     await form.waitFor();
+    await admin.waitForTimeout(180);
+    check('再次打开保留插件原有编辑器注册表',await admin.evaluate(saved=>saved===window.editorMap,registry));
+    await registry.dispose();
     check('同一页重新打开保留最近成功保存的内容',(await values()).ch_intro==='我的简介');
     await tab('article');
     await choose('cc','custom');

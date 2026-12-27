@@ -79,6 +79,9 @@
   function enhance(form) {
     if (form.dataset.chEditor || !form.querySelector('#ch_notice') ||
         new URL(form.action).searchParams.get('template')!==config.template) return;
+    // tpl_options 4.2.13 skips its editorMap initialization on a preload hit,
+    // then reads it from a delayed resize callback. Preserve existing editors.
+    if (typeof window.editorMap==='undefined') window.editorMap=Object.create(null);
     form.dataset.chEditor='1';
     const keys=Object.keys(config.defaults);
     const box = key => form.querySelector('#'+key);

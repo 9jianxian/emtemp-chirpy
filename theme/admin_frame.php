@@ -11,7 +11,14 @@ function ch_admin_headers()
     header('Referrer-Policy: no-referrer');
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
-    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'nonce-$nonce' 'self'; connect-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:", false);
+    // EMLOG Pro 2.6.41 injects two fixed <style> blocks. Hash the exact CSS
+    // text from layer/layer.js and message.min.js, including whitespace.
+    $nativeStyles="'sha256-vYpLWKPkhc4MiwJ5+rFOVCi+QhckCPKkmujn2a13gNU=' "
+        ."'sha256-xh4vrD1zJ2YHpxXS452WGVNAKoCPaof6GqR+7lkuS38='";
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; "
+        ."script-src 'nonce-$nonce' 'self'; connect-src 'self'; "
+        ."style-src 'self'; style-src-elem 'self' $nativeStyles; style-src-attr 'unsafe-inline'; "
+        ."font-src 'self' data:; img-src 'self' data: blob:", false);
     return $nonce;
 }
 

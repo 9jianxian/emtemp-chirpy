@@ -9,6 +9,12 @@
 - [管理入口](../theme/plugins.php) 在初始化时执行。先验证角色、开关、唯一目标和请求令牌，操作或导出完成后才为需要展示的响应加载 [后台框架](../theme/admin_frame.php)。核对原生头尾的语言、令牌、菜单与快捷操作，前台和后台的样式不得串用。核心升级后检查浏览器 CSP 提示，逐项核对允许的初始化脚本。
 - 在临时站执行 `npm run audit:settings`、`npm run audit:cache`、`npm run audit:pwa` 和 `npm run audit:theme`。检查菜单展开和往返、禁用入口、权限降级、确认取消、令牌不匹配及脱敏导出。完整步骤见[审计手册](AUDIT.md)。
 
+## 后台控制台排查
+
+- 在没有用户脚本的浏览器中打开模板列表，等预加载完成后再点「外观」中的设置入口。另测直接访问 `template.php?setting=1` 和关闭后重开。tpl_options 4.2.13 只在新请求前初始化编辑器表，缓存命中后仍会在 100 毫秒的回调中读取。主题只为当前表单补齐缺失的表。检查 `npm run audit:settings` 是否保留已有对象。
+- 缓存、性能、站点检查共用 [admin_frame.php](../theme/admin_frame.php)。EMLOG Pro 2.6.41 的 layer.js 与 message.min.js 在页头创建样式块。运行 `npm run audit:cache` 和 `npm run audit:pwa`，核对控制台及样式表中的遮罩和消息规则。另在隔离页用同一响应策略验证未授权的样式块和脚本仍被拦截。
+- 核心更新后若出现 CSP 错误，先检查资源路径和版本，核实可信源码再对照实际插入的 CSS 文本。按 [MDN 的样式哈希说明](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/style-src)保留空白，不含 style 标签。仅更新已审核的原生样式哈希。用户脚本报错可在该站点停用对应脚本后复查，无需放宽后台策略。
+
 ## 复现一次构建
 
 在仓库根目录执行。需要 Git、Node.js 22.14+、npm、PHP CLI 7.4+，并启用 mbstring、DOM、libxml、JSON。Windows PowerShell 如禁止执行 npm.ps1，请用 `npm.cmd` 和 `npx.cmd`。

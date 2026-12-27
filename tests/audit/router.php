@@ -41,13 +41,33 @@ if (getenv('AUDIT_SCALE')==='1' && $path==='/prime-options' && $_SERVER['REQUEST
     if (!empty($options['active_plugins']) && !class_exists('ChirpyCatalog',false)) echo 'options-ready';
     exit;
 }
-// Only in the private panel test. Exercise the native auth/session APIs with
-// three disposable identities, without serving any unrelated admin controllers.
+// Only in the private panel tests, using disposable identities.
 if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
+    if ($path==='/favicon.ico' && is_file('./favicon.ico')) return false;
     if (preg_match('~^/admin/(?:views|editor\.md)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg)$~D',$path)
         && strpos($path,'..')===false && is_file('.'.$path)) return false;
     if (getenv('AUDIT_SETTINGS')==='1' && strpos($path,'..')===false) {
-        if (preg_match('~^/(?:admin/views|admin/editor\.md|content/plugins/tpl_options/assets|content/templates)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg)$~D',$path)
+        // Use EMLOG's offline mode so the admin UI does not contact the store.
+        define('OFFLINE_MODE',true);
+        $readOnly=['index','article','page','comment','sort','tag','data','link','navbar','plugin','user','widgets','setting','media'];
+        if ($_SERVER['REQUEST_METHOD']==='GET' && isset($_SERVER['HTTP_X_AUDIT_READ'])
+            && hash_equals(getenv('AUDIT_EDIT_KEY'),$_SERVER['HTTP_X_AUDIT_READ'])
+            && preg_match('~^/admin/([a-z]+)\.php$~D',$path,$match) && in_array($match[1],$readOnly,true)
+            && ($_SERVER['REQUEST_URI']===$path || $_SERVER['REQUEST_URI']==='/admin/data.php?action=credits')) {
+            $_SERVER['SCRIPT_FILENAME']=getcwd().$path;
+            $_SERVER['SCRIPT_NAME']=$path;
+            chdir(getcwd().'/admin');
+            require '../init.php';
+            if (!ISLOGIN || ROLE!=='admin' || DB_NAME!=='chirpy_test' || DB_PREFIX!=='audit_') {
+                http_response_code(403);
+                exit;
+            }
+            require $match[1].'.php';
+            exit;
+        }
+        if (in_array($path,['/content/plugins/tips/preview.jpg','/content/plugins/tpl_options/preview.jpg'],true)
+            && is_file('.'.$path)) return false;
+        if (preg_match('~^/(?:admin/views|admin/editor\.md|content/plugins/tpl_options/assets|content/templates)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg|gif|webp)$~D',$path)
             && is_file('.'.$path)) return false;
         if (($path==='/admin/template.php' && $_SERVER['REQUEST_METHOD']==='GET') || $path==='/admin/plugin.php') {
             $_SERVER['SCRIPT_FILENAME']=getcwd().$path;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {checkFrame} from './panel.mjs';
+import {checkFrame,watchAdminConsole} from './panel.mjs';
 import {chromium,firefox,webkit} from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -105,6 +105,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     const login=async (client,sample)=>assert.equal((await client.request.post(root+'sample-user',
       {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
     const manager=await browser.newPage();
+    watchAdminConsole(manager,errors);
     await login(manager,0);
     check('面板未开启时管理员也不能运行',(await manager.request.get(panel)).status()===403);
     fs.mkdirSync(app+'/content/uploadfile/202612',{recursive:true});
@@ -241,6 +242,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await Promise.all([page.waitForNavigation(),page.getByRole('link',{name:'重新加载'}).click()]);
     check('恢复联网重试后重新读取首页',await page.locator('#post-list').isVisible());
     const tools=await page.context().newPage();
+    watchAdminConsole(tools,errors);
     await login(tools,0);
     await tools.goto(panel);
     const status=tools.locator('[role=status]');

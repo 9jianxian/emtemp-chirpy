@@ -97,6 +97,9 @@ once(read('views/home.php'),"doAction('index_loglist_top')");
 once(read('views/post.php'),"View::getView('comments')");
 once(read('comments.php'),"doAction('log_related', $logData)");
 const frame=read('admin_frame.php');
+assert.match(frame,/style-src 'self'; style-src-elem 'self' \$nativeStyles; style-src-attr 'unsafe-inline';/);
+assert.equal(frame.match(/'sha256-[A-Za-z0-9+/]{43}='/g)?.length,2,'review native style blocks');
+assert.doesNotMatch(frame,/(?:script-src|style-src(?:-elem)?) [^;]*'unsafe-inline'/);
 assert.deepEqual([...frame.matchAll(/View::getAdmView\(([^)]+)\)/g)].map(m=>m[1]),["'header'","'footer'"]);
 for (const rule of ["private, no-store","frame-ancestors 'none'","form-action 'self'","script-src 'nonce-",
   'X-Content-Type-Options: nosniff','View::output()']) assert(frame.includes(rule),rule);

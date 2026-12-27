@@ -2,10 +2,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
 
+// CSP violations can leave a working page without throwing a JS exception.
+// Listen before navigation so styles injected by the native head are covered.
+export function watchAdminConsole(page,errors) {
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',message=>{
+    if (message.type()==='error') {
+      const source=message.location().url?.split('/').pop().split('?')[0] || 'admin';
+      const reason=/Content Security Policy/i.test(message.text())?'CSP violation':message.text().slice(0,120);
+      errors.push(source+' '+reason);
+    }
+  });
+}
+
 export async function checkFrame(page,id,check) {
   const report=await page.evaluate(id=>{
     const active=document.querySelector('#menu_data .active[aria-current=page]');
+    const hasRule=selector=>[...document.querySelectorAll('head style')].some(style=>
+      style.sheet && [...style.sheet.cssRules].some(rule=>rule.selectorText===selector && rule.style.position==='fixed'));
     return {
+      layer:hasRule('.lay-mini-shade'),message:hasRule('.coco-msg-stage'),
       root:!!document.querySelector('#main-container main.ch-admin#'+id),
       menu:active?.id, expanded:document.getElementById('menu_data')?.classList.contains('show'),
       core:!!document.querySelector('#menu_data_orders') && !!document.querySelector('#menu_data_credits') &&
@@ -16,6 +32,7 @@ export async function checkFrame(page,id,check) {
   console.log(id,'admin frame',report);
   check(id+' 原生主栏、订单积分、页脚与菜单高亮',report.root && report.core && report.expanded &&
     report.menu==='menu_chirpy_'+id && !report.nested);
+  check(id+' 原生弹窗和消息样式均已生效',report.layer && report.message);
 }
 
 export async function verifyPanel(origin,key,seed,app) {
@@ -29,8 +46,8 @@ export async function verifyPanel(origin,key,seed,app) {
     const admin=await browser.newPage({viewport:{width:1440,height:900}});
     const guest=await browser.newPage();
     const errors=[];
+    watchAdminConsole(admin,errors);
     admin.setDefaultTimeout(6000);
-    admin.on('pageerror',e=>errors.push(e.message));
     await admin.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
     const menu=origin+'/admin/index.php',url=menu+'?chirpy_cache=1';
     const performance=menu+'?chirpy_performance=1';
@@ -71,6 +88,16 @@ export async function verifyPanel(origin,key,seed,app) {
       /script-src 'nonce-[^']+' 'self';/.test(res.headers()['content-security-policy']));
     check('拒绝混合后台操作',(await admin.request.get(url+'&chirpy_performance=1')).status()===403);
     await checkFrame(admin,'cache',check);
+    // Reuse the real response policy on an isolated page. No intentional
+    // violation should be mixed into the admin console being monitored.
+    const probe=origin+'/policy-test';
+    await guest.route(probe,route=>route.fulfill({
+      contentType:'text/html',headers:{'content-security-policy':res.headers()['content-security-policy']},
+      body:'<style>body { --audit-style: enabled }</style><body><script>window.auditScript=true</script>'
+    }));
+    await guest.goto(probe);
+    check('管理页策略仍拦截未授权的样式块和脚本',await guest.evaluate(()=>
+      !getComputedStyle(document.body).getPropertyValue('--audit-style') && !window.auditScript));
     const toggle=admin.locator('[data-target="#menu_data"]');
     await toggle.click();
     await admin.locator('#menu_data.collapse:not(.show)').waitFor({state:'attached'});

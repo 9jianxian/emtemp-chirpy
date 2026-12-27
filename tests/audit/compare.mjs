@@ -79,7 +79,18 @@ async function load(browser,url,view,id,name,result) {
   const errors=new Set(),ignored=new Set(),mirrored=new Set();
   page.setDefaultTimeout(3200);
   page.on('pageerror',error=>errors.add(error.message.slice(0,180)));
+  page.on('console',message=>{
+    if (message.type()!=='error') return;
+    const detail=message.text();
+    // HTTP responses are recorded separately, including the intentional 404 page.
+    if (!detail.startsWith('Failed to load resource:')) errors.add(detail.slice(0,180));
+  });
   page.on('response',r=>{if(r.status()>=400 && !r.request().isNavigationRequest()) errors.add(r.status()+' '+new URL(r.url()).pathname)});
+  page.on('requestfailed',request=>{
+    const failed=new URL(request.url());
+    if(failed.origin===origin && request.failure()?.errorText!=='net::ERR_ABORTED')
+      errors.add(request.failure()?.errorText+' '+failed.pathname);
+  });
   await page.route('**/*',route=>{
     const req=route.request(),u=new URL(req.url());
     if(u.origin===origin && req.resourceType()==='image' && !u.pathname.includes('/assets/')){

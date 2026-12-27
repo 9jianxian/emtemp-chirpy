@@ -145,5 +145,5 @@ function chirpy_settings_editor()
     $base=htmlspecialchars(TEMPLATE_URL,ENT_QUOTES,'UTF-8').'assets/';
     echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=119">',
         '<script defer data-ch-settings="',htmlspecialchars(json_encode($settings),ENT_QUOTES,'UTF-8'),
-        '" src="'.$base.'js/settings.js?v=119"></script>';
+        '" src="'.$base.'js/settings.js?v=1191"></script>';
 }

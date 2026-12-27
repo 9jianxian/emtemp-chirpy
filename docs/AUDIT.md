@@ -83,7 +83,7 @@ npm run audit:cdn
 npm run audit:settings:reports
 ```
 
-[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只为测试库开放对应静态资源和只读模板入口、指定插件表单。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 97 项核对，变更数量前先复核旧字段及其迁移方式。
+[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只在临时库启用核心离线模式。除模板入口和指定插件表单外，携带测试标识的管理员可用 GET 巡检 15 个固定页面，覆盖控制台错误、资源状态和主题面板资源隔离。模板页分别测试直接进入、预加载后进入、关闭后重开。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 97 项核对，变更数量前先复核旧字段及其迁移方式。
 
 [离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-1.19.0.html`、`dist/chirpy-settings-1.19.0.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-1.19.0.json`。自定义地址实测见[公共 CDN](CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
 
