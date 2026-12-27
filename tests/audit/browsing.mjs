@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
 
-export async function verifyBrowsing(origin,key) {
+export async function verifyBrowsing(origin,key,seed) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
@@ -124,6 +124,47 @@ export async function verifyBrowsing(origin,key) {
     assert(await page.locator('main header time').count()>=2);
     await page.waitForTimeout(1050);
     assert.equal(await save(),stamp,'Saving unchanged content must not move the timestamp');
+    await visit('?chirpy=tags');
+    const tags=page.locator('#tags');
+    assert.match(await tags.innerText(),/技术 C\+\+ & C#/);
+    seed('fresh');
+    await visit('?chirpy=tags');
+    assert.match(await tags.innerText(),/新的标签/);
+    seed('expire');
+    await save();
+    await visit('?chirpy=tags');
+    assert.match(await tags.innerText(),/最后的标签/);
+    await visit('?post=302');
+    assert.equal(await page.locator('main .post-tags a').first().innerText(),'最后的标签');
+    await visit('?post=800');
+    assert.equal(await page.locator('.ch-comment-fold').count(),1);
+    seed('batch');
+    await page.setViewportSize({width:320,height:640});
+    await visit('?chirpy=archives&ch_year=2018');
+    const links=page.locator('#archives li a');
+    assert.equal(await links.count(),100);
+    const first=await links.allTextContents();
+    await page.locator('.ch-timeline').first().getByText('下一页').click();
+    await page.waitForURL('**ch_part=2');
+    const second=await links.allTextContents();
+    await page.goBack();
+    assert.deepEqual(await links.allTextContents(),first);
+    await visit('?chirpy=archives&ch_year=2018&ch_part=999999');
+    const all=[...first,...second,...await links.allTextContents()];
+    assert.deepEqual(all,Array.from({length:207},(_,i)=>'时间线 '+(206-i)));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await visit('?chirpy=archives&ch_year=2020');
+    assert.equal(await links.count(),0);
+    assert.equal(await page.locator('.ch-timeline a').count(),2);
+    const plain=await browser.newPage({javaScriptEnabled:false});
+    await plain.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await plain.goto(origin+'/?chirpy=archives&ch_year=2018&ch_part=2');
+    assert.deepEqual(await plain.locator('#archives li a').allTextContents(),second);
+    seed('year');
+    await plain.goto(origin+'/?chirpy=archives&ch_year=2018&ch_part=3');
+    assert.deepEqual(await plain.locator('#archives li a').allTextContents(),all);
+    await plain.close();
+    console.log('Tag invalidation, folded comments, annual and paged archives with and without JS passed.');
     assert.deepEqual(errors,[]);
     console.log('Published edit, unchanged resave, update ordering and article timestamp passed.');
   } finally {await browser.close();}

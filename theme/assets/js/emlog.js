@@ -280,6 +280,18 @@
   if (dual.length) new MutationObserver(()=>dual.forEach(swap=>swap()))
     .observe(document.documentElement,{attributes:true,attributeFilter:['data-bs-theme']});
 
+  const folded = $('details.ch-comment-fold');
+  if (folded) {
+    const revealComment = () => {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target && folded.contains(target) && !folded.open) {
+        folded.open = true;
+        target.scrollIntoView({block:'start'});
+      }
+    };
+    revealComment();
+    window.addEventListener('hashchange', revealComment);
+  }
   const form = $('#comments #commentform');
   if (form) {
     // The floating back-to-top control can cover form fields on small screens.

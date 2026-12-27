@@ -151,6 +151,26 @@ export async function checkStability(open,host,engine) {
   console.log(engine,'paragraph restoration, editing, anchors, legacy and protected articles passed.');
   await deferredModes(open,host);
   const page=await open({width:320,height:640});
+  await page.goto(host+'?chirpy=tags&filter');
+  const filter=page.locator('#ch-tag-filter input');
+  await filter.fill('ｍＡｒｋ');
+  assert.equal(await page.locator('#tags > div:visible').count(),1);
+  await filter.fill('没匹配');
+  assert.equal(await page.locator('#tags > div:visible').count(),0);
+  await filter.press('Escape');
+  assert.equal(await page.locator('#tags > div:visible').count(),10);
+  await page.goto(host+'?post=9&fold');
+  assert(!await page.locator('#comments').isVisible());
+  await page.locator('.ch-comment-fold > summary').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#commentform textarea').waitFor();
+  await page.locator('#commentform textarea').fill('保留回复草稿');
+  for(let i=0;i<2;i++) await page.locator('.ch-comment-fold > summary').click();
+  assert.equal(await page.locator('#commentform textarea').inputValue(),'保留回复草稿');
+  await page.locator('.ch-comment-fold > summary').click();
+  await page.evaluate(()=>location.hash='comments');
+  await page.locator('#comments').waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   for(const query of ['chirpy=tags','chirpy=archives','tag='+'A'.repeat(88),'sort=2','chirpy=categories','author=2','missing=1','keyword=none']) {
     await page.goto(host+'?dense&stress&'+query);
     await page.evaluate(()=>document.documentElement.style.fontSize='150%');

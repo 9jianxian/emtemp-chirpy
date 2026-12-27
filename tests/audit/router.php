@@ -1,9 +1,10 @@
 <?php
 // Restrict the temporary PHP server to the front controller and theme assets.
 if (PHP_SAPI !== 'cli-server') exit;
-if (getenv('AUDIT_SCALE') === '1') {
+if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/') {
     $started = hrtime(true);
     $GLOBALS['auditSql'] = [0,0,0];
+    $GLOBALS['auditParts'] = $GLOBALS['auditPlans'] = [];
     register_shutdown_function(static function () use ($started) {
         [$queries,$ns,$rows] = $GLOBALS['auditSql'];
         $metrics = ['ms'=>(hrtime(true)-$started)/1e6, 'php'=>PHP_VERSION,'queries'=>$queries,
@@ -11,7 +12,15 @@ if (getenv('AUDIT_SCALE') === '1') {
         $source=(new ReflectionFunction('ch_archive'))->getFileName();
         preg_match('/^Version: ([\d.]+)/m',file_get_contents(dirname($source).'/header.php'),$version);
         $metrics['template']=$version[1];
-        file_put_contents(getcwd().'/timing.json',json_encode($metrics));
+        $metrics['parts']=$GLOBALS['auditParts'];
+        $metrics['batches']=$GLOBALS['auditBatches'] ?? 0;
+        $metrics['plans']=$GLOBALS['auditPlans'];
+        $metrics['pid']=getmypid();
+        $metrics['start']=$started;
+        $metrics['end']=hrtime(true);
+        $name=getcwd().'/timing'.(int)getenv('AUDIT_WORKER').'.json';
+        file_put_contents($name.'.tmp',json_encode($metrics));
+        rename($name.'.tmp',$name);
     });
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);

@@ -84,10 +84,11 @@ const commentsOnly=process.argv.includes('--comments-only');
 const browsingOnly=process.argv.includes('--browsing-only');
 const scale=process.argv.includes('--scale');
 const baseline=scale && process.argv.includes('--baseline');
+const stress=scale && process.argv.includes('--stress');
 if (baseline) {
   // Only execute the locally verified historical installer in the isolated app.
-  const zip=fs.readFileSync('.work/stable-1.9.0.zip');
-  assert.equal(createHash('sha256').update(zip).digest('hex'),'6c53d5d1447aeb0f2124ae2fd014e8c516b1b477da73d6945fa1dde0c0fc5335');
+  const zip=fs.readFileSync('.work/stable-1.10.0.zip');
+  assert.equal(createHash('sha256').update(zip).digest('hex'),'042699f597bc14674914f0ba6584613a46d50a5c898ab9c4bf4960a0ba61a1fa');
   extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),tmp+'/previous');
   extract(zip,tmp+'/previous/content/templates');
 }
@@ -113,7 +114,7 @@ try {
     "CREATE USER 'audit_boot'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_KEY+"';",
     "GRANT SHUTDOWN ON *.* TO 'audit_boot'@'127.0.0.1';",
     "GRANT SELECT,INSERT,CREATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';",
-    ...(scale ? ["GRANT UPDATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';"] : []),
+    ...(scale||browsingOnly ? ["GRANT UPDATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';"] : []),
     "CREATE USER 'chirpy_read'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_READ+"';",
     "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';",
     ...(commentsOnly||browsingOnly ? ["GRANT INSERT ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"] : [])
@@ -132,7 +133,7 @@ try {
     const original=name==='jekyll';
     const cwd=original?reference:tmp+'/'+name;
     if (scale) instrument(cwd);
-    const php=start('php',['-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
+    const php=start('php',[...(scale?['-d','memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
         AUDIT_SCALE:scale?'1':'0',
         AUDIT_COMMENTS:commentsOnly?'1':'0',AUDIT_EDIT_KEY:editKey},name);
@@ -141,9 +142,17 @@ try {
   }
   fs.mkdirSync(result,{recursive:true});
   if (scale) {
-    await scaleTest({urls,version,tmp,seed,core});
+    const workers=[urls.emlog];
+    if (stress) for (let i=1;i<8;i++) {
+      const n=await port();
+      const child=start('php',['-d','memory_limit=512M','-S',host+':'+n,source+'/router.php'],app,
+        {...process.env,AUDIT_SCALE:'1',AUDIT_WORKER:String(i),AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ},'worker-'+i);
+      await waitFor(child,n);
+      workers.push('http://'+host+':'+n);
+    }
+    await scaleTest({urls,version,tmp,seed,core,stress,workers});
   } else if (browsingOnly) {
-    await verifyBrowsing(urls.emlog,editKey);
+    await verifyBrowsing(urls.emlog,editKey,seed);
   } else if (commentsOnly) {
     await verifyComments(urls.emlog);
     seed('check-reply');

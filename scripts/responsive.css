@@ -92,3 +92,29 @@ html:has(dialog.ch-wechat[open],#ch-widget-dialog[open],#ch-share-dialog[open]) 
   #sidebar, #main-wrapper { transition: none !important; }
   .shimmer::before { animation: none; }
 }
+.ch-timeline .post-tag { margin: 0; }
+.ch-timeline a:focus-visible, .ch-comment-fold > summary:focus-visible {
+  outline: 2px solid var(--link-color); outline-offset: .18rem;
+}
+#ch-tag-filter input {
+  background: var(--search-wrapper-bg); color: var(--text-color);
+  border-color: var(--main-border-color); border-radius: 1.25rem;
+  padding-inline: 1rem; font-size: max(1rem,16px);
+}
+#ch-tag-filter input::placeholder { color: var(--text-muted-color); }
+#ch-tag-filter output:not(:empty) { margin: .5rem 1rem 0; }
+#tags > div[hidden] { display: none !important; }
+.ch-comment-fold > summary { padding: .8rem 0; border-top: 1px solid var(--main-border-color); }
+.ch-comment-fold[open] #comments { margin-top: 1rem; }
+main header :is(.post-meta,.post-desc,h1), .post-tail-wrapper :is(.license-wrapper,.share-wrapper),
+.ch-comment-meta, .ch-comment-actions > small, .footnotes li, #toc-popup a { overflow-wrap: anywhere; min-width: 0; }
+main .content :is(.footnote,.reversefootnote), #comments [id], #comments { scroll-margin-top: 4rem; }
+main .content :is(video,audio) { max-width: 100%; }
+#comments :is(input,textarea,button) { scroll-margin-block: 5rem; }
+@media (max-width: 575.98px) {
+  #commentform :is(input,textarea) { font-size: max(1rem,16px); }
+  .ch-comment-actions { flex-wrap: wrap; }
+  .ch-comment-actions > button { flex-shrink: 0; }
+  .ch-site-notes, footer a { overflow-wrap: anywhere; }
+  #toc-popup { max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom)); }
+}

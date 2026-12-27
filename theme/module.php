@@ -223,14 +223,44 @@ function ch_related($id, $sorts, $tagIds)
     foreach ($sorts as $cat) $score[] = '(sortid=' . (int)$cat['sid'] . ')';
     if (!$score) return [];
     $sum = implode('+', $score);
-    $rows = (new Log_Model())->getLogsForHome("AND gid <> " . (int)$id . " AND ($sum)>0 ORDER BY ($sum) DESC, date DESC", 1, 3);
+    $db = Database::getInstance();
+    $table = DB_PREFIX . 'blog';
+    $public = "type='blog' AND hide='n' AND checked='y' AND date<=" . time() . ' AND gid<>' . (int)$id;
+    // Rank narrow rows with the original score and date ordering. Do not run
+    // the core Markdown renderer or load custom fields for recommendation cards.
+    $rank = static function () use ($db, $table, $public, $sum) {
+        $query = $db->query("SELECT gid,($sum) AS relevance FROM $table WHERE $public HAVING relevance>0 ORDER BY relevance DESC,date DESC LIMIT 3");
+        $ids = [];
+        while ($row = $db->fetch_array($query)) $ids[] = (int)$row['gid'];
+        return $ids;
+    };
+    if (ch_option('related_cache') === '1') {
+        require_once View::getView('catalog');
+        $ids = ChirpyCatalog::remember('post-' . (int)$id . '-' . hash('sha256', $sum), $rank);
+    } else {
+        $ids = $rank();
+    }
+    if (!$ids) return [];
+    $in = implode(',', array_map('intval', array_slice($ids, 0, 3)));
+    $query = $db->query("SELECT gid,title,date,sortid,tags,top,(LENGTH(password)>0) AS protected,
+        IF(LENGTH(password)>0,'',excerpt) AS excerpt,
+        IF(LENGTH(password)>0,'',content) AS content
+        FROM $table WHERE $public AND gid IN ($in) ORDER BY FIELD(gid,$in)");
+    $rows = [];
+    while ($row = $db->fetch_array($query)) {
+        $row['password'] = $row['protected'] ? '*' : '';
+        $row['log_title'] = htmlspecialchars(trim($row['title']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $row['log_url'] = Url::log((int)$row['gid']);
+        $rows[] = $row;
+    }
     return ch_cards($rows, []);
 }
 
-function ch_archive()
+function ch_archive($window = null)
 {
     $db = Database::getInstance();
-    $query = $db->query('SELECT gid,title,date FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() . ' ORDER BY date DESC, gid DESC');
+    $query = $db->query('SELECT gid,title,date FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() .
+        ($window['condition'] ?? '') . ' ORDER BY date DESC, gid DESC' . ($window['limit'] ?? ''));
     // One row of lookahead closes the last year's list without a second query.
     $row = $db->fetch_array($query);
     while ($row) {
@@ -359,7 +389,13 @@ function ch_render($kind, $data)
     $metaDescription = $data['site_description'] ?? $tagline;
     $keywords = $data['site_key'] ?? '';
     $logData = $isArticle ? ($data['logData'] ?? []) : [];
-    $catalog = ch_tag_catalog(null, $kind === 'post' ? (int)$logid : 0);
+    $cachedTags = ch_option('tag_cache') === '1';
+    if ($cachedTags) {
+        require_once View::getView('catalog');
+        $catalog = ChirpyCatalog::remember('tags', static function () { return ch_tag_catalog(); });
+    } else {
+        $catalog = ch_tag_catalog(null, $kind === 'post' ? (int)$logid : 0);
+    }
     $trending = ch_tag_links($catalog, true);
     if ($kind === 'home') {
         if (isset($data['sortName'])) {
@@ -390,8 +426,18 @@ function ch_render($kind, $data)
         $groups = ch_groups($sorts);
     } elseif ($kind === 'tags') {
         $allTags = ch_tag_links($catalog);
+        $tagFilter = $allTags && ch_option('tag_filter') === '1';
     } elseif ($kind === 'archives') {
-        $archive = ch_archive();
+        $window = null;
+        $mode = ch_option('archive_mode');
+        if (in_array($mode, ['year','batch'], true)) {
+            require_once View::getView('timeline');
+            $window = ch_timeline($mode, $logid);
+        }
+        $archive = ch_archive($window);
+        // valid() starts the generator. An empty one is already closed and
+        // cannot be traversed a second time by the Liquid foreach binding.
+        if (!$archive->valid()) $archive = [];
     } elseif ($kind === 'about') {
         $view = 'page';
         $intro = trim(ch_option('intro')) ?: ($users[1]['des_orig'] ?? '');
@@ -423,7 +469,7 @@ function ch_render($kind, $data)
             $categories = ch_categories($sorts, $data['sortid'] ?? -1);
             $tagIds = ch_tag_ids($logData['tags'] ?? $data['tags'] ?? '');
             // Only the controller-authorized preview gets its unpublished tags.
-            if (ISLOGIN && (($logData['hide'] ?? '') === 'y' || ($logData['checked'] ?? '') === 'n' || $date > time())) {
+            if ($cachedTags || (ISLOGIN && (($logData['hide'] ?? '') === 'y' || ($logData['checked'] ?? '') === 'n' || $date > time()))) {
                 $previewTags = ch_tag_catalog([['gid'=>$logid, 'tagIds'=>$tagIds]]);
             }
             $names = ch_post_tag_names($previewTags ?? $catalog, $logid, $tagIds);
@@ -438,7 +484,7 @@ function ch_render($kind, $data)
     $documentTitle = $kind === 'home' || $isArticle ? ($data['site_title'] ?? $title) : $title . ' | ' . $name;
     if ($section !== '') $documentTitle = $title . ' | ' . $name;
     $empty = ($kind === 'home' && !$posts) || ($kind === 'tags' && !$allTags)
-        || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive->valid());
+        || ($kind === 'categories' && !$groups) || ($kind === 'archives' && !$archive);
     if ($empty) $pages = 1;
     $toc = $kind === 'post' ? ch_toc_depth($body, $data['fields'] ?? []) : 0;
     $mermaid = $isArticle && strpos($body, 'language-mermaid') !== false;

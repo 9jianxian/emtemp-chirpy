@@ -23,6 +23,7 @@
 | 上游版本、静态资源、Sass、Rollup | [build.mjs](scripts/build.mjs)、[upstream.lock.json](upstream.lock.json) | 提交固定、构建入口校验、资源本地化、测试通过再打包 |
 | Liquid 布局和运行时分支 | [compile.mjs](scripts/compile.mjs)、[bindings.mjs](scripts/bindings.mjs) | 静态结构来自上游。动态值绑定到 PHP。上游结构变化时明确报错 |
 | 路由、卡片、摘要、搜索 | [module.php](theme/module.php) | 复用 EMLOG 授权、检索与分页。卡片使用统一的纯文本摘要 |
+| 大型站点 | [缓存](theme/catalog.php)、[编辑钩子](theme/plugins.php)、[时间线](theme/timeline.php)、[筛选](theme/assets/js/filter.js) | 标签计数和推荐编号独立缓存。保留年份链接、无脚本翻页与原生时间线 |
 | 左侧导航、社交和资料 | [设置](theme/options.php)、[导航数据](theme/navigation.php)、[菜单](theme/menu.php)、[样式](theme/assets/css/navigation.css)、[交互](theme/assets/js/navigation.js)、[页脚](theme/footer.php) | 保留默认 Liquid 导航。开关与右侧边栏独立。保持折叠、当前项、键盘和移动端行为 |
 | 编辑时间 | [保存钩子](theme/plugins.php)、[记录与排序](theme/updates.php) | 仅开启后记录实际改动，不从发布时间推断编辑历史 |
 | 搜索与列表回归 | [浏览器](tests/browsing.mjs)、[临时 EMLOG](tests/audit/browsing.mjs) | 保留搜索范围、分页条件、密码保护及特殊字符。分别测试原版布局和扩展行为 |
@@ -62,6 +63,7 @@
 
 18. 正文尺寸和缩略图开关独立、默认关闭。只在正文解析时收集本站标准上传目录的图片，按批读取附件表，保留作者 HTML 属性。外链、密码内容、摘要和代码样本不触发附件查询。不得探测远程尺寸。用慢图验证尺寸、回退、旋转和本地进度恢复，保留旧阅读比例及锚点、历史优先级。
 19. 全站标签统计逐行核对有效发布状态及双向 ID，保留精确计数，只保留当前文章或本页搜索所需的明细。预览文章的标签不得替换公开边栏。归档按日期和 ID 排序，覆盖空列表、跨年及最后一项。修改取数时复测[大型站点](docs/PERFORMANCE.md)，记录查询、内存、页面内容和生成耗时。
+20. 标签和推荐缓存分别默认关闭。只持久化公开标签统计、推荐 ID 和校验元数据。推荐结果展示前重新查公开状态，密码内容不进入卡片。测试编辑失效、定时发布、损坏回退、锁内版本检查和多进程冷启动。禁用缓存时不依赖可写目录。分批归档、标签筛选和独立页面折叠评论各自独立，保留空年份、并列时间、键盘、无脚本和深链接测试。
 
 ## 同步和验证
 
@@ -74,6 +76,7 @@
 - 核对 122 组组件对照及相关交互。改动评论时另行执行 `npm run audit:compare -- --comments-only`，确认原生审核、父评论 ID 与分页。改动搜索、列表、左侧导航、编辑记录或阅读设置时另行执行 `npm run audit:compare -- --browsing-only`。阅读交互用 `npm run test:engines` 补测 Firefox 与 WebKit。只在隔离临时站验证表单和编辑保存，禁止向个人站点或外部服务提交测试内容。
 - 保持原主题和第三方许可证。调整 Markdown 依赖时核对版本标签、完整提交号、类引用、PHP 要求和随包许可证。不得在访问网站时联网下载库。
 - 整站对照运行 `npm run audit`。将已测事实、归因推断和未测范围分开写。保留原始尺寸，不能用单一的全页相似度替代功能验证。`npm test` 的组件对比与双站报告分别记录。
+- 大型站点专项按[审计手册](docs/AUDIT.md)执行 `npm run audit:scale -- --baseline --stress` 和 `npm run audit:scale:check`。只在临时核心加入查询计时。严格区分返回行数与估算扫描行数、默认与加速、串行计时与并发请求。保存分位数、实际重叠进程数和浏览器测量，避免从单轮结果推算线上容量。
 
 ## 交付和记录
 

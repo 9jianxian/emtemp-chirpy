@@ -12,6 +12,11 @@ export function publish(report,dir) {
     }
   }
   for(const row of report.records) for(const [region,shot] of Object.entries(row.shots)) {
+    if (!shot.size) shot.size=[shot.a,shot.b].map(file=>{
+      if (!file) return '-';
+      const png=fs.readFileSync(path.join(dir,file));
+      return png.readUInt32BE(16)+'×'+png.readUInt32BE(20);
+    });
     measurements.push([row.mode,row.id,region,...(shot.size||['-','-']),shot.pixels??'-',shot.percent??'-']);
   }
   fs.writeFileSync(dir+'/measurements.tsv',measurements.map(fields=>fields.join('\t')).join('\n')+'\n');

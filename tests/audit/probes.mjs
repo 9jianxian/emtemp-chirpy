@@ -30,6 +30,7 @@ export function inspect() {
   };
   const page={
     meta,main:box('main'),height:document.documentElement.scrollHeight,
+    end:{comments:box('#comments'),footer:box('footer'),wrapper:box('#tail-wrapper')},
     overflow:document.documentElement.scrollWidth-innerWidth,
     sidebar:labels('#sidebar .nav-link'), current:first('#sidebar .active'),contacts:all('.sidebar-bottom a').map(a=>a.getAttribute('aria-label')||a.title),
     crumbs:first('#breadcrumb'),heading:first('main h1'),footer:first('footer'),panel:first('#access-lastmod'),

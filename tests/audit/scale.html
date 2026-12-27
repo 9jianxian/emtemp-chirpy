@@ -16,20 +16,59 @@ section{background:var(--paper);border:1px solid var(--edge);border-radius:12px;
 <h2>各页面测量中位数</h2><p>每个场景预热一次，再采集七次。数字越小代表该项耗用越少。</p>
 <div class="scroll"><table><thead><tr><th>页面</th><th>版本</th><th>生成 ms</th><th>SQL ms</th><th>查询数</th><th>返回行</th><th>峰值 MiB</th><th>正文 KiB</th></tr></thead><tbody id="stats"></tbody></table></div>
 <details><summary>展开七轮原始测量</summary><div class="scroll"><table><thead><tr><th>页面</th><th>版本</th><th>轮次</th><th>生成 ms</th><th>SQL ms</th><th>查询数</th><th>返回行</th><th>峰值 MiB</th><th>正文 KiB</th></tr></thead><tbody id="raw"></tbody></table></div></details>
+<section id="pressure" hidden>
+  <h2>十万篇站点 · 多进程并发</h2>
+  <p id="note"></p>
+  <div class="scroll"><table><thead><tr><th>模式</th><th>并发</th><th>实际重叠峰值</th><th>成功请求</th><th>请求/秒</th><th>P50 ms</th><th>P95 ms</th><th>P99 ms</th></tr></thead><tbody id="load"></tbody></table></div>
+  <p>每一档固定 128 次，首页、文章、标签和实时搜索各占四分之一。时延计到响应体接收完毕，吞吐量包含客户端校验。加速模式启用标签和推荐缓存。大归档另作串行及浏览器测量。</p>
+  <h2>十万篇站点 · SQL 分项耗时</h2>
+  <p>单位为毫秒。每个单元格取七轮该类调用总耗时的中位数。分类通过临时站的语句特征识别，未匹配的调用归入其他。</p>
+  <div class="scroll"><table><thead><tr id="parts"></tr></thead><tbody id="split"></tbody></table></div>
+  <details><summary>查看默认模式的查询计划</summary><div class="scroll"><table><thead><tr><th>页面</th><th>查询</th><th>访问方式</th><th>索引</th><th>预估行数</th><th>说明</th></tr></thead><tbody id="plans"></tbody></table></div></details>
+  <h2>归档 · 手机视口</h2>
+  <div class="scroll"><table><thead><tr><th>文章数</th><th>模式</th><th>当前条目</th><th>文档元素</th><th>页面高度 px</th><th>加载 ms</th><th>布局 ms</th><th>JS 堆 MiB</th></tr></thead><tbody id="dom"></tbody></table></div>
+  <p>390 × 844 视口，独立 Chrome 进程，每种场景单次导航。布局时间累计至字体就绪后两帧，JS 堆仅统计当时的已用量。分批模式保留通过链接浏览历史文章的能力。</p>
+  <h2>长文与媒体 · 服务端</h2>
+  <div class="scroll"><table><thead><tr><th>独立样本</th><th>生成 ms</th><th>SQL ms</th><th>PHP 峰值 MiB</th><th>附件查询次数</th></tr></thead><tbody id="long"></tbody></table></div>
+  <p>在十万篇测试结束后额外插入三篇文章。各预热一次，再测七次并取中位数。只测 HTML 生成和附件尺寸查询，浏览器不下载这些测试图片。</p>
+</section>
 <h2>如何解读</h2>
-<p>使用隔离的 EMLOG 与 MySQL，文章每篇含四个标签。首页和实时搜索每页 20 条，归档输出全部文章。生成时间从测试路由开始到 PHP 关闭回调，包含 SQL。返回行数取自数据库结果集。正文大小不含图片、字体或脚本。</p>
-<p>时延会随设备、磁盘与系统负载波动。结果仅描述本地串行访问，未测并发吞吐、外部插件或生产站点。</p>
+<p>隔离 EMLOG 与 MySQL。合成文章包含无标签、单标签、四标签和十二标签四类。首页和实时搜索每页 20 条，默认归档输出全部文章，加速归档按年每页 100 篇。生成时间从测试路由开始到 PHP 关闭回调，包含 SQL。返回行数取自数据库结果集。正文大小不含图片、字体或脚本。</p>
+<p>时延随设备、磁盘和系统负载波动。各分位数描述本机样本。未模拟公网、生产 PHP-FPM 或外部插件负载。</p>
 <footer id="env"></footer>
 <script>
 const data=/*DATA*/;
 const $=id=>document.getElementById(id),labels={home:'首页',post:'文章',tags:'标签',archives:'归档',search:'实时搜索'};
-const versions=[...new Set(data.summary.map(r=>r.version))].reverse();
+const versions=[...new Set(data.summary.map(r=>r.version))].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}));
 const fmt=(r,k)=>['rows','queries'].includes(k)?r[k].toLocaleString('zh-CN'):(r[k]/({peak:1048576,bytes:1024}[k]||1)).toFixed(2);
-const colour=v=>v===versions.at(-1)?'var(--blue)':'var(--base)';
-$('intro').textContent=versions.join(' → ')+' · '+data.records.length+' 次计时采样 · '+(versions.length===2?'新旧版本交替访问':'单版本测试');
+const colour=v=>v.endsWith('加速')?'#168476':v===data.records[0].version?'var(--blue)':'var(--base)';
+$('intro').textContent=versions.join(' → ')+' · '+data.records.length+' 次串行计时 · '+data.load.reduce((sum,r)=>sum+r.count,0)+' 次并发分档计时';
 $('env').textContent='PHP '+data.records[0].php+' · Node '+data.node+' · EMLOG '+data.core.slice(0,12);
-for(const n of [100,1000,10000]) $('size').add(new Option(n.toLocaleString('zh-CN')+' 篇',n));
-$('size').value='10000';
+for(const n of Object.keys(data.populations)) $('size').add(new Option(Number(n).toLocaleString('zh-CN')+' 篇',n));
+$('size').value=Object.keys(data.populations).at(-1);
+function add(parent,values){
+  const tr=parent.tagName==='TR'?parent:parent.insertRow();
+  for (const v of values) tr.insertCell().textContent=v??'—';
+}
+if(data.load.length){
+  $('pressure').hidden=false;
+  $('note').textContent='首次同时发起 '+data.cold.length+' 个首页请求，实际重建标签 '+data.cold.filter(r=>r.parts.links).length+' 次。下表为 1.11.0 两种模式。';
+  for(const r of data.load) add($('load'),[r.tuned?'加速':'默认',r.concurrency,r.overlap,r.count,r.rps,r.p50,r.p95,r.p99]);
+  const parts={rank:'推荐排序',cards:'取卡片',links:'文章关联',tags:'标签',timeline:'时间线',year:'年份',publication:'定时',search:'检索',other:'其他'};
+  add($('parts'),['页面','版本',...Object.values(parts)]);
+  for(const [route,title] of Object.entries(labels)) for(const v of versions){
+    const sample=data.records.filter(r=>r.posts===100000&&r.route===route&&r.version===v);
+    add($('split'),[title,v,...Object.keys(parts).map(k=>sample.map(r=>r.parts[k]||0).sort((a,b)=>a-b)[3].toFixed(2))]);
+  }
+  for(const [route,plans] of Object.entries(data.plans))for(const [key,rows] of Object.entries(plans))
+    for (const row of rows) add($('plans'),[labels[route],parts[key],row.type,row.key,row.rows,row.Extra]);
+  for (const r of data.browser) add($('dom'),[r.posts,r.tuned?'加速':'默认',r.entries,r.elements,r.height,r.load,r.layoutMs,(r.heap/1048576).toFixed(2)]);
+  for (const [i,name] of ['十万字正文','300 个代码块','450 张图片'].entries()) {
+    const rows=data.longforms.filter(r=>r.probe===201001+i);
+    const mid=key=>rows.map(r=>r[key]).sort((a,b)=>a-b)[3];
+    add($('long'),[name,mid('ms').toFixed(2),mid('sqlMs').toFixed(2),(mid('peak')/1048576).toFixed(2),mid('batches')]);
+  }
+}
 function table(el,rows,raw) {
   el.replaceChildren();
   for(const r of rows) {
@@ -42,10 +81,15 @@ function render(){
   const n=Number($('size').value),k=$('metric').value, rows=data.summary.filter(r=>r.posts===n);
   const max=Math.max(1,...rows.map(r=>r[k]));
   $('chart').replaceChildren();
+  const active=versions.filter(v=>rows.some(r=>r.version===v));
+  $('legend').replaceChildren();
+  for(const v of active){
+    const span=document.createElement('span'),i=document.createElement('i'); i.style.setProperty('--c',colour(v));span.append(i,'v'+v);$('legend').append(span);
+  }
   for (const [route,title] of Object.entries(labels)){
-    const group=document.createElement('div'); group.className='group';group.style.gridTemplateRows='repeat('+versions.length+',1fr)';
+    const group=document.createElement('div'); group.className='group';group.style.gridTemplateRows='repeat('+active.length+',1fr)';
     const label=document.createElement('span');label.className='route';label.textContent=title;group.append(label);
-    for(const v of versions){
+    for(const v of active){
       const r=rows.find(r=>r.route===route && r.version===v);
       const bar=document.createElement('div');bar.className='bar';bar.style.setProperty('--c',colour(v));bar.style.width=(r[k]/max*100)+'%';
       const value=document.createElement('span');value.className='value';value.textContent=fmt(r,k);
@@ -55,9 +99,6 @@ function render(){
   }
   $('summary').textContent='横轴从零开始，显示同一规模下五类页面的'+$('metric').selectedOptions[0].text+'。';
   table($('stats'),rows,false);table($('raw'),data.records.filter(r=>r.posts===n),true);
-}
-for (const v of versions) {
-  const span=document.createElement('span'),i=document.createElement('i'); i.style.setProperty('--c',colour(v));span.append(i,'v'+v);$('legend').append(span);
 }
 $('size').onchange=$('metric').onchange=render;render();
 </script></html>

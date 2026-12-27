@@ -13,19 +13,19 @@ const views=[
 const filters=new Set(['home','page2','baseline','typography','guide','categories','tags','archives',
   'parent','category','tag','about','missing','gallery']);
 const regions={
-  gallery:{lake:'img[alt="湖面"]',ridge:'img[alt="山路"]',pines:'img[alt="长图"]',
+  gallery:{readingArea:'main',lake:'img[alt="湖面"]',ridge:'img[alt="山路"]',pines:'img[alt="长图"]',
     photoCaption:'main .content .img-link + em',returnHeading:'main .content h2:last-of-type'},
   parent:{entries:'#page-category ul'},category:{entries:'#page-category ul'},tag:{entries:'#page-tag ul'},
   about:{intro:'main .content'},missing:{notice:'main .content'},
   page2:{cards:'#post-list',pager:'main nav[aria-label="Page Navigation"]'},
-  guide:{tip:'.prompt-tip',info:'.prompt-info',warning:'.prompt-warning',danger:'.prompt-danger',
+  guide:{readingArea:'main',tip:'.prompt-tip',info:'.prompt-info',warning:'.prompt-warning',danger:'.prompt-danger',
     quote:'main .content > blockquote:nth-of-type(5)',details:'main details',keyboard:'main p:has(kbd)',
     definitions:'main dl',video:'main video',audio:'main audio',frame:'main iframe'},
   home:{cards:'#post-list',pinned:'#post-list article:first-child',second:'#post-list article:nth-child(2)',
     bar:'#topbar',profile:'#sidebar .profile-wrapper',panel:'#panel-wrapper .access'},
   categories:{list:'main .content'},tags:{list:'#tags'},archives:{list:'#archives'},
   baseline:{tasks:'.content .task-list',code:'.content .highlighter-rouge:has(.code-header)',table:'.content .table-wrapper',
-    tail:'.post-tail-wrapper',sharing:'.share-wrapper',adjacent:'.post-navigation',toc:'#toc-wrapper'},
+    tail:'.post-tail-wrapper',postTags:'.post-tags',license:'.license-wrapper',sharing:'.share-wrapper',adjacent:'.post-navigation',toc:'#toc-wrapper'},
   typography:{prompts:'main .content blockquote:nth-of-type(2)',header:'main article > header',related:'#related-posts',
     headline:'main header h1',summary:'main header .post-desc',author:'main header .post-meta > .d-flex',
     todo:'main .content .task-list',filename:'main .content div.language-sass',notes:'main .content .footnotes',
@@ -255,6 +255,10 @@ export async function compare({urls,site,core,version,result}) {
 function review({jekyll:a,emlog:b,shots}) {
   const differs=(x,y)=>JSON.stringify(x)!==JSON.stringify(y);
   const notes=[];
+  if (a.end.comments || b.end.comments) {
+    notes.push('文末 · 主栏高度 '+a.main[3]+' / '+b.main[3]+' px，评论区 '+(a.end.comments?.[3]||0)+' / '+
+      (b.end.comments?.[3]||0)+' px，页脚起点 '+a.end.footer?.[1]+' / '+b.end.footer?.[1]+' px');
+  }
   if(a.imagePass && b.imagePass) notes.push('滚动加载前后整页高度变化 · 原版 '+a.growth+' px，移植版 '+b.growth+' px。高度差不能直接换算为 CLS。');
   if(a.components && b.components) {
     for (const [name,first] of Object.entries(a.components)) {

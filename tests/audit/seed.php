@@ -7,8 +7,68 @@ $key = getenv('AUDIT_KEY');
 if (!$key || !$port) exit(1);
 $db = new mysqli('127.0.0.1', 'audit_boot', $key, 'chirpy_test', $port);
 $db->set_charset('utf8mb4');
-if (preg_match('/^scale-(100|1000|10000)$/D', $argv[1], $matches)) {
+if (preg_match('/^scale-(100|1000|10000|50000|100000)$/D', $argv[1], $matches)) {
     require __DIR__.'/scale.php';
+    exit;
+}
+if ($argv[1] === 'longforms') {
+    // Extra probes after completing all measurements on the exact 100k corpus.
+    $db->query("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog','ch_image_size','s:1:\"1\";')");
+    $images = '';
+    $db->begin_transaction();
+    for ($i=1;$i<=450;$i++) {
+        $images .= "![配图 $i](/content/uploadfile/202601/p$i.jpg)\n\n";
+        $db->query("INSERT INTO audit_attachment (filepath,width,height) VALUES ('../content/uploadfile/202601/p$i.jpg',800,600)");
+    }
+    $stmt=$db->prepare("INSERT INTO audit_blog (gid,title,date,content,excerpt,tags,author,sortid,type)
+        VALUES (?, ?, 1234567, ?, '', '', 1, 2, 'blog')");
+    foreach ([201001=>str_repeat("一二三四五六七八九十\n\n",10000),
+        201002=>str_repeat("~~~js\nconst num = 42;\n~~~\n\n",300),201003=>$images] as $id=>$body) {
+        $title = "负载样本 $id";
+        $body .= "\n\n验证末尾 $id";
+        $stmt->bind_param('iss',$id,$title,$body);
+        $stmt->execute();
+    }
+    $db->commit();
+    exit;
+}
+if ($argv[1] === 'untune') {
+    $db->query("UPDATE audit_options SET option_value='' WHERE option_name='active_plugins'");
+    exit;
+}
+if ($argv[1] === 'tune') {
+    $enabled = serialize(['tpl_options/tpl_options.php']);
+    $stmt = $db->prepare("UPDATE audit_options SET option_value=? WHERE option_name='active_plugins'");
+    $stmt->bind_param('s',$enabled);
+    $stmt->execute();
+    if ((int)$db->query("SELECT COUNT(*) FROM audit_tpl_options_data WHERE name='ch_tag_cache'")->fetch_row()[0]) {
+        $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"2\";' WHERE name='ch_cache_epoch'");
+        exit;
+    }
+    $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
+    foreach (['ch_tag_cache'=>'1','ch_related_cache'=>'1','ch_archive_mode'=>'batch','ch_cache_epoch'=>'1'] as $name=>$value) {
+        $setting = serialize($value);
+        $stmt->bind_param('ss',$name,$setting);
+        $stmt->execute();
+    }
+    exit;
+}
+if (in_array($argv[1],['batch','year','fresh','expire'],true)) {
+    if ($argv[1]==='batch') {
+        for ($i=0;$i<207;$i++) {
+            $time=1514764800+intdiv($i,2);
+            $gid=5000+$i;
+            $db->query("INSERT INTO audit_blog (gid,title,date,content,excerpt,tags,author,sortid,type)
+                VALUES ($gid,'时间线 $i',$time,'测试','','',1,2,'blog')");
+        }
+    } elseif ($argv[1]==='year') {
+        $db->query("UPDATE audit_tpl_options_data SET data='s:4:\"year\";' WHERE name='ch_archive_mode'");
+    } elseif ($argv[1]==='fresh') {
+        $db->query("UPDATE audit_tag SET tagname='新的标签' WHERE tid=80");
+        $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"2\";' WHERE name='ch_cache_epoch'");
+    } else {
+        $db->query("UPDATE audit_tag SET tagname='最后的标签' WHERE tid=80");
+    }
     exit;
 }
 if ($argv[1] === 'stop') {
@@ -78,6 +138,8 @@ if (!empty($site['browsingOnly'])) {
         'ch_progress'=>'1','ch_resume'=>'1','ch_first_image'=>'1','ch_share_wechat'=>'1','ch_toc_depth'=>'3',
         'ch_playback'=>'1','ch_diagram_zoom'=>'1',
         'ch_lazy_diagrams'=>'1','ch_lazy_math'=>'1','ch_image_size'=>'1','ch_image_preview'=>'1',
+        'ch_tag_cache'=>'1','ch_related_cache'=>'1','ch_archive_mode'=>'batch','ch_tag_filter'=>'1',
+        'ch_fold_comments'=>'1','ch_cache_epoch'=>'1',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);

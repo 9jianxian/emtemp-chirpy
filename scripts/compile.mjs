@@ -182,6 +182,16 @@ export function compile(src, out, version) {
         '{{ page.posts | size }}','<?= $total ?>');
       body = `<?php if ($section !== ''): ?><header class="ch-list-heading">${render(title,vars)}</header><?php endif; ?>` + body;
     }
+    if (name === 'archives') {
+      body = '<?php if ($window) ch_timeline_links($window); ?>' + body +
+        '<?php if ($window && $window["pages"] > 1) ch_timeline_links($window); ?>';
+    }
+    if (name === 'tags') {
+      body = '<?php if ($tagFilter): ?><div id="ch-tag-filter" class="mx-xl-2 mb-3" hidden>' +
+        '<input type="search" class="form-control" aria-label="筛选标签" placeholder="筛选标签" aria-controls="tags">' +
+        '<output class="text-muted small" aria-live="polite"></output></div>' +
+        '<script defer src="<?= ch_e(TEMPLATE_URL) ?>assets/js/filter.js"></script><?php endif; ?>' + body;
+    }
     if (name !== 'page' && !isPost) body += '<?php if ($empty): require View::getView("empty"); endif; ?>';
     if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
     let shell = strip(layout('default'));

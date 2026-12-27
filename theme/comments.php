@@ -49,6 +49,10 @@ $show = static function ($ids, $depth = 0) use (&$show, $list, $canPost, $users,
     <?php endforeach;
 };
 ?>
+<?php $fold = $kind === 'page' && ch_option('fold_comments') === '1'; ?>
+<?php if ($fold): ?><details class="ch-comment-fold"<?= (int)($data['comment_page'] ?? 1) > 1 ? ' open' : '' ?>>
+    <summary class="text-muted">评论<?= $count ? ' · ' . $count : '' ?></summary>
+<?php endif; ?>
 <section id="comments" aria-labelledby="ch-comments-title">
     <h2 id="ch-comments-title">评论<?php if ($count): ?> <span><?= $count ?></span><?php endif; ?></h2>
     <?php if (!empty($list['commentStacks'])): ?>
@@ -96,3 +100,4 @@ $show = static function ($ids, $depth = 0) use (&$show, $list, $canPost, $users,
         <p class="ch-comment-notice">评论已关闭</p>
     <?php endif; ?>
 </section>
+<?php if ($fold): ?></details><?php endif; ?>

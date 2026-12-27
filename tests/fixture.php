@@ -87,6 +87,8 @@ class Url {
 }
 function _g($key) {
     $q = $GLOBALS['query'];
+    if ($key==='ch_fold_comments' && isset($q['fold'])) return '1';
+    if ($key==='ch_tag_filter' && isset($q['filter'])) return '1';
     if (isset($q['layoutCase'])) {
         $keyMap=['ch_title'=>'site','ch_subtitle'=>'tagline','ch_owner'=>'author'];
         if (isset($keyMap[$key])) return $GLOBALS['layoutCase'][$keyMap[$key]];
@@ -211,6 +213,20 @@ class Database {
     public static function getInstance() { return new self; }
     public function query($statement) {
         self::$queries++;
+        if (strpos($statement, 'SELECT gid,(') === 0) {
+            if (strpos($statement, 'HAVING relevance>0') === false) throw new Exception('Missing ranking');
+            return array_slice($GLOBALS['logs'],1,(int)($GLOBALS['query']['related'] ?? 3));
+        }
+        if (strpos($statement, 'SELECT gid,title,date,sortid,tags,top,') === 0) {
+            if (!preg_match('/gid IN \(([0-9,]+)\)/', $statement, $m)) throw new Exception('Missing related ids');
+            $rows = [];
+            foreach (explode(',', $m[1]) as $id) {
+                $row = $GLOBALS['logs'][$id-1];
+                $row['protected'] = (string)($row['password'] ?? '') !== '';
+                $rows[] = $row;
+            }
+            return $rows;
+        }
         if (strpos($statement,'SELECT filepath,width,height FROM test_attachment ') === 0) {
             static $asked = false;
             $q = $GLOBALS['query'];
@@ -233,7 +249,9 @@ class Database {
             return $GLOBALS['published'];
         }
         if (strpos($statement, 'SELECT c.cid,c.gid FROM test_comment ') === 0) return [['gid'=>2,'cid'=>23]];
-        if (strpos($statement, 'SELECT gid,title,date FROM test_blog ') === 0) return $GLOBALS['logs'];
+        if (strpos($statement, 'SELECT gid,title,date FROM test_blog ') === 0) {
+            return isset($GLOBALS['query']['emptyArchive']) ? [] : $GLOBALS['logs'];
+        }
         if (strpos($statement, 'SELECT gid,tags FROM test_blog ') === 0) {
             if (isset($GLOBALS['query']['chirpy_results'])) throw new Exception('Search scanned the blog');
             return $GLOBALS['published'];

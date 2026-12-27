@@ -3,7 +3,18 @@
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
 $options = [
-    'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-reading'=>'阅读与图片','ch-sharing'=>'文章分享','ch-widgets-tab'=>'边栏','ch-links'=>'社交链接','ch-footer'=>'页脚']],
+    'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-reading'=>'阅读与图片','ch-scale'=>'大型站点','ch-sharing'=>'文章分享','ch-widgets-tab'=>'边栏','ch-links'=>'社交链接','ch-footer'=>'页脚']],
+    'ch_tag_cache' => ['labels'=>'ch-scale','type'=>'radio','name'=>'全站标签缓存','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',
+        'description'=>'缓存公开标签的名称和计数。文章详情和实时搜索始终核对本页关联。'],
+    'ch_related_cache' => ['labels'=>'ch-scale','type'=>'radio','name'=>'相关文章缓存','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',
+        'description'=>'只缓存候选文章编号，显示前仍校验发布状态和密码。'],
+    'ch_cache_ttl' => ['labels'=>'ch-scale','type'=>'radio','name'=>'缓存有效期','values'=>['5'=>'5 分钟','30'=>'30 分钟','120'=>'2 小时'],'default'=>'30'],
+    'ch_cache_epoch' => ['labels'=>'ch-scale','type'=>'text','name'=>'手动刷新缓存','default'=>'',
+        'description'=>'修改为新的版本号再保存，使旧标签和推荐缓存失效。外部批量导入或改库后请更新此值。'],
+    'ch_archive_mode' => ['labels'=>'ch-scale','type'=>'radio','name'=>'归档显示方式','default'=>'all',
+        'values'=>['all'=>'完整时间线','year'=>'按年浏览','batch'=>'按年分批，每页 100 篇']],
+    'ch_tag_filter' => ['labels'=>'ch-scale','type'=>'radio','name'=>'标签快速筛选','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0'],
+    'ch_fold_comments' => ['labels'=>'ch-reading','type'=>'radio','name'=>'独立页面折叠评论','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0'],
     'ch_toc_depth' => ['labels'=>'ch-reading','type'=>'radio','name'=>'目录层级','default'=>'4',
         'values'=>['4'=>'Chirpy 默认 H2–H4','2'=>'仅 H2','3'=>'H2–H3','5'=>'H2–H5','6'=>'H2–H6','off'=>'关闭'],
         'description'=>'单篇文章自定义字段 chirpy_toc 可填 2 至 6 或 off。'],

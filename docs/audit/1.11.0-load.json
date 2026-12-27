@@ -1,0 +1,693 @@
+{
+  "core": "e64b8f67c31f098ab05b87ae509417680fafa794",
+  "node": "v24.18.0",
+  "php": "8.1.10",
+  "populations": {
+    "100": {
+      "tags": 266,
+      "links": 410,
+      "distribution": {
+        "empty": 10,
+        "sparse": 10,
+        "regular": 70,
+        "dense": 10
+      },
+      "mysql": "8.0.31"
+    },
+    "1000": {
+      "tags": 1244,
+      "links": 4100,
+      "distribution": {
+        "empty": 100,
+        "sparse": 100,
+        "regular": 700,
+        "dense": 100
+      },
+      "mysql": "8.0.31"
+    },
+    "10000": {
+      "tags": 1471,
+      "links": 41000,
+      "distribution": {
+        "empty": 1000,
+        "sparse": 1000,
+        "regular": 7000,
+        "dense": 1000
+      },
+      "mysql": "8.0.31"
+    },
+    "50000": {
+      "tags": 2471,
+      "links": 205000,
+      "distribution": {
+        "empty": 5000,
+        "sparse": 5000,
+        "regular": 35000,
+        "dense": 5000
+      },
+      "mysql": "8.0.31"
+    },
+    "100000": {
+      "tags": 3721,
+      "links": 410000,
+      "distribution": {
+        "empty": 10000,
+        "sparse": 10000,
+        "regular": 70000,
+        "dense": 10000
+      },
+      "mysql": "8.0.31"
+    }
+  },
+  "load": [
+    {
+      "tuned": false,
+      "concurrency": 1,
+      "overlap": 1,
+      "count": 128,
+      "rps": 3.17,
+      "p50": 302.93,
+      "p95": 536.82,
+      "p99": 574.64
+    },
+    {
+      "tuned": false,
+      "concurrency": 4,
+      "overlap": 4,
+      "count": 128,
+      "rps": 8.97,
+      "p50": 434.67,
+      "p95": 748.02,
+      "p99": 762.39
+    },
+    {
+      "tuned": false,
+      "concurrency": 8,
+      "overlap": 8,
+      "count": 128,
+      "rps": 17.02,
+      "p50": 453.29,
+      "p95": 788.65,
+      "p99": 791.81
+    },
+    {
+      "tuned": true,
+      "concurrency": 1,
+      "overlap": 1,
+      "count": 128,
+      "rps": 9.01,
+      "p50": 110.64,
+      "p95": 136.04,
+      "p99": 137.48
+    },
+    {
+      "tuned": true,
+      "concurrency": 4,
+      "overlap": 4,
+      "count": 128,
+      "rps": 34.17,
+      "p50": 113.81,
+      "p95": 139.61,
+      "p99": 145.68
+    },
+    {
+      "tuned": true,
+      "concurrency": 8,
+      "overlap": 8,
+      "count": 128,
+      "rps": 60.39,
+      "p50": 127.82,
+      "p95": 160.08,
+      "p99": 165.41
+    }
+  ],
+  "cold": [
+    {
+      "rows": 101,
+      "ms": 401.8782,
+      "rebuild": false
+    },
+    {
+      "rows": 101,
+      "ms": 405.6275,
+      "rebuild": false
+    },
+    {
+      "rows": 101,
+      "ms": 395.5104,
+      "rebuild": false
+    },
+    {
+      "rows": 26,
+      "ms": 411.1931,
+      "rebuild": false
+    },
+    {
+      "rows": 101,
+      "ms": 398.5632,
+      "rebuild": false
+    },
+    {
+      "rows": 93823,
+      "ms": 389.923,
+      "rebuild": true
+    },
+    {
+      "rows": 26,
+      "ms": 406.7889,
+      "rebuild": false
+    },
+    {
+      "rows": 26,
+      "ms": 414.4268,
+      "rebuild": false
+    }
+  ],
+  "browser": [
+    {
+      "posts": 10000,
+      "tuned": false,
+      "browser": "159.0.8154.113",
+      "entries": 10000,
+      "elements": 40162,
+      "load": 994,
+      "height": 496297,
+      "overflow": 0,
+      "heap": 1330532,
+      "layoutMs": 315.5
+    },
+    {
+      "posts": 10000,
+      "tuned": true,
+      "browser": "159.0.8154.113",
+      "entries": 100,
+      "elements": 568,
+      "load": 167.6,
+      "height": 5300,
+      "overflow": 0,
+      "heap": 1586160,
+      "layoutMs": 26.3
+    },
+    {
+      "posts": 100000,
+      "tuned": false,
+      "browser": "159.0.8154.113",
+      "entries": 100000,
+      "elements": 400186,
+      "load": 13734.5,
+      "height": 4960599,
+      "overflow": 0,
+      "heap": 1422744,
+      "layoutMs": 2902.5
+    },
+    {
+      "posts": 100000,
+      "tuned": true,
+      "browser": "159.0.8154.113",
+      "entries": 100,
+      "elements": 568,
+      "load": 305,
+      "height": 5300,
+      "overflow": 0,
+      "heap": 1585888,
+      "layoutMs": 24.6
+    }
+  ],
+  "plans": {
+    "home": {
+      "links": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where"
+        }
+      ],
+      "tags": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "3771",
+          "Extra": "Using where"
+        }
+      ]
+    },
+    "post": {
+      "links": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where"
+        }
+      ],
+      "tags": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "3771",
+          "Extra": "Using where"
+        }
+      ],
+      "rank": [
+        {
+          "type": "range",
+          "key": "PRIMARY",
+          "rows": "46884",
+          "Extra": "Using where; Using filesort"
+        }
+      ],
+      "cards": [
+        {
+          "type": "range",
+          "key": "PRIMARY",
+          "rows": "3",
+          "Extra": "Using where; Using filesort"
+        }
+      ]
+    },
+    "tags": {
+      "links": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where"
+        }
+      ],
+      "tags": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "3771",
+          "Extra": "Using where"
+        }
+      ]
+    },
+    "archives": {
+      "links": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where"
+        }
+      ],
+      "tags": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "3771",
+          "Extra": "Using where"
+        }
+      ],
+      "timeline": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where; Using filesort"
+        }
+      ]
+    },
+    "search": {
+      "search": [
+        {
+          "type": "ALL",
+          "key": null,
+          "rows": "93765",
+          "Extra": "Using where"
+        },
+        {
+          "type": "range",
+          "key": "date",
+          "rows": "46882",
+          "Extra": "Using index condition; Using where; Backward index scan"
+        }
+      ],
+      "tags": [
+        {
+          "type": "range",
+          "key": "PRIMARY",
+          "rows": "67",
+          "Extra": "Using where"
+        }
+      ]
+    }
+  },
+  "longforms": [
+    {
+      "probe": 201001,
+      "ms": 179.5721,
+      "sqlMs": 52.3619,
+      "peak": 13441184,
+      "batches": 0,
+      "queries": 9
+    },
+    {
+      "probe": 201002,
+      "ms": 103.9322,
+      "sqlMs": 48.7816,
+      "peak": 6003072,
+      "batches": 0,
+      "queries": 9
+    },
+    {
+      "probe": 201003,
+      "ms": 120.5253,
+      "sqlMs": 56.342,
+      "peak": 6147000,
+      "batches": 3,
+      "queries": 12
+    }
+  ],
+  "sql": [
+    {
+      "version": "1.11.0",
+      "posts": 10000,
+      "route": "home",
+      "other": 3.7051,
+      "links": 11.3137,
+      "tags": 1.8186
+    },
+    {
+      "version": "1.10.0",
+      "posts": 10000,
+      "route": "home",
+      "other": 3.616,
+      "links": 11.0555,
+      "tags": 1.8843
+    },
+    {
+      "version": "1.11.0",
+      "posts": 10000,
+      "route": "post",
+      "other": 2.4078,
+      "links": 11.3636,
+      "tags": 1.8899,
+      "rank": 24.4551,
+      "cards": 0.3669
+    },
+    {
+      "version": "1.10.0",
+      "posts": 10000,
+      "route": "post",
+      "other": 2.9033,
+      "links": 11.2896,
+      "tags": 2.0397,
+      "rank": 24.088
+    },
+    {
+      "version": "1.11.0",
+      "posts": 10000,
+      "route": "tags",
+      "other": 3.5848,
+      "links": 11.6148,
+      "tags": 1.8186
+    },
+    {
+      "version": "1.10.0",
+      "posts": 10000,
+      "route": "tags",
+      "other": 3.6459,
+      "links": 11.1957,
+      "tags": 1.8369
+    },
+    {
+      "version": "1.11.0",
+      "posts": 10000,
+      "route": "archives",
+      "other": 3.6565,
+      "links": 11.6657,
+      "tags": 1.846,
+      "timeline": 14.1167
+    },
+    {
+      "version": "1.10.0",
+      "posts": 10000,
+      "route": "archives",
+      "other": 3.6924,
+      "links": 11.3554,
+      "tags": 1.905,
+      "timeline": 14.1646
+    },
+    {
+      "version": "1.11.0",
+      "posts": 10000,
+      "route": "search",
+      "search": 6.9655,
+      "other": 3.1524,
+      "tags": 0.4743
+    },
+    {
+      "version": "1.10.0",
+      "posts": 10000,
+      "route": "search",
+      "search": 7.017,
+      "other": 3.1599,
+      "tags": 0.4442
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 10000,
+      "route": "home",
+      "other": 8.7012
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 10000,
+      "route": "post",
+      "other": 7.546,
+      "tags": 0.2549,
+      "cards": 0.308
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 10000,
+      "route": "tags",
+      "other": 8.8877
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 10000,
+      "route": "archives",
+      "other": 8.5027,
+      "year": 16.6663,
+      "timeline": 0.423
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 10000,
+      "route": "search",
+      "search": 6.9977,
+      "other": 3.1223,
+      "tags": 0.4835
+    },
+    {
+      "version": "1.11.0",
+      "posts": 50000,
+      "route": "home",
+      "other": 3.6962,
+      "links": 56.6364,
+      "tags": 5.4656
+    },
+    {
+      "version": "1.10.0",
+      "posts": 50000,
+      "route": "home",
+      "other": 3.6728,
+      "links": 57.105,
+      "tags": 5.7248
+    },
+    {
+      "version": "1.11.0",
+      "posts": 50000,
+      "route": "post",
+      "other": 2.2628,
+      "links": 56.0774,
+      "tags": 5.4492,
+      "rank": 105.8242,
+      "cards": 0.3757
+    },
+    {
+      "version": "1.10.0",
+      "posts": 50000,
+      "route": "post",
+      "other": 2.8315,
+      "links": 57.0042,
+      "tags": 5.5351,
+      "rank": 117.5725
+    },
+    {
+      "version": "1.11.0",
+      "posts": 50000,
+      "route": "tags",
+      "other": 3.6688,
+      "links": 58.0769,
+      "tags": 5.6787
+    },
+    {
+      "version": "1.10.0",
+      "posts": 50000,
+      "route": "tags",
+      "other": 3.6893,
+      "links": 55.7154,
+      "tags": 5.4636
+    },
+    {
+      "version": "1.11.0",
+      "posts": 50000,
+      "route": "archives",
+      "other": 3.833,
+      "links": 56.7122,
+      "tags": 5.4908,
+      "timeline": 57.1877
+    },
+    {
+      "version": "1.10.0",
+      "posts": 50000,
+      "route": "archives",
+      "other": 3.6536,
+      "links": 55.3638,
+      "tags": 5.4294,
+      "timeline": 56.9732
+    },
+    {
+      "version": "1.11.0",
+      "posts": 50000,
+      "route": "search",
+      "search": 33.0377,
+      "other": 3.1461,
+      "tags": 1.1082
+    },
+    {
+      "version": "1.10.0",
+      "posts": 50000,
+      "route": "search",
+      "search": 33.6269,
+      "other": 3.1816,
+      "tags": 1.1036
+    },
+    {
+      "version": "1.11.0",
+      "posts": 100000,
+      "route": "home",
+      "other": 3.6999,
+      "links": 112.8474,
+      "tags": 10.1473
+    },
+    {
+      "version": "1.10.0",
+      "posts": 100000,
+      "route": "home",
+      "other": 3.6675,
+      "links": 112.9083,
+      "tags": 10.3468
+    },
+    {
+      "version": "1.11.0",
+      "posts": 100000,
+      "route": "post",
+      "other": 2.6498,
+      "links": 114.8763,
+      "tags": 10.1603,
+      "rank": 217.7902,
+      "cards": 0.3806
+    },
+    {
+      "version": "1.10.0",
+      "posts": 100000,
+      "route": "post",
+      "other": 3.2488,
+      "links": 112.8257,
+      "tags": 9.9651,
+      "rank": 234.6612
+    },
+    {
+      "version": "1.11.0",
+      "posts": 100000,
+      "route": "tags",
+      "other": 3.6545,
+      "links": 114.7219,
+      "tags": 9.8347
+    },
+    {
+      "version": "1.10.0",
+      "posts": 100000,
+      "route": "tags",
+      "other": 3.6276,
+      "links": 112.7302,
+      "tags": 9.9355
+    },
+    {
+      "version": "1.11.0",
+      "posts": 100000,
+      "route": "archives",
+      "other": 3.8618,
+      "links": 112.799,
+      "tags": 10.0312,
+      "timeline": 119.491
+    },
+    {
+      "version": "1.10.0",
+      "posts": 100000,
+      "route": "archives",
+      "other": 3.6943,
+      "links": 118.2574,
+      "tags": 9.9552,
+      "timeline": 119.6208
+    },
+    {
+      "version": "1.11.0",
+      "posts": 100000,
+      "route": "search",
+      "search": 67.4025,
+      "other": 3.2985,
+      "tags": 1.8324
+    },
+    {
+      "version": "1.10.0",
+      "posts": 100000,
+      "route": "search",
+      "search": 67.6161,
+      "other": 3.2209,
+      "tags": 1.7764
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 100000,
+      "route": "home",
+      "other": 50.5949
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 100000,
+      "route": "post",
+      "other": 50.6781,
+      "tags": 0.3509,
+      "cards": 0.307
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 100000,
+      "route": "tags",
+      "other": 50.5569
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 100000,
+      "route": "archives",
+      "other": 50.6623,
+      "year": 134.6883,
+      "timeline": 0.6308
+    },
+    {
+      "version": "1.11.0 加速",
+      "posts": 100000,
+      "route": "search",
+      "search": 64.533,
+      "other": 2.9118,
+      "tags": 1.3639
+    }
+  ]
+}

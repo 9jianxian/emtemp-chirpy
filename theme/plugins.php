@@ -53,3 +53,22 @@ function chirpy_remove_edit($id)
 addAction('pre_save_log', 'chirpy_watch_edit');
 addAction('save_log', 'chirpy_save_edit');
 addAction('del_log', 'chirpy_remove_edit');
+
+function chirpy_expire_catalog()
+{
+    if (!function_exists('_g') || ((string)_g('ch_tag_cache') !== '1' && (string)_g('ch_related_cache') !== '1')) return;
+    require_once View::getView('catalog');
+    ChirpyCatalog::invalidate();
+}
+
+foreach (['save_log', 'del_log', 'approved_log', 'rejected_log'] as $chirpyHook) {
+    addAction($chirpyHook, 'chirpy_expire_catalog');
+}
+// EMLOG's native tag edits and some bulk operations have no per-item hook.
+if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], true)) {
+    $chirpyAdmin = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (preg_match('~/admin/(?:tag|article|sort|data|configure|template|plugin)\.php$~D', $chirpyAdmin)
+        && (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' || Input::getStrVar('action') !== '')) {
+        register_shutdown_function('chirpy_expire_catalog');
+    }
+}
