@@ -3,7 +3,7 @@
 开发机使用 Git、Node.js 22.14+、npm、PHP CLI（启用 mbstring、DOM、libxml、JSON）。推荐 Node 24。首次使用执行以下命令。
 
 ```sh
-git clone --branch feat/chirpy-upstream-sync https://github.com/9jianxian/emtemp-chirpy.git
+git clone --branch main https://github.com/9jianxian/emtemp-chirpy.git
 cd emtemp-chirpy
 npm ci --ignore-scripts
 npx playwright install chromium
@@ -39,7 +39,7 @@ Windows 默认安装位置的 Chrome 可直接用于测试，也可用环境变�
 | `npm run audit:compare -- --comments-only` | 在独立临时 EMLOG 验证评论开关、分页、嵌套回复和审核入库。测试库禁用邮件 |
 | `npm run audit:compare -- --browsing-only` | 在独立临时 EMLOG 验证搜索、权限、列表、导航、翻页、编辑时间、阅读与分享选项 |
 
-`watch` 需要在开发机持续运行。它只更新本地锁文件和安装包，不会推送 Git 或部署到网站。锁文件同时记录主题提交和官方静态资源子模块提交。把验证过的 `upstream.lock.json` 提交到开发分支，即可与其他人共享同一版本。推送此分支会触发只读的 GitHub Actions 构建，成功后可从运行记录的 Artifacts 下载 `chirpy-emlog`，解开外层压缩包后从版本目录取出安装 ZIP。
+`watch` 需要在开发机持续运行。它只更新本地锁文件和安装包，不会推送 Git 或部署到网站。锁文件同时记录主题提交和官方静态资源子模块提交。验证通过后把锁文件和对应文档提交到 `main`。普通推送会触发 GitHub Actions 构建和上游检查。可从构建记录的 Artifacts 下载 `chirpy-emlog`，解开外层压缩包后从版本目录取出安装 ZIP。[正式发布](RELEASE.md)需要单独确认。
 
 回退时执行 `npm run sync -- <上一次验证过的提交号>`。本次可复现的基线见 [upstream.lock.json](../../upstream.lock.json)。升级前请保留上一次部署的 ZIP，方便站点回滚。
 

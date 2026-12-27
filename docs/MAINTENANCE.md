@@ -2,7 +2,7 @@
 
 [返回项目首页](../README.md) · [协作约束](../AGENTS.md) · [版本记录](../CHANGELOG.md)
 
-正式版位于 `main`，旧版位于 `archive`。开发、审核和发布分别参见[项目架构](development/ARCHITECTURE.md)、[测试层次](development/TESTING.md)和[发布步骤](development/RELEASE.md)。
+日常维护只使用 `main`，正式版本见 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases)，旧移植版保存在 `archive`。开发、审核和发布分别参见[项目架构](development/ARCHITECTURE.md)、[测试层次](development/TESTING.md)和[发布步骤](development/RELEASE.md)。
 
 ## 图片、图表与管理页
 
@@ -78,7 +78,7 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 1. 运行 `npm run candidate:check`。它比较上游 master 与稳定提交。已验证的相同候选仅在适配源码、测试、清单和锁文件一致，且 ZIP 校验通过时复用。没有新提交时可用 `npm run candidate -- <完整提交号>` 指定版本演练。
 2. 在 [候选报告](../scripts/upstream.mjs) 输出的独立目录中核对 `report.json` 和 `report.md`。文件分类来自两个 Git 树的实际路径差异，删除与新增均计入。静态资源子模块记录新旧提交。分类仅提示优先检查的位置，不能证明运行时兼容性。
 3. 验证失败时查看报告中的阶段与命令行日志。失败目录不作为已验证缓存，`latest.json` 仅索引上次通过的候选。成功时核对 ZIP 的 SHA-256、候选锁文件、`screenshots/` 和 `performance.json`。需要应用时固定到报告中的完整提交，运行 `npm run sync -- <提交号>` 后再进行双站审计。
-4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [自动检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。默认分支 main 已配置每日 UTC 03:17 计划与手动触发，预演始终使用开发分支。
+4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送 `main`、每日 UTC 03:17 和手动操作均可触发[自动检查](../.github/workflows/upstream.yml)。预演固定 `main` 的触发提交，有更新时在 GitHub Actions 的 `upstream-review` 中查看结果。
 
 5. 使用 `npm run test:review` 离线核对 [Issue 与草稿 PR](../scripts/upstream-review.mjs)。排查权限时先看 discover、preview、notify 各任务结果。禁止给预演任务增加写权限。重复任务只更新变动的记录，人工开始评审或推送过的分支留给维护者处理。详见[审核流程](development/UPSTREAM.md)。
 

@@ -1,7 +1,7 @@
 name: Check Chirpy upstream
 on:
   push:
-    branches: [feat/chirpy-upstream-sync]
+    branches: [main]
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   discover:
-    if: github.repository == '9jianxian/emtemp-chirpy' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/chirpy-upstream-sync')
+    if: github.repository == '9jianxian/emtemp-chirpy' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
       issues: read
@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: feat/chirpy-upstream-sync
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:

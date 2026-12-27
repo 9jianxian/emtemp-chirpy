@@ -51,7 +51,7 @@ function generated(file,data) {
 }
 generated('docs/CONFIGURATION.md',lines.join('\n')+'\n');
 const homepage=read('README.md');
-const meta='<!-- release -->\n**Chirpy for EMLOG '+version+'** · [Chirpy '+lock.version+'](https://github.com/cotes2020/jekyll-theme-chirpy/commit/'+lock.commit+') · '+fields.length+' 个设置字段\n\n[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v'+version+'/chirpy-assets-'+version+'.zip)\n<!-- /release -->';
+const meta='<!-- release -->\n**Chirpy for EMLOG 源码版本 '+version+'** · [Chirpy '+lock.version+'](https://github.com/cotes2020/jekyll-theme-chirpy/commit/'+lock.commit+') · '+fields.length+' 个设置字段\n\n[下载正式版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包与校验文件](https://github.com/9jianxian/emtemp-chirpy/releases/latest)\n<!-- /release -->';
 const marker=/<!-- release -->[\s\S]*?<!-- \/release -->/g;
 assert.equal(homepage.match(marker)?.length,1);
 generated('README.md',homepage.replace(marker,()=>meta));

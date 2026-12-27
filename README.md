@@ -10,9 +10,9 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 1.20.1** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
+**Chirpy for EMLOG 源码版本 1.20.1** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
 
-[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v1.20.1/chirpy-assets-1.20.1.zip)
+[下载正式版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包与校验文件](https://github.com/9jianxian/emtemp-chirpy/releases/latest)
 <!-- /release -->
 
 **第一次安装请选择完整版。** GitHub 的 Code → Download ZIP 和 Release 中的 Source code 都是项目源码。静态资源包只供自有 CDN 使用。
@@ -53,9 +53,9 @@
 - [兼容范围与已知限制](docs/COMPATIBILITY.md) · [验证报告](docs/reports/README.md) · [版本记录](CHANGELOG.md)
 - [构建](docs/development/BUILD.md) · [上游同步](docs/development/UPSTREAM.md) · [测试](docs/AUDIT.md) · [正式发布](docs/development/RELEASE.md) · [维护](docs/MAINTENANCE.md)
 
-`main` 展示稳定版，`feat/chirpy-upstream-sync` 用于开发。之前的手动移植版保存在 [archive 分支](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。
+`main` 是唯一日常维护分支，可能包含尚未发布的改动。普通推送会构建并测试安装包。正式版本以 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases) 和版本标签为准。早期手动移植版保存在 [archive 分支](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。
 
-[上游检查](https://github.com/9jianxian/emtemp-chirpy/actions/workflows/upstream.yml)每天对照开发分支的锁文件。正式版与普通提交在 [Issues](https://github.com/9jianxian/emtemp-chirpy/issues) 分开提示。预演通过后生成草稿 PR，维护者确认后再合并，正式发布独立进行。详见[订阅与审核方法](docs/development/UPSTREAM.md)。
+[上游检查](https://github.com/9jianxian/emtemp-chirpy/actions/workflows/upstream.yml)每天对照 `main` 的锁文件。正式版与普通提交在 [Issues](https://github.com/9jianxian/emtemp-chirpy/issues) 分开提示。预演通过后生成指向 `main` 的草稿 PR，合并和发布分别由维护者确认。详见[订阅与审核方法](docs/development/UPSTREAM.md)。
 
 ## 致谢与许可
 

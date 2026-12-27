@@ -2,7 +2,7 @@ name: Build EMLOG theme
 on:
   push:
     branches:
-      - feat/chirpy-upstream-sync
+      - main
     tags: ['v*']
 
 permissions:
@@ -24,7 +24,6 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)"
-          git merge-base --is-ancestor HEAD refs/remotes/origin/feat/chirpy-upstream-sync
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -125,8 +124,8 @@ jobs:
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
           cd "release/$tag"
           sha256sum --strict -c SHA256SUMS.txt
           gh release create "$tag" --verify-tag --latest --title "Chirpy for EMLOG $tag" \

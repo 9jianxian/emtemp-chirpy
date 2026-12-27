@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import semver from 'semver';
 import {unzipSync} from 'fflate';
+import {publishTag} from './publish-tag.mjs';
 
 const read=file=>fs.readFileSync(file,'utf8');
 const json=file=>JSON.parse(read(file));
@@ -12,7 +13,7 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8',windowsHide:true})
 const node=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit',windowsHide:true});
 const {version}=json('package.json');
 const upstream=json('upstream.lock.json');
-const tag='v'+version, dev='feat/chirpy-upstream-sync';
+const tag='v'+version;
 const changelog=read('CHANGELOG.md').split(/^## /m)[1];
 const [command,target,...rest]=process.argv.slice(2);
 const stable=v=>/^\d+\.\d+\.\d+$/.test(v)&&semver.valid(v)===v;
@@ -46,25 +47,7 @@ if (command==='set') {
   if (command==='prepare') prepare();
   if (command==='publish') {
     assert.equal(target,version);
-    assert.equal(git('branch','--show-current'),dev);
-    assert.equal(git('status','--porcelain'),'','Commit all changes first');
-    assert.match(git('remote','get-url','--push','origin'),/^(?:https:\/\/github\.com\/|git@github\.com:)9jianxian\/emtemp-chirpy(?:\.git)?$/);
-    const head=git('rev-parse','HEAD');
-    function checkRemote() {
-      const refs=new Map(git('ls-remote','origin','refs/heads/'+dev,'refs/heads/main','refs/tags/'+tag)
-        .split('\n').map(r=>r.split('\t').reverse()));
-      assert.equal(refs.get('refs/heads/'+dev),head,'Push the reviewed commit to the development branch first');
-      assert(!refs.has('refs/tags/'+tag),'Tag already exists');
-      const previous=refs.get('refs/heads/main');
-      if (previous) git('merge-base','--is-ancestor',previous,head);
-    }
-    checkRemote();
-    node('scripts/verify.mjs');
-    assert.equal(git('rev-parse','HEAD'),head);
-    assert.equal(git('status','--porcelain'),'');
-    checkRemote();
-    // Lightweight tag and fast-forward must succeed together. Never move an existing tag.
-    git('push','--atomic','origin',head+':refs/heads/main',head+':refs/tags/'+tag);
+    publishTag(tag,git,()=>node('scripts/verify.mjs'));
   }
   console.log('Verified',tag,'Chirpy',upstream.version);
 }

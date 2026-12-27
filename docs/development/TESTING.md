@@ -3,7 +3,8 @@
 | 目标 | 命令与结果 |
 | --- | --- |
 | 提交前 | `npm run release:check` 核对版本、日志、文档、上一版选择及工作流权限 |
-| 上游提醒 | `npm run test:review` 模拟正式版优先、重复检查、失败重试、手工关闭、草稿保护和任务权限，不写 GitHub |
+| 上游提醒 | `npm run test:review` 模拟正式版优先、重复检查、失败重试、人工接手、主分支前移和合并后清理，不写 GitHub |
+| 发布保护 | `npm run release:check` 离线验证仅从干净且与远端一致的 `main` 推送新标签，覆盖分支前移、验证失败、错误仓库和标签冲突 |
 | 模板回调 | `npm run audit:settings` 在临时 EMLOG 验证导航迁移、开关、安装升级与删除 |
 | 前台 | `npm test` 从锁文件构建并运行 257 组 Chromium 组件像素对照和交互。`npm run test:engines` 补测 Firefox、WebKit |
 | 安装包 | `npm run audit:theme` 审查完整包、轻量包、文件清单及静态资源 |

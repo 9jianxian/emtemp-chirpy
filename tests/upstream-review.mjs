@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {parse} from 'yaml';
-import {inspect,notify,filesForReview,candidateLock} from '../scripts/upstream-review.mjs';
+import {inspect,notify,filesForReview,candidateLock,cleanup} from '../scripts/upstream-review.mjs';
 
 const read=file=>fs.readFileSync(file,'utf8');
 const workflow=parse(read('.github/workflows/upstream.yml'));
 const {discover,preview,notify:writer}=workflow.jobs;
 assert.deepEqual(workflow.permissions,{contents:'read'});
+assert.deepEqual(workflow.on.push,{branches:['main']});
+assert.equal(discover.if,"github.repository == '9jianxian/emtemp-chirpy' && github.ref == 'refs/heads/main'");
+assert.equal(discover.steps[0].with.ref,'${{ github.sha }}');
+assert.equal(workflow.on.schedule.length,1);
+assert('workflow_dispatch' in workflow.on);
 assert.deepEqual(writer.permissions,{contents:'write',issues:'write','pull-requests':'write'});
 assert.deepEqual(writer.needs,['discover','preview']);
 assert.match(writer.if,/always\(\).*needs.discover.result == 'success'/);
@@ -23,7 +28,7 @@ assert.match(JSON.stringify(preview),/npm run candidate/);
 assert.doesNotMatch(read('scripts/upstream-review.mjs'),/\/reviews|\/merge\b|force:\s*true/);
 
 const locked=JSON.parse(read('upstream.lock.json')),homepage=read('README.md');
-const repo='9jianxian/emtemp-chirpy',dev='feat/chirpy-upstream-sync';
+const repo='9jianxian/emtemp-chirpy';
 const base='a'.repeat(40),one='1'.repeat(40),two='2'.repeat(40),three='3'.repeat(40);
 const context={base,locked,homepage,run:'1234',passed:true};
 const changes={commit:one,tag:''};
@@ -47,7 +52,7 @@ function fixture() {
     assert(path.startsWith('/repos/'+repo+'/'));
     const route=path.slice(('/repos/'+repo).length);
     if (method==='GET') {
-      if (route==='/commits/'+dev) return {sha:state.base??base};
+      if (route==='/commits/main') return {sha:state.base??base};
       if (route.startsWith('/issues?')) return state.rows;
       if (route.startsWith('/git/commits/')) return {tree:{sha:three}};
       if (route.startsWith('/commits/')) return state.commits.get(route.split('/').at(-1))??missing();
@@ -83,7 +88,7 @@ function fixture() {
     if (route==='/issues' || route==='/pulls') {
       if (route==='/pulls') {
         assert.equal(data.draft,true);
-        assert.equal(data.base,dev);
+        assert.equal(data.base,'main');
         if (state.block) throw Error('PR creation disabled');
       }
       const row={number:state.rows.length+1,state:'open',user:{login:'github-actions[bot]'},...data};
@@ -204,4 +209,48 @@ function fixture() {
   state.rows[0].state='open';
   assert.deepEqual(await inspect(api,locked),stable);
 }
-console.log('Upstream release priority, notification deduplication, draft ownership, retries and permissions passed.');
+{
+  const workflow=parse(read('.github/workflows/cleanup.yml'));
+  assert.deepEqual(workflow.on,{pull_request:{branches:['main'],types:['closed']}});
+  assert.deepEqual(workflow.permissions,{});
+  const job=workflow.jobs.cleanup;
+  assert.match(job.if,/pull_request\.merged == true/);
+  assert.deepEqual(job.permissions,{contents:'write','pull-requests':'read'});
+  assert.equal(job.steps[0].with.ref,'refs/heads/main');
+  assert.equal(job.steps[0].with['persist-credentials'],false);
+  assert.deepEqual(job.steps.filter(s=>s.run).map(s=>s.run),['node scripts/upstream-review.mjs cleanup']);
+  const {state,run,api}=fixture();
+  await run(changes);
+  const pr=await api('/repos/'+repo+'/pulls/'+state.rows.find(item=>item.pull_request).number);
+  assert.match(pr.body,/合并到 `main`/);
+  pr.base.repo={full_name:repo};
+  pr.merged=true;
+  const event={action:'closed',repository:{full_name:repo,node_id:'test-id'},pull_request:pr};
+  const reject=()=>assert.fail('Unexpected request');
+  for (const patch of [{merged:false},{user:{login:'human'}},{base:{ref:'archive'}},
+    {body:'edited'},{head:{...pr.head,sha:three}},{head:{...pr.head,repo:{full_name:'fork/repo'}}},
+    ...['main','archive','automation/manual'].map(ref=>({head:{...pr.head,ref}}))]) {
+    assert.equal(await cleanup(reject,{...event,pull_request:{...pr,...patch}}),'manual');
+  }
+  const branch=pr.head.ref;
+  let inUse=true, mutations=0;
+  const remove=async (path,method,data)=>{
+    if (path.startsWith('/repos/'+repo+'/pulls?')) return inUse?[{number:2}]:[];
+    if (path!=='/graphql') return api(path,method,data);
+    mutations++;
+    assert.equal(method,'POST');
+    assert.deepEqual(data.variables.input,{repositoryId:'test-id',refUpdates:[{
+      name:'refs/heads/'+branch,beforeOid:pr.head.sha,afterOid:'0'.repeat(40)
+    }]});
+    return {data:{updateRefs:{clientMutationId:null}}};
+  };
+  assert.equal(await cleanup(remove,event),'in-use');
+  inUse=false;
+  assert.equal(await cleanup(remove,event),'removed');
+  state.refs.set(branch,three);
+  assert.equal(await cleanup(remove,event),'changed');
+  state.refs.clear();
+  assert.equal(await cleanup(remove,event),'absent');
+  assert.equal(mutations,1);
+}
+console.log('Upstream priorities, deduplication, draft ownership, merge cleanup and permissions passed.');

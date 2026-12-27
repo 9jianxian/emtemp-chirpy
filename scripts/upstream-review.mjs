@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const repo='9jianxian/emtemp-chirpy', upstream='cotes2020/jekyll-theme-chirpy';
-const dev='feat/chirpy-upstream-sync', bot='github-actions[bot]';
+const target='main', bot='github-actions[bot]';
 const sha=value=>{assert.match(value,/^[a-f0-9]{40}$/);return value;};
 const version=/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const read=file=>fs.readFileSync(file,'utf8');
@@ -13,7 +13,8 @@ const prefix='/repos/'+repo, source='/repos/'+upstream;
 const upstreamUrl='https://github.com/'+upstream;
 
 async function github(path,method='GET',data) {
-  assert(path.startsWith(prefix+'/') || (method==='GET' && path.startsWith(source+'/')));
+  assert(path.startsWith(prefix+'/') || (method==='GET' && path.startsWith(source+'/')) ||
+    (method==='POST' && path==='/graphql'));
   const response=await fetch('https://api.github.com'+path,{
     method, redirect:'error',signal:AbortSignal.timeout(30000),
     headers:{Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json'},
@@ -78,6 +79,7 @@ export function filesForReview(previous,next,homepage) {
 }
 
 const pattern=/^<!-- chirpy-watch (commit|v?\d+\.\d+\.\d+) ([a-f0-9]{40}) ([a-f0-9]{40}) (passed|failed) -->/;
+const automation=/^automation\/chirpy-[a-f0-9]{40}$/;
 const dismissed=(issues,kind,commit)=>issues.some(i=>i.kind===kind && i.commit===commit && i.state==='closed');
 async function history(api) {
   const issues=[],pulls=[];
@@ -103,7 +105,7 @@ function descriptionFor(plan,base,locked,passed,run) {
     tag?'[上游发布记录]('+upstreamUrl+'/releases/tag/'+tag+')':'上游 master 有新提交，尚未标记为正式版。',
     '当前锁定 [`'+locked.commit.slice(0,10)+'`]('+upstreamUrl+'/commit/'+locked.commit+') → [`'+commit+'`]('+upstreamUrl+'/commit/'+commit+')',
     '[查看差异]('+upstreamUrl+'/compare/'+locked.commit+'...'+commit+') · [预演日志与附件](https://github.com/'+repo+'/actions/runs/'+run+')',
-    passed?'请核对 `upstream-review` 中的报告与截图。在本地复核并确认后再合并到 `'+dev+'`。':
+    passed?'请核对 `upstream-review` 中的报告与截图。在本地复核并确认后再合并到 `'+target+'`。':
       '本次没有生成新草稿。请检查失败阶段和上游差异，修复后重新预演。之前的草稿不代表本次结果。',
     '本地复现：`npm run candidate -- '+commit+'`。合并不会发布版本，发版仍需人工确认。'
   ].join('\n\n');
@@ -118,8 +120,8 @@ async function draft(api,pulls,base,plan,files,description,issue) {
   let branch='automation/chirpy-'+plan.commit, previous;
   if (current) {
     const pr=await api(prefix+'/pulls/'+current.number);
-    if (!pr.draft || pr.base.ref!==dev || pr.head.repo?.full_name!==repo ||
-        !/^automation\/chirpy-[a-f0-9]{40}$/.test(pr.head.ref) ||
+    if (!pr.draft || pr.base.ref!==target || pr.head.repo?.full_name!==repo ||
+        !automation.test(pr.head.ref) ||
         !pr.body.endsWith('<!-- chirpy-draft '+sha(pr.head.sha)+' -->')) return 'manual';
     if (current.commit===plan.commit && current.base===base && current.kind===(plan.tag||'commit')) return 'unchanged';
     branch=pr.head.ref;
@@ -147,7 +149,7 @@ async function draft(api,pulls,base,plan,files,description,issue) {
   }
   const data={...description,body:description.body+'\n\n关联 #'+issue.number+'\n\n<!-- chirpy-draft '+head+' -->'};
   if (previous) await api(prefix+'/pulls/'+current.number,'PATCH',data);
-  else await api(prefix+'/pulls','POST',{...data,base:dev,head:branch,draft:true});
+  else await api(prefix+'/pulls','POST',{...data,base:target,head:branch,draft:true});
   return previous?'updated':'created';
 }
 
@@ -159,7 +161,7 @@ export async function notify(api,{base,plan,locked,passed,run,homepage}) {
     sha(plan.commit);
     assert.match(plan.tag,/^(?:v?\d+\.\d+\.\d+)?$/);
   }
-  if ((await api(prefix+'/commits/'+dev)).sha!==base) return 'stale';
+  if ((await api(prefix+'/commits/'+target)).sha!==base) return 'stale';
   const {issues,pulls}=await history(api);
   for (const item of issues.filter(i=>i.state==='open' && i.commit!==plan?.commit)) {
     if (item.commit===locked.commit ||
@@ -182,9 +184,43 @@ export async function notify(api,{base,plan,locked,passed,run,homepage}) {
   return draft(api,pulls,base,plan,filesForReview(locked,next,homepage),description,issue);
 }
 
+// A closed review is not necessarily merged. Never delete a fork, a manual
+// revision, or a ref that moved between the event and the deletion.
+export async function cleanup(api,event) {
+  const pr=event.pull_request;
+  if (event.action!=='closed' || event.repository?.full_name!==repo ||
+      pr?.merged!==true || pr.user?.login!==bot || pr.base?.ref!==target ||
+      pr.base.repo?.full_name!==repo || pr.head?.repo?.full_name!==repo ||
+      !automation.test(pr.head.ref) || pattern.exec(pr.body)?.[4]!=='passed' ||
+      !pr.body.endsWith('<!-- chirpy-draft '+sha(pr.head.sha)+' -->')) return 'manual';
+  const branch=pr.head.ref;
+  const ref=await optional(()=>api(prefix+'/git/ref/heads/'+branch));
+  if (!ref) return 'absent';
+  if (ref.object.sha!==pr.head.sha) return 'changed';
+  const open=await api(prefix+'/pulls?state=open&head='+encodeURIComponent('9jianxian:'+branch));
+  if (open.length) return 'in-use';
+  // GitHub updateRefs checks beforeOid atomically, including for deletions.
+  const result=await api('/graphql','POST',{
+    query:'mutation($input:UpdateRefsInput!){updateRefs(input:$input){clientMutationId}}',
+    variables:{input:{repositoryId:event.repository.node_id,refUpdates:[{
+      name:'refs/heads/'+branch,beforeOid:pr.head.sha,afterOid:'0'.repeat(40)
+    }]}}
+  });
+  assert(!result.errors && result.data?.updateRefs,'Branch cleanup failed. Check the current head and permissions.');
+  return 'removed';
+}
+
 async function main() {
   const env=process.env;
+  assert.equal(env.GITHUB_REPOSITORY,repo);
+  assert.equal(env.GITHUB_REF,'refs/heads/'+target);
+  if (process.argv[2]==='cleanup') {
+    assert.equal(env.GITHUB_EVENT_NAME,'pull_request');
+    console.log('Upstream branch:',await cleanup(github,json(env.GITHUB_EVENT_PATH)));
+    return;
+  }
   const base=sha(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
+  assert.equal(base,env.GITHUB_SHA);
   const locked=json('upstream.lock.json');
   if (process.argv[2]==='inspect') {
     const plan=await inspect(github,locked);
@@ -193,7 +229,6 @@ async function main() {
     return;
   }
   assert.equal(process.argv[2],'notify');
-  assert.equal(env.GITHUB_REPOSITORY,repo);
   assert.equal(base,env.BASE);
   const plan=env.REVISION?{commit:env.REVISION,tag:env.RELEASE_TAG}:null;
   assert(plan?['success','failure'].includes(env.RESULT):env.RESULT==='skipped');
