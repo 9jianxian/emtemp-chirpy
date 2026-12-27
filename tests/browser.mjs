@@ -61,6 +61,18 @@ async function open(viewport, scale=1, hasTouch=false) {
   return page;
 }
 let comparison = '';
+let phase = 'setup';
+function reportFailure(error,origin='test') {
+  if (process.env.GITHUB_ACTIONS!=='true') return;
+  // Include only test locations and measurements, never page contents or URLs.
+  const locations = error?.stack?.match(/tests\/[\w-]+\.mjs:\d+/g)?.slice(0,3) || [];
+  const count = value => ['number','boolean'].includes(typeof value) ? String(value) : '';
+  const detail = [comparison, count(error?.actual), count(error?.expected)].filter(Boolean).join(' ');
+  console.error('::error::Browser regression '+phase+' '+origin+' '+locations.join(' ')+' '+detail.replace(/[^a-zA-Z0-9 ._-]/g,''));
+}
+// This observer also covers asynchronous event handlers and preserves Node's
+// nonzero exit status for uncaught exceptions and unhandled rejections.
+process.on('uncaughtExceptionMonitor',reportFailure);
 async function compare(page, referenceHtml, name, selector = '#post-list', initReference) {
   comparison = name;
   const list = page.locator(selector);
@@ -125,33 +137,37 @@ try {
     assert.deepEqual(errors,[]);
   } else {
     const original = reference(root,src);
+    phase='layout';
     await checkLayout(open,host,compare,original.layout);
+    phase='viewport';
     await checkViewport(open,host);
+    phase='deferred';
     await checkDeferred(open,host);
+    phase='body';
     await checkComplex(open,host,screenshot,compare,src);
+    phase='reading';
     await checkReading(open,host,screenshot,compare,original);
+    phase='performance';
     if (!process.argv[3]) await checkPerformance(open,host,root);
     if (!process.argv[3]) await checkExisting(original);
     assert.deepEqual(errors,[]);
   }
 } catch (error) {
-  // Public annotations contain only test locations and measurements.
-  // Keep page contents, URLs and full error text out of the summary.
-  if (process.env.GITHUB_ACTIONS === 'true') {
-    const locations = error.stack?.match(/tests\/[\w-]+\.mjs:\d+/g)?.slice(0,3) || [];
-    const count = value => ['number','boolean'].includes(typeof value) ? String(value) : '';
-    const detail = [comparison, count(error.actual), count(error.expected)].filter(Boolean).join(' ');
-    console.error('::error::Browser regression '+locations.join(' ')+' '+detail.replace(/[^a-zA-Z0-9 ._-]/g,''));
-  }
+  process.off('uncaughtExceptionMonitor',reportFailure);
+  reportFailure(error);
   throw error;
 } finally {
   await browser.close();
 }
 
 async function checkExisting(original) {
+  phase='widgets';
   await checkWidgets(open,host,screenshot);
+  phase='browsing';
   await checkBrowsing(open,host,screenshot,compare,original);
+  phase='article';
   await checkArticle(open,host,screenshot,compare,original);
+  phase='site';
   const page = await open({width:1440,height:960});
   await page.goto(host);
   await screenshot(page,'desktop');

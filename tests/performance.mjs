@@ -19,12 +19,11 @@ export async function checkPerformance(open,host,root) {
     eager:'?post=2&distant=1',deferred:'?post=2&distant=1&delayDiagram=1&delayMath=1'
   })) {
     const page=await open({width:1440,height:960});
-    const pending=[];
+    const responses=[];
     page.on('response',res=>{
-      if (res.url().startsWith(host+'content/templates/')) {
-        pending.push(res.body().then(bytes=>[new URL(res.url()).pathname.split('/assets/')[1],bytes.length]));
-      }
+      if (res.url().startsWith(host+'content/templates/')) responses.push(res);
     });
+    const assetPath=res=>new URL(res.url()).pathname.split('/assets/')[1];
     await page.goto(host+query);
     if (name==='headings') {
       await page.waitForFunction(()=>document.querySelectorAll('#toc .toc-link').length===160);
@@ -41,7 +40,9 @@ export async function checkPerformance(open,host,root) {
       const nav=performance.getEntriesByType('navigation')[0];
       return {loadedMs:Math.round(nav.loadEventEnd),nodes:document.querySelectorAll('main *').length};
     });
-    const assets=await Promise.all(pending);
+    // Read a snapshot with all promise handlers attached. A late response during
+    // page.close() must never start an unobserved body read on a closed target.
+    const assets=await Promise.all(responses.map(async res=>[assetPath(res),(await res.body()).length]));
     const loaded=assets.map(([file])=>file).join(' ');
     const has=pattern=>assert.match(loaded,pattern,name+' missing '+pattern);
     const absent=pattern=>assert.doesNotMatch(loaded,pattern,name+' requested '+pattern);
@@ -74,7 +75,7 @@ export async function checkPerformance(open,host,root) {
         assert.equal(await page.locator('main mjx-merror,[data-ch-render-error]').count(),0);
       }
       for (const suffix of ['mermaid.min.js','tex-chtml.js']) {
-        assert.equal((await Promise.all(pending)).filter(([f])=>f.endsWith(suffix)).length,1);
+        assert.equal(responses.filter(res=>assetPath(res).endsWith(suffix)).length,1);
       }
     }
     await page.close();
