@@ -132,6 +132,15 @@ main .content video:not([height]) { height: auto; }
 }
 #search-results a, #comments :is(.ch-reply,button) { scroll-margin-block: 5rem; }
 #toc-popup a, #toc a { scroll-margin-block: 2rem; }
+main .content :is(figcaption,.img-link + em,.task-list-item,h2,h3,h4,h5,h6),
+main header .preview-img + em { overflow-wrap: anywhere; }
+main .content .code-header > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+main .content .code-header > button { flex-shrink: 0; }
+main .content :is(.footnote,.reversefootnote,.code-header button):focus-visible {
+  outline: 2px solid var(--link-color); outline-offset: .12rem;
+}
 @media (prefers-reduced-motion: reduce) {
   html:focus-within, #toc, #toc-popup-content, #search-results { scroll-behavior: auto; }
 }

@@ -10,7 +10,8 @@ import {sampleImage} from './article.mjs';
 // generated sample images and theme assets from a private loopback port instead.
 export async function checkVitals(browser,root) {
   const output=process.env.CHIRPY_RESULTS || '.work';
-  const sources={home:'',plain:'post=1&plain=1',slow:'post=2&photos',sized:'post=2&photos&dimensions'};
+  const sources={home:'',plain:'post=1&plain=1',slow:'post=2&photos',sized:'post=2&photos&dimensions',
+    smart:'font=smart',smartPost:'post=1&plain=1&font=smart',minimal:'font=minimal'};
   const pages=new Map(Object.entries(sources).map(([id,q])=>[id,execFileSync('php',['tests/fixture.php',root,q])]));
   const types={js:'text/javascript',css:'text/css',woff2:'font/woff2',png:'image/png',svg:'image/svg+xml',ico:'image/x-icon'};
   const server=http.createServer((req,res)=>{
@@ -63,8 +64,9 @@ export async function checkVitals(browser,root) {
           }
         }).observe({type:'layout-shift',buffered:true});
       });
-      for (const cache of ['cold','warm']) {
-        await page.goto('http://127.0.0.1:'+server.address().port+'/blog/?case='+name+'&pass='+cache);
+      for (const cache of (name==='smart'?['cold','warm','toPost']:['cold','warm'])) {
+        const target=cache==='toPost'?'smartPost':name;
+        await page.goto('http://127.0.0.1:'+server.address().port+'/blog/?case='+target+'&pass='+cache);
         await page.evaluate(()=>document.fonts.ready);
         if (['sized','slow'].includes(name)) await page.waitForFunction(()=>[...document.querySelectorAll('main .content img')].every(i=>i.complete && i.naturalWidth));
         await page.waitForFunction(()=>window.fixtureVitals.lcp!==null,null,{timeout:8000});
@@ -77,6 +79,7 @@ export async function checkVitals(browser,root) {
         });
         assert(data.resources>0);
         if(cache==='warm') assert(data.cached>0 && data.bytes<rows.at(-1).bytes,name+' did not reuse any assets');
+        if(cache==='toPost') assert(data.cached>0);
         rows.push({name,cache,...data});
       }
       await page.close();

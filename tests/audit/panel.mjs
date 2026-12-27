@@ -17,6 +17,7 @@ export async function verifyPanel(origin,key,seed,app) {
     admin.on('pageerror',e=>errors.push(e.message));
     await admin.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
     const menu=origin+'/admin/index.php',url=menu+'?chirpy_cache=1';
+    const performance=menu+'?chirpy_performance=1';
     const login=async (page,sample)=>{
       const res=await page.request.post(origin+'/sample-user',{headers:{'X-Audit-Key':key},form:{sample}});
       assert.equal(res.status(),204);
@@ -26,6 +27,9 @@ export async function verifyPanel(origin,key,seed,app) {
       const response=await page.request.get(menu);
       const html=await response.text();
       assert.equal(response.headers()['x-fixture-role'],({'访客':'visitor','编辑':'editor','作者':'writer'})[role]||'admin');
+      check(role+'禁止读取和应用性能配置',!html.includes('Chirpy 性能优化') &&
+        (await page.request.get(performance)).status()===403 &&
+        (await page.request.post(performance,{form:{operation:'apply'}})).status()===403);
       check(role+'无菜单和读写权限',!html.includes('Chirpy 缓存') && (await page.request.get(url)).status()===403 &&
         (await send(page,{kind:'all',operation:'clear'})).status()===403);
     };
@@ -133,6 +137,41 @@ export async function verifyPanel(origin,key,seed,app) {
     await Promise.all([admin.waitForNavigation(),admin.getByRole('button',{name:'确认清空'}).click()]);
     check('实际表单提交后重定向显示清理结果',admin.url()===url && /清理了 \d+ 份数据/.test(await admin.locator('[role=status]').innerText()));
     check('管理员清空后两类数据均移除',['tags','years','related','markdown'].every(k=>!count(k)));
+    check('管理员性能入口与缓存入口独立',menuContent.includes('index.php?chirpy_performance=1'));
+    await admin.goto(performance);
+    const original=await admin.locator('section').innerText();
+    const form=await admin.locator('form').evaluate(n=>Object.fromEntries(new FormData(n)));
+    check('可预览八项设置',await admin.locator('article').count()===8 && original.includes('智能精简'));
+    for (const [name,status,fields] of [['令牌',403,{token:''}],['旧配置',409,{version:'invalid'}],['操作',409,{operation:'delete'}]]) {
+      const res=await admin.request.post(performance,{form:{...form,operation:'apply',...fields}});
+      check('拒绝无效'+name,res.status()===status);
+    }
+    for(const width of [320,1440]) {
+      await admin.setViewportSize({width,height:900});
+      await admin.emulateMedia({colorScheme:width===320?'dark':'light'});
+      check('性能面板宽度 '+width,await admin.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await admin.screenshot({path:'.work/audit/performance-'+width+'.png',fullPage:true});
+    }
+    const click=async name=>Promise.all([admin.waitForNavigation(),admin.getByRole('button',{name}).click()]);
+    await click('一键应用低带宽配置');
+    check('一键应用且可恢复',(await admin.innerText('body')).includes('已应用低带宽推荐配置') &&
+      (await admin.locator('section').innerText()).includes('智能精简 → 原版'));
+    const updated=await html('');
+    check('前台精简样式实际生效',updated.includes('compact/smart.css'));
+    const stale=await admin.request.post(performance,{form:{...form,operation:'apply'}});
+    check('重复提交不会覆盖备份',[403,409].includes(stale.status()));
+    await click('恢复原配置');
+    check('恢复后预览和前台均还原',await admin.locator('section').innerText()===original &&
+      !(await html('')).includes('compact/smart.css'));
+    check('保留原缓存与密码隐私设置',/技术 C\+\+ &amp; C#<span class="text-muted">3</.test(await html('?chirpy=tags')) && count('tags')===1);
+    await click('一键应用低带宽配置');
+    seed('change-font');
+    const conflict=await admin.locator('form').evaluate(n=>Object.fromEntries(new FormData(n)));
+    const rejected=await admin.request.post(performance,{form:{...conflict,operation:'restore'}});
+    check('预览后设置发生变化时拒绝旧表单',rejected.status()===409);
+    await admin.reload();
+    await click('恢复原配置');
+    check('恢复保留后续手动改动的字体模式',(await html('')).includes('compact/minimal.css'));
     seed('disable-panel');
     await locked(admin,'关闭开关后管理员');
     assert.deepEqual(errors,[]);

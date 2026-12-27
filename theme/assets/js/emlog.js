@@ -59,6 +59,21 @@
     }
   }
 
+  const lowCpu=document.currentScript.hasAttribute('data-low-cpu');
+  const pendingCode=new Map();
+  function highlight(lines) {
+    const task=pendingCode.get(lines);
+    if (!task) return;
+    pendingCode.delete(lines);
+    watchCode.unobserve(lines);
+    task();
+    if (!pendingCode.size) watchCode.disconnect();
+  }
+  const watchCode=lowCpu && window.IntersectionObserver && new IntersectionObserver(entries=>{
+    for (const entry of entries) if(entry.isIntersecting) highlight(entry.target);
+  },{rootMargin:'600px 0px'});
+  if (watchCode) window.addEventListener('beforeprint',()=>pendingCode.forEach((_,el)=>highlight(el)));
+
   function codeBlock(pre) {
     const code = $('code', pre);
     const language = ((code?.className || pre.className).match(/language-([\w+#-]+)/)?.[1] || 'plaintext').toLowerCase();
@@ -70,6 +85,7 @@
     const labels = window.Prism?.chirpy?.labels;
     label.dataset.labelText = labels && Object.hasOwn(labels,language) ? labels[language] :
       language.charAt(0).toUpperCase()+language.slice(1);
+    label.title = label.dataset.labelText;
     label.append(element('i','fas fa-code fa-fw small'));
     const copy = element('button');
     copy.type = 'button';
@@ -86,7 +102,10 @@
     gutter.append(element('pre','lineno',numbers));
     const cell = element('td','rouge-code');
     const lines = element('pre','',source);
-    applyHighlight(lines,source,language);
+    if (watchCode) {
+      pendingCode.set(lines,()=>applyHighlight(lines,source,language));
+      watchCode.observe(lines);
+    } else applyHighlight(lines,source,language);
     cell.append(lines);
     row.append(gutter,cell);
     wrapper.append(table);
@@ -235,6 +254,12 @@
       img.hidden = false;
     }
     function failed() {
+      if (img.hasAttribute('data-ch-responsive') && img.hasAttribute('srcset')) {
+        img.removeAttribute('data-ch-responsive');
+        img.removeAttribute('sizes');
+        img.removeAttribute('srcset');
+        return;
+      }
       if (img.dataset.chDark && img.src !== original) {
         img.src = original;
         if (box.matches('a.popup')) box.href = original;

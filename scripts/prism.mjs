@@ -4,10 +4,14 @@ import {Liquid} from 'liquidjs';
 // Each optional pack depends only on prism.js and earlier entries in its own list.
 const packs = {
   prism:['core','markup','css','clike','javascript'],
-  web:['markup-templating','php','typescript','jsx','tsx','sass','scss'],
+  php:['markup-templating','php'],
+  web:['typescript','jsx','tsx'],
+  styles:['sass','scss'],
   shell:['bash','powershell','nginx','docker','diff'],
   data:['json','yaml','toml','ini','sql','markdown'],
-  languages:['python','ruby','go','rust','java','c','cpp','csharp','lua','kotlin','dart']
+  python:['python'],
+  systems:['c','cpp','csharp'],
+  languages:['ruby','go','rust','java','lua','kotlin','dart']
 };
 const aliases = {
   'c++':'cpp', 'c#':'csharp', zsh:'bash', ksh:'bash', console:'bash', rs:'rust',

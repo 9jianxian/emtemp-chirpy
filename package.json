@@ -1,7 +1,7 @@
 {
   "name": "chirpy-emlog",
   "private": true,
-  "version": "1.13.0",
+  "version": "1.14.0",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -24,6 +24,9 @@
     "audit:cache": "node tests/audit/cache.mjs",
     "audit:low": "node tests/audit/run.mjs --low --baseline",
     "audit:low:check": "node tests/audit/low-report.mjs",
+    "audit:bandwidth": "node tests/audit/bandwidth.mjs",
+    "audit:cdn": "node tests/audit/cdn.mjs",
+    "audit:reports": "node tests/audit/speed-report.mjs",
     "audit:scale": "node tests/audit/run.mjs --scale",
     "audit:scale:check": "node tests/audit/check-scale.mjs"
   },
@@ -39,6 +42,7 @@
     "@rollup/plugin-terser": "^1.0.0",
     "bootstrap": "5.3.8",
     "fflate": "^0.8.2",
+    "fontverter": "2.1.0",
     "jsqr": "1.4.0",
     "liquidjs": "^10.31.1",
     "playwright": "^1.55.0",
@@ -49,6 +53,7 @@
     "rollup": "^4.62.2",
     "sass": "^1.93.0",
     "semver": "^7.7.0",
+    "subset-font": "2.10.0",
     "terser": "5.51.4",
     "yaml": "^2.8.1"
   }

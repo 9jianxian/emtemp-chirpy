@@ -142,7 +142,7 @@ export async function checkArticle(open,host,screenshot,compare,reference) {
     const packs=[];
     page.on('request',r=>{if (r.url().includes('/lib/prism/')) packs.push(r.url().split('/').at(-1))});
     await page.goto(host+'?post=2&components=1&banner='+encodeURIComponent('日落 & 远山')+'&discussion=thread');
-    assert.deepEqual(packs.sort(),['data.js','languages.js','prism.js','shell.js','web.js']);
+    assert.deepEqual(packs.sort(),['data.js','languages.js','php.js','prism.js','python.js','shell.js','styles.js','systems.js','web.js']);
     await checkContent(page);
     const colors=await checkCode(page);
     if (dark) assert.notDeepEqual(colors,light);

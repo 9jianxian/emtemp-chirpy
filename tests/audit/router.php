@@ -51,7 +51,7 @@ if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
         $_SERVER['SCRIPT_FILENAME']=getcwd().'/admin/index.php';
         require getcwd().'/init.php';
         header('X-Fixture-Role: '.ROLE);
-        if (Input::getIntVar('chirpy_cache')===1) { http_response_code(403); exit; }
+        if (Input::getIntVar('chirpy_cache')===1 || Input::getIntVar('chirpy_performance')===1) { http_response_code(403); exit; }
         doAction('adm_menu_data');
         exit;
     }

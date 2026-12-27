@@ -36,11 +36,12 @@ if ($argv[1] === 'longforms') {
     $db->commit();
     exit;
 }
-if (in_array($argv[1],['protect','unpublish','disable-panel','restore-public'],true)) {
+if (in_array($argv[1],['protect','unpublish','disable-panel','restore-public','change-font'],true)) {
+    if ($argv[1]==='change-font') $db->query("UPDATE audit_tpl_options_data SET data='s:7:\"minimal\";' WHERE name='ch_font_mode'");
     if ($argv[1]==='protect') $db->query("UPDATE audit_blog SET password='test-fixture' WHERE gid=304");
     if ($argv[1]==='unpublish') $db->query("UPDATE audit_blog SET checked='n' WHERE gid=303");
     if ($argv[1]==='restore-public') $db->query("UPDATE audit_blog SET checked='y', password='' WHERE gid IN (303,304)");
-    if ($argv[1]==='disable-panel') $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"0\";' WHERE name='ch_cache_panel'");
+    if ($argv[1]==='disable-panel') $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"0\";' WHERE name IN ('ch_cache_panel','ch_perf_panel')");
     exit;
 }
 if ($argv[1] === 'untune') {
@@ -199,7 +200,7 @@ if (!empty($site['cacheOnly'])) {
     $db->query("INSERT INTO audit_user (uid,username,nickname,role,create_time,update_time) VALUES
         (2,'sampleeditor','编辑','editor',1,1),(3,'samplewriter','作者','writer',1,1)");
     $stmt=$db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
-    foreach (['ch_cache_panel','ch_private_tags'] as $name) {
+    foreach (['ch_cache_panel','ch_private_tags','ch_perf_panel'] as $name) {
         $setting=serialize('1');
         $stmt->bind_param('ss',$name,$setting);
         $stmt->execute();

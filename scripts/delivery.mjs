@@ -28,7 +28,13 @@ export async function delivery(out,commit,read,put) {
     if (result===css) throw Error('Review font paths for '+source);
     put(lib+target,result);
   }
+  const faces=['fonts/cdn.css','fontawesome-free/css/cdn.min.css'].flatMap(file=>{
+    return read(lib+file).match(/@font-face\{[^}]+\}/g).map(rule=>rule.replaceAll(base,'@mirror/')
+      .replace(/url\("?((?!@mirror)[.\w/-]+\.woff2)"?\)/g,(_,name)=>
+        'url("@local/'+new URL(name,base+file).href.slice(base.length)+'")'));
+  });
   const loader=read('scripts/delivery-loader.js').replace('__BASE__',JSON.stringify(base))
+    .replace('__FACES__',JSON.stringify(faces.join('')))
     .replace('__MANIFEST__',JSON.stringify(manifest));
   // Start preloads from the existing synchronous colour-mode entry.
   put(js+'dist/theme-cdn.min.js',read(js+'dist/theme.min.js')+'\n;'+(await minify(loader)).code);
@@ -53,12 +59,21 @@ export function deliveryView(html,preloads) {
       return spaces+'<?php if (!$cdn): ?>'+line.trim()+'<?php endif; ?>';
     });
   const theme='<script src="'+prefix+'js/dist/theme.min.js"></script>';
-  html=once(html,theme,'<?php if ($cdn): ?><script data-libs="'+entries.join('')+'" src="'+prefix+
+  html=once(html,theme,'<?php if ($cdn): ?><script data-libs="'+entries.join('')+'" data-mirror="<?= ch_e($mirror) ?>" '+
+    '<?php if ($fontMode!=="original"): ?>data-compact <?php endif; ?>'+
+    '<?php if ($rememberCdn): ?>data-remember <?php endif; ?>src="'+prefix+
     'js/dist/theme-cdn.min.js"></script><?php else: ?>'+theme+'<?php endif; ?>');
   for (const path of ['fonts/main.css','fontawesome-free/css/all.min.css']) {
     const link='<link rel="stylesheet" href="'+prefix+'lib/'+path+'">';
-    html=once(html,link,'<?php if ($cdn): ?>'+link.replace(/(main|all)(\.min)?\.css/,'cdn$2.css')
-      .replace('rel=', 'referrerpolicy="no-referrer" rel=')+'<?php else: ?>'+link+'<?php endif; ?>');
+    const cdnLink='<?php if ($cdn && !$mirror && !$rememberCdn): ?>'+link.replace(/(main|all)(\.min)?\.css/,'cdn$2.css')
+      .replace('rel=', 'referrerpolicy="no-referrer" rel=')+'<?php else: ?>'+link+'<?php endif; ?>';
+    const alternate=path.startsWith('fonts/')?'':'<?php else: ?>'+link.replace('all.min.css','compact.min.css');
+    html=once(html,link,'<?php if ($fontMode==="original"): ?>'+cdnLink+alternate+'<?php endif; ?>');
   }
-  return once(html,preloads,'<?php if (!$cdn): ?>'+preloads+'<?php endif; ?>');
+  const mode=name=>'<link rel="stylesheet" href="'+prefix+'lib/compact/'+name+'.css">';
+  const extra='<?php if ($fontMode==="smart"): ?>'+mode('smart')+'<?php elseif ($fontMode==="minimal"): ?>'+mode('minimal')+'<?php endif; ?>';
+  const emlog='<script defer src="'+prefix+'js/emlog.js">';
+  html=once(html,emlog,emlog.replace('defer src','defer <?php if ($lowCpu): ?>data-low-cpu <?php endif; ?>src'));
+  html=once(html,'<?php else: ?>'+theme+'<?php endif; ?>','<?php else: ?>'+theme+'<?php endif; ?>'+extra);
+  return once(html,preloads,'<?php if (!$cdn && $fontMode==="original"): ?>'+preloads+'<?php endif; ?>');
 }

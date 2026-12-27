@@ -28,15 +28,34 @@ function connection(mbps,rtt) {
     await delay(Math.ceil(available-now));
   }};
 }
-async function measure(browser,root,version,scene,rate,mode) {
-  const fixture=queries[scene]+'&delivery=1'+(mode==='local'?'&local=1':'');
-  const html=execFileSync('php',['-d','memory_limit=32M','tests/fixture.php',root,fixture]);
+export async function measure(browser,root,version,scene,rate,mode,profile={}) {
+  const {visitor=0,delayMs=60,cpu=4,memory=32}=profile;
+  const fixture=queries[scene]+'&delivery=1'+(mode==='local'?'&local=1':'')+
+    (mode==='smart'?'&font=smart&remember&lowCpu&dimensions&cardThumbs&responsive&delayDiagram&delayMath':'')+
+    (mode==='minimal'?'&font=minimal':'');
+  const html=execFileSync('php',['-d','memory_limit='+memory+'M','tests/fixture.php',root,fixture]);
   const page=await browser.newPage({viewport:{width:390,height:844},locale:'zh-CN',hasTouch:true});
   const session=await page.context().newCDPSession(page);
-  await session.send('Emulation.setCPUThrottlingRate',{rate:4});
-  const origin=connection(rate,60),cdn=connection(20,40),remote=publicAssets(root),errors=[];
+  await session.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+  const origin=connection(rate,delayMs),cdn=connection(20,visitor?delayMs:40),remote=publicAssets(root),errors=[];
+  const downstream=visitor?connection(visitor,delayMs):null;
+  const byType={};
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
+    let start=-Infinity,previous=-Infinity,score=0;
+    window.cls=0;
+    new PerformanceObserver(list=>{
+      for(const e of list.getEntries()) {
+        if(e.hadRecentInput) continue;
+        if(e.startTime-start>=5000 || e.startTime-previous>=1000) {
+          start=e.startTime;
+          score=0;
+        }
+        previous=e.startTime;
+        score+=e.value;
+        window.cls=Math.max(window.cls,score);
+      }
+    }).observe({type:'layout-shift',buffered:true});
     new PerformanceObserver(list=>{window.largest=list.getEntries().at(-1).startTime;})
       .observe({type:'largest-contentful-paint',buffered:true});
   });
@@ -48,7 +67,10 @@ async function measure(browser,root,version,scene,rate,mode) {
       path.join(root,new URL(url).pathname.split('/chirpy-emlog/')[1]):null;
     if(!file && url!==local) {errors.push(url);return route.abort();}
     const body=file?fs.readFileSync(file):html;
-    await (external?cdn:origin).send(body,!file || /\.(js|css|svg|json)$/.test(file));
+    const compressed=!file || /\.(js|css|svg|json)$/.test(file);
+    const type=file?path.extname(file).slice(1):'html';
+    byType[type]=(byType[type]||0)+(compressed?gzipSync(body,{level:6}).length:body.length);
+    await Promise.all([(external?cdn:origin).send(body,compressed),downstream?.send(body,compressed)]);
     await route.fulfill(file?{path:file,headers:external?{'Access-Control-Allow-Origin':'*'}:{}}:
       {body,contentType:'text/html; charset=utf-8'});
   });
@@ -60,15 +82,15 @@ async function measure(browser,root,version,scene,rate,mode) {
     await page.waitForTimeout(160);
     const timing=await page.evaluate(scene=>({
       fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
-      lcp:window.largest,ready:performance.now(),
+      lcp:window.largest,cls:+window.cls.toFixed(5),ready:performance.now(),
       valid:!!document.querySelector('main') && (scene==='diagram' ?
         typeof mermaid==='object' && typeof dayjs==='undefined' : typeof dayjs==='function') &&
         document.documentElement.scrollWidth<=innerWidth+1
     }),scene);
     assert.deepEqual(errors,[]);
     assert(timing.valid && timing.lcp>0 && timing.fcp>0,JSON.stringify(timing));
-    assert.equal(cdn.state.bytes>0,mode==='cdn');
-    const result={version,scene,rate,mode,origin:origin.state,cdn:cdn.state,...timing};
+    assert.equal(cdn.state.bytes>0,['cdn','smart','minimal'].includes(mode));
+    const result={version,scene,rate,mode,origin:origin.state,cdn:cdn.state,visitor,delayMs,cpu,memory,byType,...timing};
     console.log(version,scene,rate,mode,origin.state.bytes,cdn.state.bytes,Math.round(timing.lcp));
     return result;
   } finally { await page.close(); }

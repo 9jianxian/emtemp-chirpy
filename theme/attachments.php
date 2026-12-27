@@ -3,7 +3,7 @@ namespace Chirpy\Markdown;
 
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
-// Resolve only EMLOG's local upload URLs. No filesystem probes or HTTP requests.
+// Only responsive mode reads local thumbnail headers. Never fetch a URL.
 final class Attachments
 {
     private $sizes;
@@ -11,11 +11,15 @@ final class Attachments
     private $prefix;
     private $paths = [];
     private $markers = [];
+    private $responsive;
+    private $originals = [];
+    private $probes = 0;
 
-    public function __construct($sizes, $previews)
+    public function __construct($sizes, $previews, $responsive=false)
     {
         $this->sizes = $sizes;
         $this->previews = $previews;
+        $this->responsive = $responsive;
         $this->prefix = bin2hex(random_bytes(8));
     }
 
@@ -41,10 +45,49 @@ final class Attachments
             $this->paths[$file] = $this->paths[$thumb] = $file;
             $this->markers[$file] = $this->prefix . '-' . count($this->markers);
         }
-        $attrs['data-ch-attachment'] = $this->markers[$file];
+        $marker=$this->markers[$file];
+        if (!isset($attrs['sizes']) && !preg_match('~[\s,#]|[?](?!v=[\w.-]+$)~',$attrs['src'])) {
+            $source=$attrs['src'];
+        } else $source='';
+        if (!isset($this->originals[$file][$source])) {
+            $this->originals[$file][$source]=$marker.'-'.count($this->originals[$file] ?? []);
+        }
+        $attrs['data-ch-attachment']=$this->originals[$file][$source];
     }
 
-    public function apply($html)
+    // The row containing thum-* stores the ORIGINAL width. Only advertise a
+    // smaller candidate after checking the actual file and its aspect ratio.
+    private function candidate($path,$w,$h,$card)
+    {
+        if (!$this->responsive || $this->probes>=32 || !function_exists('getimagesize')) return '';
+        ++$this->probes;
+        $abs=str_replace('\\','/',EMLOG_ROOT).'/'.substr($path,3);
+        $real=realpath($abs);
+        if (!$real || str_replace('\\','/',$real)!==$abs || !is_file($real)) return '';
+        $info=@getimagesize($real);
+        if (!$info || $info[0]<120 || $info[0]>=$w || $info[1]<1 ||
+            abs(($info[0]*$h)/($info[1]*$w)-1)>.025) return '';
+        $small=htmlspecialchars(BLOG_URL.substr($path,3),ENT_QUOTES | ENT_SUBSTITUTE,'UTF-8');
+        $sizes=$card ? '(min-width: 1200px) 320px, (min-width: 768px) 36vw, calc(100vw - 32px)' :
+            '(min-width: 992px) 760px, calc(100vw - 32px)';
+        return ' data-ch-responsive="1" sizes="'.$sizes.'" srcset="'.$small.' '.$info[0].'w, {source} '.$w.'w"';
+    }
+
+    public function covers(&$posts)
+    {
+        $markers=[];
+        foreach ($posts as $i=>$card) {
+            if (!$card['image'] || !empty($card['protected']) || strpos($card['image_attrs'],'data-ch-dark')!==false) continue;
+            $attrs=['src'=>$card['image']];
+            $this->collect($attrs);
+            if (isset($attrs['data-ch-attachment'])) $markers[$i]=' data-ch-attachment="'.$attrs['data-ch-attachment'].'"';
+        }
+        if (!$markers) return;
+        $values=explode("\n",$this->apply(implode("\n",$markers),true));
+        foreach (array_keys($markers) as $index=>$id) $posts[$id]['image_attrs'].=$values[$index];
+    }
+
+    public function apply($html,$card=false)
     {
         if (!$this->paths) return $html;
         $db = \Database::getInstance();
@@ -60,16 +103,21 @@ final class Attachments
                 $h = (int)$row['height'];
                 if ($w < 1 || $h < 1 || max($w, $h) > 65535) continue;
                 $attrs = $this->sizes ? ' width="'.$w.'" height="'.$h.'"' : '';
-                if ($this->previews && $file !== $path) {
+                $candidate=$file!==$path ? $this->candidate($path,$w,$h,$card) : '';
+                if ($candidate==='' && $this->previews && $file !== $path) {
                     $url = htmlspecialchars(BLOG_URL . substr($path, 3), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                     $attrs .= ' data-ch-thumb="'.$url.'" data-ch-ratio="'.$w.'/'.$h.'"';
                 }
-                $lookup[$file] = $attrs;
+                $lookup[$file] = [$attrs,$candidate];
             }
         }
         $replace = [];
-        foreach ($this->markers as $file=>$key) {
-            $replace[' data-ch-attachment="'.$key.'"'] = $lookup[$file] ?? '';
+        foreach ($this->originals as $file=>$urls) {
+            [$attrs,$candidate]=$lookup[$file] ?? ['',''];
+            foreach ($urls as $src=>$key) {
+                $extra=$src==='' ? '' : str_replace('{source}',htmlspecialchars($src,ENT_QUOTES | ENT_SUBSTITUTE,'UTF-8'),$candidate);
+                $replace[' data-ch-attachment="'.$key.'"']=$attrs.$extra;
+            }
         }
         return strtr($html, $replace);
     }

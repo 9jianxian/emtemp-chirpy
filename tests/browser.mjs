@@ -15,6 +15,7 @@ import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 import {checkStability} from './stability.mjs';
 import {checkVitals} from './vitals.mjs';
 import {checkDelivery,publicAssets} from './delivery.mjs';
+import {checkSpeed} from './speed.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -139,13 +140,17 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (process.argv[4]==='delivery') {
+  if (process.argv[4]==='speed') {
+    await checkSpeed(open,host,root,engine);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='delivery') {
     await checkDelivery(open,host,root);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='stability') {
     await checkStability(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (engine!=='chromium') {
+    await checkSpeed(open,host,root,engine);
     await checkStability(open,host,engine);
     await checkEngine(open,host,engine);
     await checkEmbeds(open,host);
@@ -171,8 +176,10 @@ try {
     phase='reading';
     await checkReading(open,host,screenshot,compare,original);
     phase='delivery';
+    await checkSpeed(open,host,root,engine);
     await checkDelivery(open,host,root);
     await checkLayout(openCDN,host,compare,original.layout,true);
+    await checkLayout(openCDN,host,compare,original.layout,'smart');
     phase='performance';
     if (!process.argv[3]) await checkPerformance(open,host,root);
     if (!process.argv[3]) await checkVitals(browser,root);

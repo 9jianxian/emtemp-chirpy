@@ -5,6 +5,17 @@ const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
 assert.match(page('delivery'),/theme-cdn\.min\.js/);
+assert.doesNotMatch(page('delivery'),/data-remember|lib\/compact|data-low-cpu/);
+assert.match(page('delivery&font=smart'),/compact\/smart\.css/);
+assert.match(page('delivery&font=minimal'),/compact\/minimal\.css/);
+assert.match(page('delivery&remember'),/data-remember/);
+assert.match(page('delivery&mirror=https://static.example.org/lib'),/data-mirror="https:\/\/static.example.org\/lib\/"/);
+for (const base of ['http://example.org','https://a:b@example.org','https://example.org/../path','https://host.tld/?bad=1']) {
+  assert.match(page('delivery&mirror='+encodeURIComponent(base)),/data-mirror=""/);
+}
+assert.doesNotMatch(page('delivery&mirror=https://example.org/&local'),/theme-cdn|data-mirror/);
+assert.doesNotMatch(page('cardThumbs&protected'),/data-ch-responsive/);
+assert.deepEqual([...page('post=2&farCode').matchAll(/prism\/(\w+)\.js/g)].map(m=>m[1]),['prism','python']);
 for (const q of ['local','pw=1','post=2&preview','post=2&protected&photos']) {
   assert.doesNotMatch(page('delivery&'+q),/theme-cdn|cdn\.min\.css|fonts\/cdn\.css/,q);
 }

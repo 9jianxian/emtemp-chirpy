@@ -23,11 +23,11 @@ final class Renderer extends ParsedownExtended
     private $attachments;
 
     // Only the article renderer collects images. Summaries never query attachments.
-    public function article($source, $sizes, $previews)
+    public function article($source, $sizes, $previews, $responsive=false)
     {
-        if ((!$sizes && !$previews) || strpos($source, '![') === false) return $this->text($source);
+        if ((!$sizes && !$previews && !$responsive) || strpos($source, '![') === false) return $this->text($source);
         require_once \View::getView('attachments');
-        $this->attachments = new Attachments($sizes, $previews);
+        $this->attachments = new Attachments($sizes, $previews, $responsive);
         try {
             return $this->attachments->apply($this->text($source));
         } finally {

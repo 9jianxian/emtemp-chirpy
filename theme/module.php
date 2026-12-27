@@ -11,6 +11,16 @@ function ch_option($name)
     return function_exists('_g') ? (string)_g('ch_' . $name) : '';
 }
 
+// Only an administrator-configured HTTPS directory can override the public
+// mirror. Keep it out of protected pages and reject URL credentials and queries.
+function ch_mirror($url)
+{
+    $url=trim($url);
+    if (strlen($url)>256 || !preg_match('~^https://(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::[0-9]{1,5})?(?:/[\w.-]+)*/?$~iD',$url)
+        || strpos($url,'..')!==false || !filter_var($url,FILTER_VALIDATE_URL)) return '';
+    return rtrim($url,'/').'/';
+}
+
 function ch_text($html, $limit = 200)
 {
     // Separate blocks without adding spaces around inline emphasis or links.
@@ -119,10 +129,14 @@ function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
             'url'=>$row['log_url'], 'title'=>$row['log_title'], 'image'=>$image,
             'image_attrs'=>$attrs, 'alt'=>$caption !== '' ? $caption : $row['log_title'],
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
-            'summary'=>$summary,
+            'summary'=>$summary, 'protected'=>$protected,
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
             'gid'=>(int)$row['gid'], 'tagIds'=>$hideProtected && $protected ? [] : ch_tag_ids($row['tags'] ?? '')
         ];
+    }
+    if ($covers && $cards && ch_option('card_thumbs')==='1') {
+        require_once View::getView('attachments');
+        (new \Chirpy\Markdown\Attachments(false,false,true))->covers($cards);
     }
     return $cards;
 }
@@ -530,6 +544,11 @@ function ch_render($kind, $data)
         && Input::getStrVar('preview')==='' && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
         && ch_option('assets')!=='local';
     $diagramLoader = $lazyDiagrams || ($cdn && $mermaid);
+    $mirror=$cdn ? ch_mirror(ch_option('mirror')) : '';
+    $rememberCdn=$cdn && ch_option('cdn_memory')==='1';
+    $fontMode=ch_option('font_mode');
+    if (!in_array($fontMode,['smart','minimal'],true)) $fontMode='original';
+    $lowCpu=$isArticle && ch_option('low_cpu')==='1';
     $lazyMath = $math && ch_option('lazy_math') === '1';
     $tabs = $config['tabs'];
     foreach ($tabs as &$tab) {

@@ -15,7 +15,8 @@ function chirpy_render_markdown($article, &$result)
     $public = (string)($article['password'] ?? '') === '' && function_exists('_g');
     $result['log_content'] = $renderer->article($article['content_raw'],
         $public && (string)_g('ch_image_size') === '1',
-        $public && (string)_g('ch_image_preview') === '1');
+        $public && (string)_g('ch_image_preview') === '1',
+        $public && (string)_g('ch_responsive') === '1');
     if (isset($article['excerpt_raw']) && $article['excerpt_raw'] !== '') {
         $result['excerpt'] = (new \Chirpy\Markdown\Renderer())->text($article['excerpt_raw']);
     }
@@ -67,6 +68,16 @@ foreach (['save_log', 'del_log', 'approved_log', 'rejected_log'] as $chirpyHook)
 // EMLOG's native tag edits and some bulk operations have no per-item hook.
 if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], true)) {
     $chirpyAdmin = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_perf_panel')==='1'
+        && is_callable(['TplOptions','getInstance'])) {
+        addAction('adm_menu_data','chirpy_performance_link');
+        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_performance')===1) {
+            LoginAuth::checkLogin();
+            User::checkRolePermission();
+            require View::getView('performance_admin');
+            exit;
+        }
+    }
     if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_cache_panel')==='1') {
         addAction('adm_menu_data', 'chirpy_cache_link');
         if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_cache')===1) {
@@ -92,4 +103,9 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
 function chirpy_cache_link()
 {
     echo '<a class="collapse-item" href="index.php?chirpy_cache=1">Chirpy 缓存</a>';
+}
+
+function chirpy_performance_link()
+{
+    echo '<a class="collapse-item" href="index.php?chirpy_performance=1">Chirpy 性能优化</a>';
 }

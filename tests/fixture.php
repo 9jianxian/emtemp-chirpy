@@ -1,7 +1,7 @@
 <?php
 // CLI-only EMLOG controller fixture. No server-side routing or real site credentials.
 if (PHP_SAPI !== 'cli') exit;
-define('EMLOG_ROOT', __DIR__);
+define('EMLOG_ROOT', getenv('CHIRPY_MEDIA_FIXTURE') ?: __DIR__);
 define('TEMPLATE_PATH', $argv[1] . '/');
 define('BLOG_URL', '/blog/');
 define('TEMPLATE_URL', BLOG_URL . 'content/templates/chirpy-emlog/');
@@ -90,6 +90,12 @@ function _g($key) {
     $q = $GLOBALS['query'];
     if (isset($q['no_settings'])) throw new RuntimeException('Unnecessary template settings access');
     if ($key==='ch_assets' && isset($q['local'])) return 'local';
+    if ($key==='ch_mirror') return $q['mirror'] ?? '';
+    if ($key==='ch_font_mode') return $q['font'] ?? '';
+    if ($key==='ch_cdn_memory' && isset($q['remember'])) return '1';
+    if ($key==='ch_low_cpu' && isset($q['lowCpu'])) return '1';
+    if ($key==='ch_card_thumbs' && isset($q['cardThumbs'])) return '1';
+    if ($key==='ch_responsive' && isset($q['responsive'])) return '1';
     if ($key==='ch_fold_comments' && isset($q['fold'])) return '1';
     if ($key==='ch_tag_filter' && isset($q['filter'])) return '1';
     if (isset($q['layoutCase'])) {
@@ -233,8 +239,8 @@ class Database {
         if (strpos($statement,'SELECT filepath,width,height FROM test_attachment ') === 0) {
             static $asked = false;
             $q = $GLOBALS['query'];
-            if ($asked || isset($q['protected']) || !isset($q['photos']) ||
-                (!isset($q['dimensions']) && !isset($q['previews'])) ||
+            if ($asked || isset($q['protected']) || (!isset($q['photos']) && !isset($q['cardThumbs'])) ||
+                (!isset($q['dimensions']) && !isset($q['previews']) && !isset($q['responsive']) && !isset($q['cardThumbs'])) ||
                 strpos($statement,'outside')!==false || strpos($statement,'custom')!==false) {
                 throw new Exception('Unexpected attachment lookup');
             }
@@ -350,6 +356,10 @@ if (isset($query['benchmark'])) {
     exit(json_encode($stats));
 }
 if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-512x512.png';
+if (isset($query['cardThumbs']) && (getenv('CHIRPY_MEDIA_FIXTURE') || isset($query['protected']))) {
+    $logs[0]['log_cover']=BLOG_URL.'content/uploadfile/202612/lake.jpg';
+    if (isset($query['protected'])) $logs[0]['password']='private';
+}
 if (isset($query['media'])) {
     $logs[0]['log_cover'] = BLOG_URL.'samples/landscape.svg';
     $logs[0]['fields'] = ['chirpy_cover_dark'=>BLOG_URL.'samples/night.svg','chirpy_cover_lqip'=>BLOG_URL.'samples/icon.svg',
@@ -535,6 +545,7 @@ if (isset($query['extended'])) $content_raw = <<<'MD'
 [^1]: 脚注内容
 MD;
 if (isset($query['components'])) $content_raw = file_get_contents(__DIR__ . '/article.md');
+if (isset($query['farCode'])) $content_raw="## 代码\n\n".str_repeat("一行测试\n\n",140)."\n\n```python\nprint(42)\n```";
 if (isset($query['complex'])) $content_raw = file_get_contents(__DIR__.'/complex.md');
 if (isset($query['guide'])) $content_raw = file_get_contents(__DIR__.'/audit/guide-emlog.md');
 if (isset($query['justDiagram'])) $content_raw = "```mermaid\ngraph LR\nA-->B\n```";
@@ -570,6 +581,11 @@ if ($layoutCase) {
 }
 if (isset($query['zero'])) $excerpt_raw='0';
 if (isset($query['stress'])) $excerpt_raw=str_repeat('Unbroken',25);
+if (isset($query['narrow'])) {
+    $word = str_repeat('LongToken',20);
+    $content_raw = "## $word\n\n![照片](samples/landscape.svg)\n*$word*\n\n<figure><figcaption>$word</figcaption></figure>\n\n".
+        "- [x] $word\n\n```$word\ncode\n```\n\n脚注[^1]\n\n[^1]: $word";
+}
 if (isset($query['photos'])) {
     $upload = BLOG_URL.'content/uploadfile/202612/';
     $content_raw = "## 画册\n\n![横图]({$upload}lake.jpg?v=2)\n*晨光*\n\n".

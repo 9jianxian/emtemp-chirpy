@@ -121,6 +121,8 @@ try {
     ...(scale||browsingOnly ? ["GRANT UPDATE ON chirpy_test.* TO 'audit_boot'@'127.0.0.1';"] : []),
     "CREATE USER 'chirpy_read'@'127.0.0.1' IDENTIFIED BY '"+env.AUDIT_READ+"';",
     "GRANT SELECT,UPDATE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';",
+    // Native tpl_options REPLACE requires DELETE in the disposable settings test.
+    ...(cacheOnly?["GRANT DELETE ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"]:[]),
     ...(commentsOnly||browsingOnly ? ["GRANT INSERT ON chirpy_test.* TO 'chirpy_read'@'127.0.0.1';"] : [])
   ].join('\n')+'\n',{mode:0o600});
   db=start(server,[...args,'--port='+dbPort,'--bind-address='+host,'--skip-name-resolve','--mysqlx=OFF',

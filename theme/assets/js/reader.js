@@ -178,7 +178,8 @@
     const r=content.getBoundingClientRect();
     return scrollY+r.top-64+Math.max(0,r.height-innerHeight+64)*mark.fraction;
   }
-  let frame;
+  let frame, lastPaint=0;
+  const lowCpu=!!document.querySelector('script[data-low-cpu]');
   function update() {
     frame = null;
     if (progress) {
@@ -187,7 +188,12 @@
     }
   }
   function paint() {
-    if (!frame) frame=requestAnimationFrame(update);
+    if (frame) return;
+    if (!lowCpu) {frame=requestAnimationFrame(update);return;}
+    frame=setTimeout(()=>requestAnimationFrame(()=>{
+      lastPaint=performance.now();
+      update();
+    }),Math.max(0,80-(performance.now()-lastPaint)));
   }
   function reflow() {
     if (!content.getClientRects().length) return;

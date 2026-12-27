@@ -11,6 +11,7 @@ import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
 import { adaptReader } from './reader.mjs';
 import {delivery,deliveryView} from './delivery.mjs';
+import {lightFonts} from './fonts.mjs';
 import {adapterKey, classify, startCandidate, verified} from './upstream.mjs';
 import {compareBuilds} from './comparison.mjs';
 
@@ -164,6 +165,7 @@ put(lib + '/bootstrap.LICENSE', read('node_modules/bootstrap/LICENSE'));
 put(lib + '/popper.LICENSE', read('node_modules/@popperjs/core/LICENSE.md'));
 put(lib + '/sources.md', read(stage + '/lib/README.md'));
 put(out + '/upstream.json', JSON.stringify(next,null,2));
+await lightFonts(out,read,put);
 await delivery(out,next.assets,read,put);
 // Preload only the two regular faces, using the same URLs as the locked CSS.
 const fontPreloads = ['Source Sans Pro','Lato'].map(family=>{
