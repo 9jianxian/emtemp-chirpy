@@ -28,8 +28,13 @@ export async function checkLayout(open,host,compare,ref) {
       };
       await place(page);
       await compare(page,html,'layout-'+mode+'-'+name,selector,async p=>{
-        // Newly inserted Liquid fragments missed Chirpy's one-time loadImg() pass.
-        await p.locator(selector+' img').evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+        // Adopted lazy images can still be waiting for their first layout in headless Chromium.
+        // Wait for the real sample response before decoding, then finish Chirpy's loadImg() pass.
+        const photos=p.locator(selector+' img');
+        await photos.evaluateAll(imgs=>imgs.forEach(img=>{img.loading='eager';}));
+        await p.waitForFunction(s=>[...document.querySelectorAll(s)].every(img=>
+          img.complete && img.naturalWidth>0),selector+' img',{timeout:6000});
+        await photos.evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
           await img.decode();
           img.parentElement.classList.remove('shimmer');
         })));
