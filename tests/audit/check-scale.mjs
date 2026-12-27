@@ -18,13 +18,19 @@ for(const row of data.summary) {
   }
 }
 if(data.load.length) {
-  assert.equal(data.load.length,6);
+  assert.equal(data.load.length,10);
+  assert.equal(data.sustained.writes,4);
+  assert(data.sustained.seconds>=30);
+  assert.equal(data.sustained.rows.length,data.sustained.count);
+  assert.deepEqual([...new Set(data.sustained.rows.filter(r=>r.route==='edited').map(r=>r.stamp))],[1,2,3,4]);
   assert.equal(data.longforms.length,21);
   assert.equal(data.cold.length,8);
   assert.equal(data.cold.filter(r=>r.parts.links).length,1);
   assert.equal(data.browser.length,4);
   for(const run of data.load) {
     assert.equal(run.rows.length,128);
+    assert.equal(new Set(run.rows.filter(r=>r.route==='post').map(r=>r.article)).size,17);
+    assert.equal(new Set(run.rows.filter(r=>r.route==='search').map(r=>r.term)).size,4);
     for(const route of ['home','post','tags','search']) assert.equal(run.rows.filter(r=>r.route===route).length,32);
     const sorted=run.rows.map(r=>r.latency).sort((a,b)=>a-b);
     for(const p of [50,95,99]) assert.equal(run['p'+p],+sorted[Math.ceil(p*sorted.length/100)-1].toFixed(2));
@@ -40,7 +46,8 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(pathToFileURL(base+'.html').href);
   if(data.load.length) {
-    assert.equal(await page.locator('#load tr').count(),6);
+    assert.equal(await page.locator('#load tr').count(),10);
+    assert.equal(await page.locator('#rate tr').count(),2);
     assert.equal(await page.locator('#dom tr').count(),4);
     assert.equal(await page.locator('#long tr').count(),3);
     assert(await page.locator('#plans tr').count()>0);

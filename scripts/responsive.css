@@ -111,10 +111,23 @@ main header :is(.post-meta,.post-desc,h1), .post-tail-wrapper :is(.license-wrapp
 main .content :is(.footnote,.reversefootnote), #comments [id], #comments { scroll-margin-top: 4rem; }
 main .content :is(video,audio) { max-width: 100%; }
 #comments :is(input,textarea,button) { scroll-margin-block: 5rem; }
+.ch-clear-reading.post-tag { background: transparent; color: var(--text-muted-color); margin: 1rem 0 0; align-self: start; }
+.ch-clear-reading.post-tag:hover { background: var(--tag-hover); color: var(--link-color); }
+:is(.ch-clear-reading,#toc-popup a,#commentform button,.footnotes a,.post-tag):focus-visible {
+  outline: 2px solid var(--link-color); outline-offset: .15rem;
+}
+#tags .tag, .post-tags .post-tag, .categories :is(.card-header,.list-group-item) a {
+  max-width: 100%; overflow-wrap: anywhere; white-space: normal; min-width: 0;
+}
+.footnotes :is(li[id],a), [id^="fnref"], #comments :is(summary,form) { scroll-margin-block: 5rem; }
+#toc-popup :is(ul,ol) { overscroll-behavior: contain; }
+html[data-mode="dark"] :is(#commentform,main .content) :is(input,textarea,video,audio) { color-scheme: dark; }
 @media (max-width: 575.98px) {
   #commentform :is(input,textarea) { font-size: max(1rem,16px); }
   .ch-comment-actions { flex-wrap: wrap; }
   .ch-comment-actions > button { flex-shrink: 0; }
   .ch-site-notes, footer a { overflow-wrap: anywhere; }
   #toc-popup { max-height: calc(100dvh - 2rem - env(safe-area-inset-bottom)); }
+  #toc-popup a { white-space: normal; scroll-margin-block: 2.5rem; }
+  .ch-clear-reading.post-tag { min-height: 2.75rem; }
 }

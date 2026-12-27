@@ -67,8 +67,22 @@ foreach (['save_log', 'del_log', 'approved_log', 'rejected_log'] as $chirpyHook)
 // EMLOG's native tag edits and some bulk operations have no per-item hook.
 if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], true)) {
     $chirpyAdmin = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_cache_panel')==='1') {
+        addAction('adm_menu_data', 'chirpy_cache_link');
+        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_cache')===1) {
+            LoginAuth::checkLogin();
+            User::checkRolePermission();
+            require View::getView('cache_admin');
+            exit;
+        }
+    }
     if (preg_match('~/admin/(?:tag|article|sort|data|configure|template|plugin)\.php$~D', $chirpyAdmin)
         && (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' || Input::getStrVar('action') !== '')) {
         register_shutdown_function('chirpy_expire_catalog');
     }
+}
+
+function chirpy_cache_link()
+{
+    echo '<a class="collapse-item" href="index.php?chirpy_cache=1">Chirpy 缓存</a>';
 }

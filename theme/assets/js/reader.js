@@ -104,8 +104,9 @@
     progress.setAttribute('aria-hidden','true');
     document.body.append(progress);
   }
-  const key = article.dataset.chResume && 'chirpy:reading:' +
-    new URL($('#avatar').href).pathname + ':' + article.dataset.chResume;
+  const scope = article.dataset.chResume && 'chirpy:reading:' + new URL($('#avatar').href).pathname + ':';
+  const key = scope && scope + article.dataset.chResume;
+  let cleared = false;
   let anchor = targetByHash(), previous;
   if (key && !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
     try {
@@ -203,6 +204,23 @@
   });
   if (progress) window.addEventListener('scroll',paint,{passive:true});
   if (key) {
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'post-tag ch-clear-reading';
+    clear.textContent = '清除本站阅读记录';
+    clear.setAttribute('aria-live','polite');
+    clear.addEventListener('click',()=>{
+      try {
+        for (let i=localStorage.length-1;i>=0;i--) {
+          const name=localStorage.key(i);
+          if (name?.startsWith(scope) && /^\d+$/.test(name.slice(scope.length))) localStorage.removeItem(name);
+        }
+        cleared = true;
+        previous = resting = null;
+        clear.textContent = '本站阅读记录已清除';
+      } catch { clear.textContent = '浏览器限制了存储，点击重试'; }
+    });
+    (article.querySelector('.post-tail-wrapper') || article).append(clear);
     // Capture only after scrolling stops. Reapply on a width change, never on
     // a software keyboard height change, a history traversal or a fragment jump.
     window.addEventListener('scroll',()=>{
@@ -219,7 +237,7 @@
     window.addEventListener('pageshow',event=>{if (event.persisted) release();});
   }
   if (key) window.addEventListener('pagehide',()=>{
-    if (!content.getClientRects().length) return;
+    if (cleared || !content.getClientRects().length) return;
     const mark=bookmark();
     try {
       if (mark.fraction>0.01 && mark.fraction<0.99)

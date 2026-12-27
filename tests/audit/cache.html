@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chirpy · 缓存安全与可靠性审计</title>
+<style>
+:root{color-scheme:light dark;--bg:#fafafa;--card:#fff;--edge:#e4e7eb;--ink:#24272d;--muted:#636975;--ok:#10704f;--link:#17639e}
+@media(prefers-color-scheme:dark){:root{--bg:#1b1b1e;--card:#212125;--edge:#393940;--ink:#e6e6ea;--muted:#adafb7;--ok:#7bcfaa;--link:#7ab9f6}}
+*{box-sizing:border-box}body{font:1rem/1.7 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:940px;margin:2rem auto;padding:0 5%;overflow-wrap:anywhere}
+header{padding:1.5rem 0;border-bottom:1px solid var(--edge)}h1{font-size:clamp(1.6rem,4vw,2.35rem);margin:.25rem 0}
+b,select{color:var(--link)}p,small{color:var(--muted)}small{display:block}
+main,article{background:var(--card);padding:1.2rem;border:1px solid var(--edge);border-radius:.8rem;margin:1rem 0}
+select{font:inherit;border-radius:.5rem;background:var(--card);border:1px solid var(--edge);max-width:100%;padding:.2rem .4rem}
+h2{font-size:1.2rem;margin:.8rem 0}ul{margin:0;padding:0;list-style:none}li{display:flex;align-items:baseline;gap:1rem;justify-content:space-between;border-top:1px solid var(--edge);padding:.52rem 0}
+li::after{content:"通过";color:var(--ok);flex-shrink:0;font-size:.9rem}footer{margin:2rem 0;font-size:.9rem}
+</style><header><b id="version"></b><h1>缓存安全与可靠性审计</h1>
+<p id="summary"></p><small id="hash"></small></header>
+<article><h2>测试边界</h2>独立临时目录、合成文章和本地 EMLOG 测试库。缓存仅保存公开标签统计、推荐编号及校验信息。正文仍由 Parsedown 和后续插件逐次处理。<p>管理操作要求管理员登录、显式开启面板和有效的 POST 会话令牌。清理限于当前站点的缓存数据。关闭缓存后无需可写目录。</p></article>
+<main><label>筛选项目 <select><option value="">全部</option></select></label><div id="groups"></div></main>
+<footer>本报告记录可复现的功能和故障回归。真实服务器的目录访问控制、共享文件系统、断电持久性和第三方插件需在对应部署环境另行核验。<p id="missing"></p></footer>
+<script>
+const model=/*DATA*/;
+const select=document.querySelector('select');
+document.querySelector('#version').textContent='Chirpy for EMLOG '+model.version+' · PHP '+model.php;
+document.querySelector('#summary').textContent=model.total+' 项通过 · '+model.skipped.length+' 项未测';
+document.querySelector('#hash').textContent='安装包 SHA-256 · '+model.sha;
+document.querySelector('#missing').textContent=model.skipped.join('、');
+for(const [name,items] of Object.entries(model.groups)){
+  select.add(new Option(name,name));
+  const section=document.createElement('section'),heading=document.createElement('h2'),list=document.createElement('ul');
+  section.dataset.name=name;heading.textContent=name+' · '+items.length;
+  for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
+  section.append(heading,list);document.querySelector('#groups').append(section);
+}
+select.onchange=()=>{for(const el of document.querySelectorAll('section'))el.hidden=!!select.value&&select.value!==el.dataset.name;};
+</script></html>

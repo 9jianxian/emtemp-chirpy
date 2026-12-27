@@ -106,6 +106,7 @@ function ch_entry($row)
 function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
 {
     $cards = [];
+    $hideProtected = ch_option('private_tags')==='1';
     foreach ($logs as $row) {
         $rendered = null;
         $summary = $withSummary ? ch_summary($row, $rendered) : '';
@@ -116,7 +117,7 @@ function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
             'summary'=>$summary,
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
-            'gid'=>(int)$row['gid'], 'tagIds'=>ch_tag_ids($row['tags'] ?? '')
+            'gid'=>(int)$row['gid'], 'tagIds'=>$hideProtected && (string)($row['password'] ?? '')!=='' ? [] : ch_tag_ids($row['tags'] ?? '')
         ];
     }
     return $cards;
@@ -141,7 +142,8 @@ function ch_tag_catalog($cards = null, $articleId = 0)
     // or the requested search page, not two full copies of every relationship.
     $used = [];
     if ($cards === null) {
-        $query = $db->query('SELECT gid,tags FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() . " AND tags<>''");
+        $privacy = ch_option('private_tags')==='1' ? " AND LENGTH(COALESCE(password,''))=0" : '';
+        $query = $db->query('SELECT gid,tags FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time() . " AND tags<>''" . $privacy);
         while ($row = $db->fetch_array($query)) {
             $csv = $row['tags'];
             if (!preg_match('/^[1-9][0-9]*(?:,[1-9][0-9]*)*$/D', $csv)) {
@@ -216,7 +218,14 @@ function ch_tag_links($catalog, $popular = false)
     }, $catalog);
 }
 
-function ch_related($id, $sorts, $tagIds)
+function ch_related_filter($id)
+{
+    $public = "type='blog' AND hide='n' AND checked='y' AND date<=" . time() . ' AND gid<>' . (int)$id;
+    if (ch_option('private_tags')==='1') $public .= " AND LENGTH(COALESCE(password,''))=0";
+    return $public;
+}
+
+function ch_related_ids($id, $sorts, $tagIds, $cacheable=true)
 {
     $score = [];
     foreach ($tagIds as $tid) $score[] = '(FIND_IN_SET(' . (int)$tid . ",COALESCE(tags,''))>0)*2";
@@ -225,7 +234,7 @@ function ch_related($id, $sorts, $tagIds)
     $sum = implode('+', $score);
     $db = Database::getInstance();
     $table = DB_PREFIX . 'blog';
-    $public = "type='blog' AND hide='n' AND checked='y' AND date<=" . time() . ' AND gid<>' . (int)$id;
+    $public = ch_related_filter($id);
     // Rank narrow rows with the original score and date ordering. Do not run
     // the core Markdown renderer or load custom fields for recommendation cards.
     $rank = static function () use ($db, $table, $public, $sum) {
@@ -234,13 +243,22 @@ function ch_related($id, $sorts, $tagIds)
         while ($row = $db->fetch_array($query)) $ids[] = (int)$row['gid'];
         return $ids;
     };
-    if (ch_option('related_cache') === '1') {
+    if ($cacheable && ch_option('related_cache') === '1') {
         require_once View::getView('catalog');
         $ids = ChirpyCatalog::remember('post-' . (int)$id . '-' . hash('sha256', $sum), $rank);
     } else {
         $ids = $rank();
     }
+    return $ids;
+}
+
+function ch_related($id, $sorts, $tagIds, $cacheable=true)
+{
+    $ids = ch_related_ids($id, $sorts, $tagIds, $cacheable);
     if (!$ids) return [];
+    $db = Database::getInstance();
+    $table = DB_PREFIX . 'blog';
+    $public = ch_related_filter($id);
     $in = implode(',', array_map('intval', array_slice($ids, 0, 3)));
     $query = $db->query("SELECT gid,title,date,sortid,tags,top,(LENGTH(password)>0) AS protected,
         IF(LENGTH(password)>0,'',excerpt) AS excerpt,
@@ -467,14 +485,18 @@ function ch_render($kind, $data)
         $minutes = max(1, (int)floor($words / 180));
         if ($kind === 'post') {
             $categories = ch_categories($sorts, $data['sortid'] ?? -1);
-            $tagIds = ch_tag_ids($logData['tags'] ?? $data['tags'] ?? '');
+            $protected = (string)($logData['password'] ?? '')!=='' || (string)($data['password'] ?? '')!=='';
+            $private = ch_option('private_tags')==='1' && $protected;
+            $tagIds = $private ? [] : ch_tag_ids($logData['tags'] ?? $data['tags'] ?? '');
             // Only the controller-authorized preview gets its unpublished tags.
             if ($cachedTags || (ISLOGIN && (($logData['hide'] ?? '') === 'y' || ($logData['checked'] ?? '') === 'n' || $date > time()))) {
                 $previewTags = ch_tag_catalog([['gid'=>$logid, 'tagIds'=>$tagIds]]);
             }
             $names = ch_post_tag_names($previewTags ?? $catalog, $logid, $tagIds);
             $tags = array_map('ch_tag', $names);
-            $related = ch_related($logid, $categories, $tagIds);
+            $cacheable = !ISLOGIN && !$protected && ($logData['hide'] ?? '')==='n'
+                && ($logData['checked'] ?? '')==='y' && $date<=time() && Input::getStrVar('preview')==='';
+            $related = $private ? [] : ch_related($logid, $categories, $tagIds, $cacheable);
             $previous = ch_entry($data['neighborLog']['nextLog'] ?? null);
             $next = ch_entry($data['neighborLog']['prevLog'] ?? null);
             $shareUrl = rawurlencode(Url::log($logid));

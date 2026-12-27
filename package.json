@@ -1,7 +1,7 @@
 {
   "name": "chirpy-emlog",
   "private": true,
-  "version": "1.11.0",
+  "version": "1.12.0",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -21,6 +21,7 @@
     "audit": "npm run build && node tests/audit/prepare.mjs && node tests/audit/run.mjs",
     "audit:setup": "npm run build && node tests/audit/prepare.mjs --install",
     "audit:compare": "node tests/audit/run.mjs",
+    "audit:cache": "node tests/audit/cache.mjs",
     "audit:scale": "node tests/audit/run.mjs --scale",
     "audit:scale:check": "node tests/audit/check-scale.mjs"
   },

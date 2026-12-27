@@ -89,6 +89,10 @@ export async function checkBrowsing(open,host,screenshot,compare,reference) {
       await page.evaluate(()=>document.fonts.ready);
       await compare(page,ref,tab+'-'+name,selector);
       await noOverflow(page);
+      if (tab==='tags') {
+        await page.locator('#tags .tag').first().evaluate(el=>el.prepend('LongUnbrokenTag'.repeat(14)));
+        await noOverflow(page);
+      }
     }
     await page.goto(host);
     if (mobile) await page.locator('#search-trigger').click();

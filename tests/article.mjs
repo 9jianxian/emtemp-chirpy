@@ -49,6 +49,7 @@ async function checkContent(page) {
     const a=article.locator(selector).first();
     const target=await a.getAttribute('href');
     assert(await a.evaluate(el=>!!document.getElementById(el.hash.slice(1))));
+    assert(await a.evaluate(el=>parseFloat(getComputedStyle(document.getElementById(el.hash.slice(1))).scrollMarginTop)>=64));
     await a.click();
     await page.waitForURL(url=>url.hash===target);
   }
@@ -109,6 +110,9 @@ async function checkDiscussion(page,host,name,screenshot) {
   if (page.viewportSize().width<1200) assert(!await page.locator('#back-to-top').isVisible());
   await screenshot(comments,'discussion-'+name);
   const field=comments.locator('textarea');
+  if (await page.locator('html[data-mode="dark"]').count()) {
+    assert.equal(await field.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  }
   await comments.locator('[data-reply="32"]').click();
   assert(await field.evaluate(el=>document.activeElement===el));
   assert.equal(await comments.locator('#reply-to').textContent(),'回复 Chirpy');

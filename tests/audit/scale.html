@@ -20,7 +20,10 @@ section{background:var(--paper);border:1px solid var(--edge);border-radius:12px;
   <h2>十万篇站点 · 多进程并发</h2>
   <p id="note"></p>
   <div class="scroll"><table><thead><tr><th>模式</th><th>并发</th><th>实际重叠峰值</th><th>成功请求</th><th>请求/秒</th><th>P50 ms</th><th>P95 ms</th><th>P99 ms</th></tr></thead><tbody id="load"></tbody></table></div>
-  <p>每一档固定 128 次，首页、文章、标签和实时搜索各占四分之一。时延计到响应体接收完毕，吞吐量包含客户端校验。加速模式启用标签和推荐缓存。大归档另作串行及浏览器测量。</p>
+  <p>每档 128 次，首页、文章、标签和实时搜索各占四分之一。文章一半为热点，一半为固定种子的分散编号，搜索轮换四种关键词。时延计到响应体接收完毕，吞吐量包含客户端校验。加速模式启用标签和推荐缓存、分批归档。</p>
+  <h2>持续读写 · 八进程</h2><p id="sustained"></p>
+  <div class="scroll"><table><thead><tr><th>类型</th><th>命中</th><th>重建</th><th>跳过</th><th>命中率</th></tr></thead><tbody id="rate"></tbody></table></div>
+  <p>按持续读写时每次请求实际记录的缓存结果统计，分母含跳过。编辑独立合成文章后立即读取，并核对版本。这里只验证内容变更，每次保存的原生钩子另做回归。</p>
   <h2>十万篇站点 · SQL 分项耗时</h2>
   <p>单位为毫秒。每个单元格取七轮该类调用总耗时的中位数。分类通过临时站的语句特征识别，未匹配的调用归入其他。</p>
   <div class="scroll"><table><thead><tr id="parts"></tr></thead><tbody id="split"></tbody></table></div>
@@ -52,9 +55,15 @@ function add(parent,values){
 }
 if(data.load.length){
   $('pressure').hidden=false;
-  $('note').textContent='首次同时发起 '+data.cold.length+' 个首页请求，实际重建标签 '+data.cold.filter(r=>r.parts.links).length+' 次。下表为 1.11.0 两种模式。';
+  $('note').textContent='首次同时发起 '+data.cold.length+' 个首页请求，实际重建标签 '+data.cold.filter(r=>r.parts.links).length+' 次。下表为 1.12.0 两种模式。';
+  const s=data.sustained;
+  $('sustained').textContent=s.seconds.toFixed(1)+' 秒 · '+s.count+' 次请求 · '+s.writes+' 次写入 · '+s.rps.toFixed(2)+' 请求/秒 · P95 '+s.p95.toFixed(1)+' ms';
+  for(const [kind,title] of Object.entries({tags:'标签',related:'推荐'})){
+    const counts=['hit','build','bypass'].map(state=>s.rows.filter(r=>r.cache[kind]===state).length);
+    add($('rate'),[title,...counts,(100*counts[0]/counts.reduce((a,b)=>a+b)).toFixed(1)+'%']);
+  }
   for(const r of data.load) add($('load'),[r.tuned?'加速':'默认',r.concurrency,r.overlap,r.count,r.rps,r.p50,r.p95,r.p99]);
-  const parts={rank:'推荐排序',cards:'取卡片',links:'文章关联',tags:'标签',timeline:'时间线',year:'年份',publication:'定时',search:'检索',other:'其他'};
+  const parts={rank:'推荐排序',cards:'取卡片',links:'文章关联',tags:'标签',timeline:'时间线',year:'年份',publication:'定时',search:'检索',pageOptions:'页面选项',other:'其他'};
   add($('parts'),['页面','版本',...Object.values(parts)]);
   for(const [route,title] of Object.entries(labels)) for(const v of versions){
     const sample=data.records.filter(r=>r.posts===100000&&r.route===route&&r.version===v);

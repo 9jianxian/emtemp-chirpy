@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {chromium} from 'playwright';
+
+export async function verifyPanel(origin,key,seed,app) {
+  assert.equal(new URL(origin).hostname,'127.0.0.1');
+  const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
+  const browser=await chromium.launch({executablePath});
+  const checks=[];
+  const check=(name,value)=>{assert(value,name);checks.push(name);console.log('OK',name);};
+  try {
+    const admin=await browser.newPage({viewport:{width:1440,height:900}});
+    const guest=await browser.newPage();
+    const errors=[];
+    admin.setDefaultTimeout(6000);
+    admin.on('pageerror',e=>errors.push(e.message));
+    await admin.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const menu=origin+'/admin/index.php',url=menu+'?chirpy_cache=1';
+    const login=async (page,sample)=>{
+      const res=await page.request.post(origin+'/sample-user',{headers:{'X-Audit-Key':key},form:{sample}});
+      assert.equal(res.status(),204);
+    };
+    const send=(page,form)=>page.request.post(url,{form,maxRedirects:0});
+    const locked=async (page,role)=>{
+      const response=await page.request.get(menu);
+      const html=await response.text();
+      assert.equal(response.headers()['x-fixture-role'],({'访客':'visitor','编辑':'editor','作者':'writer'})[role]||'admin');
+      check(role+'无菜单和读写权限',!html.includes('Chirpy 缓存') && (await page.request.get(url)).status()===403 &&
+        (await send(page,{kind:'all',operation:'clear'})).status()===403);
+    };
+    await locked(guest,'访客');
+    for (const [user,role] of [[1,'编辑'],[2,'作者']]) {
+      const page=await browser.newPage();
+      await login(page,user);
+      await locked(page,role);
+      await page.close();
+    }
+    await login(admin,0);
+    const menuContent=await (await admin.request.get(menu)).text();
+    check('管理员通过数据菜单进入',menuContent.includes('index.php?chirpy_cache=1'));
+    const noToken=await send(admin,{kind:'all',operation:'clear',token:'missing-session'});
+    check('尚未创建令牌时拒绝管理员变更',noToken.status()===403);
+    const res=await admin.goto(url);
+    assert.equal(res.status(),200);
+    assert.doesNotMatch(await admin.content(),/Fatal error|Warning:|Notice:|Deprecated:/);
+    check('仅本次会话显示两类状态',res.headers()['cache-control'].includes('no-store') &&
+      await admin.locator('#cache section').count()===2);
+    const token=await admin.locator('input[name=token]').first().inputValue();
+    const post=async(operation,kind,code=303,fields={})=>{
+      const response=await send(admin,{token,kind,operation,...fields});
+      assert.equal(response.status(),code,operation+' / '+kind);
+    };
+    await post('warm','tags'); await post('warm','related');
+    const cacheDir=app+'/content/cache/';
+    const dir=cacheDir+fs.readdirSync(cacheDir).find(n=>n.startsWith('chirpy12-'))+'/';
+    const count=kind=>fs.readdirSync(dir).filter(n=>n.startsWith(kind+'-')&&n.endsWith('.php')).length;
+    check('标签和推荐可独立预热',count('tags')===1 && count('related')>=1);
+    const tags=fs.readFileSync(dir+'tags-0.php');
+    const other=await browser.newPage();
+    await login(other,0);
+    await other.request.get(url);
+    check('其他会话的有效令牌不能复用',(await send(other,{kind:'all',operation:'clear',token})).status()===403);
+    await other.close();
+    await post('clear','all',403,{token:''});
+    await post('clear','all',403,{token:'invalid'});
+    await post('warm','unknown',400);
+    await post('clear','unknown',400);
+    await admin.goto(url+'&operation=clear&kind=all');
+    check('令牌缺失、错误、越界操作和 GET 均未清理',tags.equals(fs.readFileSync(dir+'tags-0.php')));
+    const html=async (path,page=guest)=>{
+      const response=await page.request.get(origin+'/'+path);
+      assert.equal(response.status(),200,path);
+      const text=await response.text();
+      assert.doesNotMatch(text,/Fatal error|Warning:|Deprecated:|Notice:|绝密正文|保密内容/);
+      return text;
+    };
+    check('仅统计非密码公开文章',/技术 C\+\+ &amp; C#<span class="text-muted">3</.test(await html('?chirpy=tags')));
+    const json=JSON.parse(await html('?keyword='+encodeURIComponent('搜索演示 四')+'&chirpy_results=1')).data;
+    check('密码搜索结果保留标题且隐藏标签',json.some(row=>row.title==='搜索演示 四'&&!row.tags));
+    await post('clear','related');
+    await html('?post=305');
+    await html('?post=302',admin);
+    await html('?post=302&preview=1');
+    await html('?post=800');
+    for (const id of [307,308,309]) await html('?post='+id,admin);
+    check('密码、登录、预览和独立页面不写正文或新推荐',count('markdown')===0 && count('related')===0);
+    check('连续两次请求均执行后续正文插件一次',await html('sample-filter')==='1' && await html('sample-filter')==='1');
+    const article=await html('?post=302');
+    const related=text=>text.match(/id="related-posts"[\s\S]*?<\/aside>/)?.[0]||'';
+    check('公开正文不落盘且推荐排除密码文章',count('markdown')===0 && count('related')===1 &&
+      related(article).includes('搜索演示 三') && !related(article).includes('搜索演示 四'));
+    seed('protect');
+    const afterPassword=await html('?post=302');
+    check('已缓存推荐在改密后复核权限',!related(afterPassword).includes('搜索演示 三'));
+    seed('unpublish');
+    const afterReview=await html('?post=302');
+    check('已缓存推荐在撤审后复核权限',related(article).includes('搜索演示 二') && !related(afterReview).includes('搜索演示 二'));
+    seed('restore-public');
+    const bodies=fs.readdirSync(dir).filter(n=>n.endsWith('.php')).map(n=>fs.readFileSync(dir+n,'utf8')).join('');
+    check('数据文件无明文正文、插件输出、令牌或密码',!/(绝密正文|保密内容|正文独有词|filtered-once|test-fixture)/.test(bodies) && !bodies.includes(token));
+    await admin.goto(url);
+    check('面板显示有效数量和到期时间',/最早到期 \d\d-\d\d/.test(await admin.innerText('body')));
+    for(const [width,colorScheme] of [[1440,'light'],[320,'dark']]) {
+      await admin.emulateMedia({colorScheme});
+      await admin.setViewportSize({width,height:800});
+      await admin.locator('button').first().focus();
+      check('面板键盘与横向边界 '+width+' '+colorScheme,await admin.evaluate(()=>
+        document.documentElement.scrollWidth<=innerWidth && document.activeElement.matches('button') &&
+        getComputedStyle(document.querySelector('section')).borderRadius!=='0px'));
+      await admin.screenshot({path:'.work/audit/cache-'+width+'.png',fullPage:true});
+    }
+    await post('clear','related');
+    check('按类清除保留其他数据',!count('related') && count('tags') && !count('years') && !count('markdown'));
+    await post('expired','all');
+    await admin.goto(url);
+    await admin.locator('details summary').click();
+    await Promise.all([admin.waitForNavigation(),admin.getByRole('button',{name:'确认清空'}).click()]);
+    check('实际表单提交后重定向显示清理结果',admin.url()===url && /清理了 \d+ 份数据/.test(await admin.locator('[role=status]').innerText()));
+    check('管理员清空后两类数据均移除',['tags','years','related','markdown'].every(k=>!count(k)));
+    seed('disable-panel');
+    await locked(admin,'关闭开关后管理员');
+    assert.deepEqual(errors,[]);
+    fs.writeFileSync('.work/audit/cache-panel.json',JSON.stringify(checks));
+  } finally { await browser.close(); }
+}

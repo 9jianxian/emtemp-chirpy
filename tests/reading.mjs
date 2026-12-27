@@ -215,7 +215,20 @@ async function checkControls(open,host,screenshot) {
   await page.waitForFunction(y=>Math.abs(scrollY-y)<8,y);
   await page.goto(host+enabled+'#custom-heading');
   await page.waitForFunction(()=>Math.abs(document.getElementById('custom-heading').getBoundingClientRect().top)<130);
+  await page.evaluate(()=>{
+    localStorage.setItem('chirpy:reading:/blog/:17','old');
+    localStorage.setItem('chirpy:reading:/other/:2','keep');
+    localStorage.setItem('chirpy:reading:/blog/:pref','keep');
+  });
+  await page.locator('.ch-clear-reading').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('.ch-clear-reading').textContent(),'本站阅读记录已清除');
+  assert.equal(new URL(page.url()).hash,'#custom-heading');
+  await page.evaluate(()=>window.scrollTo(0,1000));
   await page.goto(host+path+'&toc=off');
+  assert.deepEqual(await page.evaluate(()=>['/blog/:2','/blog/:17','/other/:2','/blog/:pref'].map(
+    k=>localStorage.getItem('chirpy:reading:'+k))),[null,null,'keep','keep']);
+  assert.equal(await page.locator('.ch-clear-reading').count(),0);
   assert.equal(await page.locator('#toc,#toc-popup,#ch-progress').count(),0);
   await page.goto(host+enabled);
   for(const width of [320,360,375,390,414,430,768,820,991,992,1024,1199,1200,1366,1440,1920,2560]) {

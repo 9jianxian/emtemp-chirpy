@@ -7,11 +7,8 @@ function ch_timeline($mode, $logid)
 {
     $db = Database::getInstance();
     $sql = ' FROM ' . DB_PREFIX . "blog WHERE type='blog' AND hide='n' AND checked='y' AND date<=" . time();
-    $pick = static function ($field, $where = '') use ($db, $sql) {
-        $row = $db->once_fetch_array("SELECT $field AS n" . $sql . $where);
-        return $row['n'] ?? null;
-    };
-    $latest = $pick('MAX(date)');
+    $row = $db->once_fetch_array('SELECT MAX(date) AS n' . $sql);
+    $latest = $row['n'] ?? null;
     if ($latest === null) return null;
     $latestYear = (int)date('Y', (int)$latest);
     $year = (int)Input::getIntVar('ch_year');
@@ -19,12 +16,17 @@ function ch_timeline($mode, $logid)
     $start = mktime(0, 0, 0, 1, 1, $year);
     $end = mktime(0, 0, 0, 1, 1, $year + 1);
     $condition = " AND date>=$start AND date<$end";
-    $count = (int)$pick('COUNT(*)', $condition);
+    // One pass for the count and both nonempty neighbours. Keep local year
+    // boundaries in PHP so MySQL's session timezone cannot shift an article.
+    $stats = $db->once_fetch_array("SELECT SUM(date>=$start AND date<$end) AS n,
+        MAX(CASE WHEN date<$start THEN date END) AS older,
+        MIN(CASE WHEN date>=$end THEN date END) AS newer" . $sql);
+    $count = (int)($stats['n'] ?? 0);
     $pages = $mode === 'batch' ? max(1, (int)ceil($count / 100)) : 1;
     $part = min($pages, max(1, (int)Input::getIntVar('ch_part')));
     $limit = $mode === 'batch' ? ' LIMIT ' . (($part - 1) * 100) . ',100' : '';
-    $before = $pick('MAX(date)', " AND date<$start");
-    $after = $year === $latestYear ? null : $pick('MIN(date)', " AND date>=$end");
+    $before = $stats['older'] ?? null;
+    $after = $stats['newer'] ?? null;
     $root = $logid && !Input::getStrVar('chirpy') ? Url::log($logid) : BLOG_URL . '?chirpy=archives';
     $base = $root . (strpos($root, '?') === false ? '?' : '&') . 'ch_year=';
     $links = [];

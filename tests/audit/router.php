@@ -13,6 +13,7 @@ if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_
         preg_match('/^Version: ([\d.]+)/m',file_get_contents(dirname($source).'/header.php'),$version);
         $metrics['template']=$version[1];
         $metrics['parts']=$GLOBALS['auditParts'];
+        $metrics['cache']=is_callable(['ChirpyCatalog','events']) ? ChirpyCatalog::events() : [];
         $metrics['batches']=$GLOBALS['auditBatches'] ?? 0;
         $metrics['plans']=$GLOBALS['auditPlans'];
         $metrics['pid']=getmypid();
@@ -24,6 +25,44 @@ if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_
     });
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (getenv('AUDIT_SCALE')==='1' && $path==='/prime-options' && $_SERVER['REQUEST_METHOD']==='POST') {
+    $GLOBALS['auditSql'] = [0,0,0];
+    $GLOBALS['auditParts'] = $GLOBALS['auditPlans'] = [];
+    require getcwd().'/init.php';
+    $options=Cache::getInstance()->readCache('options');
+    if (!empty($options['active_plugins']) && !class_exists('ChirpyCatalog',false)) echo 'options-ready';
+    exit;
+}
+// Only in the private panel test. Exercise the native auth/session APIs with
+// three disposable identities, without serving any unrelated admin controllers.
+if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
+    if ($path==='/sample-user' && $_SERVER['REQUEST_METHOD']==='POST'
+        && hash_equals(getenv('AUDIT_EDIT_KEY'),$_SERVER['HTTP_X_AUDIT_KEY'] ?? '')) {
+        require getcwd().'/init.php';
+        $user=['fixture','sampleeditor','samplewriter'][Input::postIntVar('sample')] ?? '';
+        if (!$user || DB_NAME!=='chirpy_test' || DB_PREFIX!=='audit_') exit;
+        LoginAuth::setAuthCookie($user);
+        http_response_code(204);
+        exit;
+    }
+    if ($path==='/admin/index.php') {
+        $_SERVER['SCRIPT_FILENAME']=getcwd().'/admin/index.php';
+        require getcwd().'/init.php';
+        header('X-Fixture-Role: '.ROLE);
+        if (Input::getIntVar('chirpy_cache')===1) { http_response_code(403); exit; }
+        doAction('adm_menu_data');
+        exit;
+    }
+    if ($path==='/sample-filter') {
+        require getcwd().'/init.php';
+        $sample=(new Log_Model())->getOneLogForHome(302);
+        function sample_filter($article,&$output) { $output['log_content'].='|filtered-once'; }
+        addAction('article_content_echo','sample_filter');
+        doMultiAction('article_content_echo',$sample,$sample);
+        echo substr_count($sample['log_content'],'|filtered-once');
+        exit;
+    }
+}
 // Exercise real hooks without exposing an admin session or accepting article text.
 if ($path === '/test-edit' && $_SERVER['REQUEST_METHOD'] === 'POST' && getenv('AUDIT_EDIT_KEY')
     && hash_equals(getenv('AUDIT_EDIT_KEY'), $_SERVER['HTTP_X_AUDIT_KEY'] ?? '')) {

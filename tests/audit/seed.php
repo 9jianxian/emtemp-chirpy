@@ -11,6 +11,10 @@ if (preg_match('/^scale-(100|1000|10000|50000|100000)$/D', $argv[1], $matches)) 
     require __DIR__.'/scale.php';
     exit;
 }
+if (preg_match('/^write-([1-4])$/D',$argv[1],$part)) {
+    $db->query("UPDATE audit_blog SET content='混合负载版本 {$part[1]}' WHERE gid=90000");
+    exit;
+}
 if ($argv[1] === 'longforms') {
     // Extra probes after completing all measurements on the exact 100k corpus.
     $db->query("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog','ch_image_size','s:1:\"1\";')");
@@ -30,6 +34,13 @@ if ($argv[1] === 'longforms') {
         $stmt->execute();
     }
     $db->commit();
+    exit;
+}
+if (in_array($argv[1],['protect','unpublish','disable-panel','restore-public'],true)) {
+    if ($argv[1]==='protect') $db->query("UPDATE audit_blog SET password='test-fixture' WHERE gid=304");
+    if ($argv[1]==='unpublish') $db->query("UPDATE audit_blog SET checked='n' WHERE gid=303");
+    if ($argv[1]==='restore-public') $db->query("UPDATE audit_blog SET checked='y', password='' WHERE gid IN (303,304)");
+    if ($argv[1]==='disable-panel') $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"0\";' WHERE name='ch_cache_panel'");
     exit;
 }
 if ($argv[1] === 'untune') {
@@ -182,6 +193,16 @@ A --> B
         (301,'chirpy_toc','4'),(301,'chirpy_cover_caption','测试图注'),
         (301,'chirpy_cover_dark','/content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-192x192.png'),
         (301,'chirpy_cover_focus','35% 70%')");
+}
+if (!empty($site['cacheOnly'])) {
+    $db->query("INSERT INTO audit_user (uid,username,nickname,role,create_time,update_time) VALUES
+        (2,'sampleeditor','编辑','editor',1,1),(3,'samplewriter','作者','writer',1,1)");
+    $stmt=$db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
+    foreach (['ch_cache_panel','ch_private_tags'] as $name) {
+        $setting=serialize('1');
+        $stmt->bind_param('ss',$name,$setting);
+        $stmt->execute();
+    }
 }
 if (!empty($site['commentsOnly'])) {
     $options = array_replace($options, [

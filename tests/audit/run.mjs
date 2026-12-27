@@ -81,14 +81,15 @@ const dbPort=await port();
 const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
 const widgetsOnly=process.argv.includes('--widgets-only');
 const commentsOnly=process.argv.includes('--comments-only');
-const browsingOnly=process.argv.includes('--browsing-only');
+const cacheOnly=process.argv.includes('--cache-only');
+const browsingOnly=cacheOnly||process.argv.includes('--browsing-only');
 const scale=process.argv.includes('--scale');
 const baseline=scale && process.argv.includes('--baseline');
 const stress=scale && process.argv.includes('--stress');
 if (baseline) {
   // Only execute the locally verified historical installer in the isolated app.
-  const zip=fs.readFileSync('.work/stable-1.10.0.zip');
-  assert.equal(createHash('sha256').update(zip).digest('hex'),'042699f597bc14674914f0ba6584613a46d50a5c898ab9c4bf4960a0ba61a1fa');
+  const zip=fs.readFileSync('.work/stable-1.11.0.zip');
+  assert.equal(createHash('sha256').update(zip).digest('hex'),'99ab49ff3405cf9aa249cada5a85252dbe76b69c36aacd187a09f00326e43fae');
   extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),tmp+'/previous');
   extract(zip,tmp+'/previous/content/templates');
 }
@@ -99,7 +100,7 @@ if (widgetsOnly) {
   fs.copyFileSync(path.join(source,'../sidebar_plugin.php'),plugin+'/reader.php');
 }
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
-  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly,scale})
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly,cacheOnly,scale})
 });
 const init=tmp+'/init.sql';
 const server=process.env.CHIRPY_MYSQLD||'mysqld';
@@ -136,6 +137,7 @@ try {
     const php=start('php',[...(scale?['-d','memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
         AUDIT_SCALE:scale?'1':'0',
+        AUDIT_CACHE:cacheOnly?'1':'0',
         AUDIT_COMMENTS:commentsOnly?'1':'0',AUDIT_EDIT_KEY:editKey},name);
     await waitFor(php,n);
     console.log(name,urls[name]);
@@ -143,7 +145,7 @@ try {
   fs.mkdirSync(result,{recursive:true});
   if (scale) {
     const workers=[urls.emlog];
-    if (stress) for (let i=1;i<8;i++) {
+    if (stress) for (let i=1;i<32;i++) {
       const n=await port();
       const child=start('php',['-d','memory_limit=512M','-S',host+':'+n,source+'/router.php'],app,
         {...process.env,AUDIT_SCALE:'1',AUDIT_WORKER:String(i),AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ},'worker-'+i);
@@ -151,6 +153,9 @@ try {
       workers.push('http://'+host+':'+n);
     }
     await scaleTest({urls,version,tmp,seed,core,stress,workers});
+  } else if (cacheOnly) {
+    const {verifyPanel}=await import('./panel.mjs');
+    await verifyPanel(urls.emlog,editKey,seed,app);
   } else if (browsingOnly) {
     await verifyBrowsing(urls.emlog,editKey,seed);
   } else if (commentsOnly) {

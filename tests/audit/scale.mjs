@@ -16,7 +16,8 @@ export function instrument(cwd) {
     '$start = hrtime(true);',query,
     "$elapsed = hrtime(true) - $start; $GLOBALS['auditSql'][1] += $elapsed;",
     "$part = 'other';",
-    "foreach (['rank'=>'FIND_IN_SET(', 'cards'=>'ORDER BY FIELD(gid,', 'publication'=>'MIN(date) AS publication', 'links'=>'SELECT gid,tags FROM', 'tags'=>'SELECT tid,tagname,gid FROM', 'timeline'=>'SELECT gid,title,date FROM', 'year'=>' AS n FROM', 'search'=>' LIKE '] as $key=>$fragment) if (stripos($sql,$fragment)!==false) { $part=$key; break; }",
+    "if (preg_match('/SELECT gid, title FROM .+blog.+type.+page/i',$sql)) $part='pageOptions';",
+    "foreach (['rank'=>'FIND_IN_SET(', 'cards'=>'ORDER BY FIELD(gid,', 'publication'=>'MIN(date) AS publication', 'links'=>'SELECT gid,tags FROM', 'tags'=>'SELECT tid,tagname,gid FROM', 'timeline'=>'SELECT gid,title,date FROM', 'year'=>' AS n', 'search'=>' LIKE '] as $key=>$fragment) if (stripos($sql,$fragment)!==false) { $part=$key; break; }",
     "$GLOBALS['auditParts'][$part] = ($GLOBALS['auditParts'][$part] ?? 0) + $elapsed/1e6;",
     "if (strpos($sql,'SELECT filepath,width,height FROM')===0) $GLOBALS['auditBatches'] = ($GLOBALS['auditBatches'] ?? 0)+1;",
     "if ($part !== 'other' && isset($_SERVER['HTTP_X_AUDIT_PLAN']) && stripos(ltrim($sql),'SELECT')===0) {",
@@ -33,16 +34,23 @@ const median=arr=>arr.slice().sort((a,b)=>a-b)[arr.length>>1];
 const fields=['queries','rows','sqlMs','ms','peak','bytes'];
 async function pressure(workers,run,results,tuned) {
   const mix=['home','post','tags','search'];
-  for (const concurrency of [1,4,8]) {
+  for (const concurrency of [1,4,8,16,32]) {
     const rows=[];
     const started=performance.now();
     await Promise.all(workers.slice(0,concurrency).map(async (_,worker)=>{
       // Each lane owns a process and its metric file throughout the run.
       for(let i=0;i<128/concurrency;i++) {
-        const route=mix[(i+worker)%mix.length];
-        const sample=await run(route,{worker,tuned});
-        if (tuned) assert(!sample.parts.links && !sample.parts.rank);
-        rows.push({route,...sample});
+        const j=i*concurrency+worker;
+        const route=mix[(Math.floor(j/4)+j)%mix.length];
+        const variant=Math.floor(j/4);
+        const article=route==='post' && variant%2 ? 1002+((variant*7919)%88000) : 0;
+        const term=route==='search'?['',' 1',' 2',' 10'][variant%4]:'';
+        const sample=await run(route,{worker,tuned,article,term});
+        if (tuned) {
+          assert(!sample.parts.links);
+          if(!article && route==='post') assert(!sample.parts.rank && sample.cache.related==='hit');
+        }
+        rows.push({route,article,term,...sample});
       }
     }));
     const seconds=(performance.now()-started)/1000;
@@ -66,11 +74,12 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
   const names=Object.keys(urls);
   const references=new Map();
   for(const origin of Object.values(urls)) assert.equal(new URL(origin).hostname,'127.0.0.1');
-  async function request(which,posts,route,upgraded=false,{worker=0,tuned=false,plan=false,probe=0}={}) {
+  async function request(which,posts,route,upgraded=false,{worker=0,tuned=false,plan=false,probe=0,article=0,term='',stamp=0}={}) {
     const marker=tmp+'/'+which+'/timing'+worker+'.json';
     if(fs.existsSync(marker)) fs.unlinkSync(marker);
     const start=performance.now();
-    const response=await fetch((worker?workers[worker]:urls[which])+'/'+(probe?'?post='+probe:routes[route]),
+    const query=probe||article?'?post='+(probe||article):term?'?keyword='+encodeURIComponent('长文样本'+term)+'&chirpy_results=1':routes[route];
+    const response=await fetch((worker?workers[worker]:urls[which])+'/'+query,
       {redirect:'error',headers:plan?{'X-Audit-Plan':'1'}:{}});
     assert.equal(response.status,200,which+' '+route);
     const text=await response.text();
@@ -78,7 +87,7 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
     assert.doesNotMatch(text,/Fatal error|Warning:|Notice:|Deprecated:/);
     for(let i=0;i<50 && !fs.existsSync(marker);i++) await delay(10);
     const timing=JSON.parse(fs.readFileSync(marker,'utf8'));
-    assert.equal(timing.template,which==='previous'&&!upgraded?'1.10.0':version);
+    assert.equal(timing.template,which==='previous'&&!upgraded?'1.11.0':version);
     assert(timing.queries>0 && timing.rows>0 && timing.sqlMs>0 && timing.peak>0);
     const main=route==='search'?JSON.parse(text).data:text.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
     assert(main,which+' '+route+' '+text.slice(0,110));
@@ -89,7 +98,10 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
       if(probe===201003) assert.equal(main.match(/width="800" height="600"/g)?.length,450);
       if(probe===201002) assert.equal(main.match(/const num = 42/g)?.length,300);
       assert.equal(timing.batches,probe===201003?3:0);
-    } else if (route==='post') assert.match(main,/长文样本 1001/);
+    } else if (route==='post') {
+      assert(main.includes('长文样本 '+(article||1001)));
+      if(stamp) assert(main.includes('混合负载版本 '+stamp));
+    }
     if (route==='tags') {
       const counts=[...main.matchAll(/主题\d+<span class="text-muted">(\d+)<\/span>/g)];
       assert.equal(counts.length,populations[posts].tags);
@@ -97,13 +109,13 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
     }
     if (route==='search') assert(main.length===20 && main.every(p=>{
       const i=Number(p.title.split(' ').at(-1))-1001;
-      return (p.tags?p.tags.split(', ').length:0)===({1:0,2:1,3:12}[i%10]??4);
+      return p.title.includes('长文样本'+term) && (p.tags?p.tags.split(', ').length:0)===({1:0,2:1,3:12}[i%10]??4);
     }));
     const data=route==='search'?JSON.stringify(main):main.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
     const visible=data.replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
     const related=route==='post'?text.match(/id="related-posts"[\s\S]*?<\/aside>/)?.[0]||'':'';
     const signature=createHash('sha256').update(visible+related.replace(/<[^>]*>/g,'').replace(/\s+/g,' ')).digest('hex');
-    const key=posts+'-'+route+(tuned&&route==='archives'?'-batch':'')+probe;
+    const key=JSON.stringify([posts,route,tuned&&route==='archives',probe,article,term,stamp]);
     if (!references.has(key)) references.set(key,signature);
     assert.equal(signature,references.get(key),'Visible text changed: '+key);
     if (plan) plans[route]=timing.plans;
@@ -139,6 +151,8 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
       for(let i=0;i<7;i++) {
         const row=await measure(route);
         assert(!row.parts.links && !row.parts.rank);
+        if(route==='archives') assert(row.parts.year && row.parts.timeline);
+        if(route==='post') assert(row.cache.related==='hit');
         records.push({version:version+' 加速',posts,route,i,...row});
       }
       const rows=records.slice(-7);
@@ -161,11 +175,11 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
       for (let i=-1;i<7;i++) {
         for (const name of (i%2?[...names].reverse():names)) {
           const sample=await request(name,posts,route);
-          if (i>=0) records.push({version:name==='previous'?'1.10.0':version,posts,route,i,...sample});
+          if (i>=0) records.push({version:name==='previous'?'1.11.0':version,posts,route,i,...sample});
         }
       }
       for(const name of names) {
-        const build=name==='previous'?'1.10.0':version;
+        const build=name==='previous'?'1.11.0':version;
         const rows=records.filter(r=>r.posts===posts&&r.version===build&&r.route===route);
         assert.equal(rows.length,7);
         const stats=Object.fromEntries(fields.map(k=>[k,+median(rows.map(r=>r[k])).toFixed(3)]));
@@ -204,13 +218,35 @@ export async function scaleTest({urls,version,tmp,seed,core,stress,workers}) {
     for (const route of Object.keys(routes)) await run(route,{plan:true});
     await pressure(workers,run,load,false);
     configure('tune');
-    // Fan out a cold miss to all workers and verify that exactly one rebuilds.
-    const burst=await Promise.all(workers.map((_,worker)=>run('home',{worker,tuned:true})));
+    // Changing the plugin set invalidates EMLOG's own options file. Initialize
+    // only that core file before concurrent reads. The theme remains cold.
+    const ready=await fetch(urls.emlog+'/prime-options',{method:'POST',redirect:'error'});
+    assert.equal(await ready.text(),'options-ready');
+    // Fan out a cold miss and verify that exactly one worker rebuilds.
+    const burst=await Promise.all(workers.slice(0,8).map((_,worker)=>run('home',{worker,tuned:true})));
     assert.equal(burst.filter(r=>r.parts.links).length,1);
+    assert.equal(burst.filter(r=>r.cache.tags==='build').length,1);
+    assert.equal(burst.filter(r=>r.cache.tags==='hit').length,7);
     cold.push(...burst);
     await measureHot(max);
     await pressure(workers,run,load,true);
     browser.push(await archiveMetrics(urls.emlog,max,true));
+    const sustained=[],start=performance.now();
+    let writes=0;
+    do {
+      const readers=workers.slice(0,7).map((_,worker)=>{
+        const route=['home','tags','post','search','archives','post','search'][worker];
+        return run(route,{worker,tuned:true,term:worker===6?' 2':''}).then(sample=>({route,...sample}));
+      });
+      if(writes<4 && performance.now()-start>=writes*7000) seed('write-'+(++writes));
+      const read=run('post',{worker:7,tuned:true,article:90000,stamp:writes});
+      sustained.push(...await Promise.all(readers),{route:'edited',stamp:writes,...await read});
+    } while(performance.now()-start<30000 || writes<4);
+    const seconds=(performance.now()-start)/1000;
+    const sorted=sustained.map(r=>r.latency).sort((a,b)=>a-b);
+    payload.sustained={seconds,writes,count:sustained.length,rps:sustained.length/seconds,
+      p95:sorted[Math.ceil(sorted.length*.95)-1],rows:sustained};
+    console.log('Sustained',sustained.length,seconds,writes);
     payload.longforms=await longforms();
   }
   fs.writeFileSync(name+'.json',JSON.stringify(payload,null,2)+'\n');
