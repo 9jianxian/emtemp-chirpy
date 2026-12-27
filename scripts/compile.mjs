@@ -7,7 +7,7 @@ const guard = "<?php if (!defined('EMLOG_ROOT')) { exit('error!'); } ?>\n";
 const normalize = s => s.replaceAll('include_cached ', 'include ').replaceAll('.[tab_name]', '[tab_name]');
 const strip = s => s.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^---\n---\n/, '');
 
-export function compile(src, out, version) {
+export function compile(src, out, theme) {
   const read = file => {
     const s = fs.readFileSync(src + '/' + file,'utf8').replaceAll('\r\n','\n');
     if (s.includes('<?')) throw Error('Unexpected PHP in ' + file);
@@ -58,7 +58,7 @@ export function compile(src, out, version) {
     return "<?= date('Y/m/d', " + value + ") ?>";
   });
   engine.registerFilter('number_of_words', value => value === '阅读' ? 2 : 180);
-  const context = {site, theme:version, jekyll:{environment:'production'}, type:'basic', lang:site.lang,
+  const context = {site, theme, jekyll:{environment:'production'}, type:'basic', lang:site.lang,
     post:item, tab:{...link('tab'),icon:"<?= ch_e($tab['icon']) ?>"}, tag:link('tag'), category:link('category')};
   const render = (text, vars = {}) => engine.parseAndRenderSync(normalize(text), {...context,...vars});
   for (const name of ['origin-type','lang','favicons','jsdelivr-combine','search-results','datetime',
@@ -90,7 +90,7 @@ export function compile(src, out, version) {
   write('metadata-hook', `<link rel="alternate" type="application/rss+xml" href="${blog}rss.php">
     <?php if ($pwa): ?><link rel="manifest" href="${blog}?chirpy_pwa=manifest">
     <script defer data-ch-pwa="<?= ch_e($pwa) ?>" data-scope="${blog}" src="${path}assets/js/pwa.js"<?php if (ch_option('pwa_ios')==='1'): ?> data-ios<?php endif; ?><?php if (ch_option('pwa_follow')==='1'): ?> data-follow<?php endif; ?>></script><?php endif; ?>
-    <?php doAction('index_head'); ?>`);
+    <?php ch_index_head(); ?>`);
   let head = once(include('head'), /{%[- ]+capture seo_tags[\s\S]*?{{ seo_tags }}/, `<meta name="description" content="<?= ch_e($metaDescription) ?>">
     <meta name="keywords" content="<?= ch_e($keywords) ?>">
     <meta property="og:title" content="<?= ch_e($title) ?>">
@@ -119,7 +119,7 @@ export function compile(src, out, version) {
   write('js-selector',once(js,'<?php if ($math): ?>','<?php if ($math && !$lazyMath): ?>'));
   let side = once(include('sidebar'), /{% capture tab_name %}[\s\S]*?{% endcapture %}/,'');
   side = once(side,'<ul class="nav">','<?php if ($navigation): require View::getView("menu"); else: ?><ul class="nav">');
-  side = once(side,'</nav>','<?php endif; ?></nav>');
+  side = once(side,'</nav>','<?php endif; ch_index_navi_ext(); ?></nav>');
   side = once(side,`{% if page.layout == 'home' %}{{ " active" }}{% endif %}`,
     `{% if page.layout == 'home' %}<?php if ($section === ''): ?> active<?php endif; ?>{% endif %}`);
   side = once(side,'<span class="icon-border"></span>','<?php if ($contacts): ?><span class="icon-border"></span><?php endif; ?>');
@@ -131,13 +131,14 @@ export function compile(src, out, version) {
     'for entry in contacts':'$contacts as $entry'});
   context.entry = {url:"<?= ch_e($entry['url']) ?>",type:"<?= ch_e($entry['type']) ?>",icon:"<?= ch_e($entry['icon']) ?>"};
   write('sidebar',side);
-  const footer = include('footer').replace('https://jekyllrb.com','https://www.emlog.net/').replace('>Jekyll<','>EMLOG<');
+  const platform = once(include('footer'),'https://jekyllrb.com','https://www.emlog.net/');
+  const footer = once(once(platform,'>Jekyll<','>EMLOG<'),
+    'https://github.com/cotes2020/jekyll-theme-chirpy','https://github.com/9jianxian/emtemp-chirpy');
   const license = '<?php if ($ccBy): ?>';
   const legacyFooter = bind(footer,{'if site.data.locales[include.lang].copyright.brief':'$ccBy'});
   const credited = once(legacyFooter,license,
     '<?php if ($noticeFooter !== ""): ?><span><?= ch_e($noticeFooter) ?></span><?php elseif ($ccBy): ?>');
-  write('footer', once(credited,'</footer>',"<?php require View::getView('footer'); ?>\n</footer>") +
-    "\n<?php if ($pwa) require View::getView('install_prompt'); ?>");
+  write('footer', once(credited,'</footer>',"<?php require View::getView('site_notes'); ?>\n</footer>"));
   for (const [name, list, variable] of [
     ['update-list','update_list','$recent'],['trending-tags','trending_tags','$trending'],['related-posts','relate_posts','$related']
   ]) {
@@ -157,14 +158,14 @@ export function compile(src, out, version) {
   const noResults = loader.match(/{% capture not_found %}([\s\S]*?){% endcapture %}/)[1];
   write('search-loader', `<template id="em-search-card">${template}</template>
     <template id="em-search-empty">${noResults}</template>
-    <?php doAction('index_footer'); ?>`);
+    <?php require View::getView('footer'); ?>`);
   const writeView = (name, html) => {
     const clean = html.replaceAll(/<!--[\s\S]*?-->/g, '').replaceAll(/\n[ \t]*\n/g,'\n');
     if (/{[{%]|undefined|\[object Object\]|href=""|src=""/.test(clean)) throw Error('Unresolved output: ' + name);
     fs.writeFileSync(out + '/views/' + name + '.php',guard + clean);
   };
   const config = { tabs, contact:site.data.contact, labels:locale.tabs, notFound:front(read('assets/404.html')).title,
-    assetsCommit:version.assets };
+    assetsCommit:theme.assets };
   fs.writeFileSync(out + '/views/config.json',JSON.stringify(config));
   writeView('missing', render(strip(read('assets/404.html'))));
   const article = front(layout('post'));

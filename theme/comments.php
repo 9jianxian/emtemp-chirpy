@@ -1,7 +1,7 @@
 <?php
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 if (!$isArticle) return;
-if ($kind === 'post') doAction('log_related', $logData);
+$contentHook();
 
 $list = $data['comments'] ?? [];
 $open = ($data['allow_remark'] ?? 'n') === 'y' && Option::get('iscomment') !== 'n';

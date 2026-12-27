@@ -6,7 +6,6 @@
   if (scope.origin !== location.origin || !scope.pathname.endsWith('/') || scope.search || scope.hash ||
       !location.pathname.startsWith(scope.pathname)) return;
 
-  const install = document.getElementById('ch-install');
   if (script.hasAttribute('data-follow')) {
     const root=document.documentElement;
     const tags=document.querySelectorAll('meta[name="theme-color"]');
@@ -21,37 +20,20 @@
     }
   }
   const standalone=matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (install && standalone) {
-    install.hidden=install.querySelector('a').hidden=false;
-    install.querySelector('button').hidden=true;
-  } else if (install) {
-    if (script.hasAttribute('data-ios') && (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))) {
-      install.hidden=install.querySelector('span').hidden=false;
-      install.querySelector('button').hidden=true;
+  const iosHint=script.hasAttribute('data-ios') && (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1));
+  if (standalone || iosHint) {
+    const note=document.createElement('div');
+    note.className='small mb-3';
+    if (standalone) {
+      const home=document.createElement('a');
+      home.href=scope.href;
+      home.textContent='返回首页';
+      note.append(home);
+    } else {
+      note.textContent='在 Safari 的共享菜单中选择「添加到主屏幕」。';
     }
-    let prompt;
-    window.addEventListener('beforeinstallprompt', event => {
-      event.preventDefault();
-      prompt = event;
-      install.querySelector('span').hidden=true;
-      install.querySelector('button').hidden=false;
-      install.hidden = false;
-    });
-    install.querySelector('button').addEventListener('click', async () => {
-      if (!prompt) return;
-      const request = prompt;
-      prompt = null;
-      install.hidden = true;
-      try {
-        await request.prompt();
-        await request.userChoice;
-      } catch { /* The browser may withdraw the prompt. */ }
-    });
-    window.addEventListener('appinstalled', () => {
-      prompt = null;
-      install.hidden = true;
-    });
+    document.querySelector('#tail-wrapper > footer')?.after(note);
   }
 
   if (script.dataset.chPwa !== 'offline' || !('serviceWorker' in navigator)) return;

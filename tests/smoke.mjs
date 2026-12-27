@@ -14,8 +14,10 @@ for (const [role,login] of [['visitor',0],['writer',1],['editor',1],['admin',0]]
     root,role,String(login)]);
 }
 const footerPage=page('pwa=1&footerPlan=1');
-assert.match(footerPage,/<footer\b[\s\S]*?class="ch-site-notes"[\s\S]*?桂公网安备[\s\S]*?<\/footer>\s*<div id="ch-install"[\s\S]*?hook-index_footer/);
-for (const marker of ['class="ch-site-notes"','id="ch-install"','hook-index_footer'])
+assert.match(footerPage,/<footer\b[\s\S]*?class="ch-site-notes"[\s\S]*?桂公网安备[\s\S]*?<\/footer>\s*<\/div>[\s\S]*?hook-index_footer/);
+const customInstall=/id="ch-install"|安装此站点为应用/;
+assert.doesNotMatch(footerPage,customInstall);
+for (const marker of ['class="ch-site-notes"','hook-index_footer'])
   assert.equal(footerPage.split(marker).length,2,marker);
 assert.doesNotMatch(page(''),/ch-site-notes/);
 const hosted='delivery&hosted=https://static.example.org/b/';
@@ -50,7 +52,7 @@ for (const route of ['','post=2','post=9','chirpy=tags',...indexes]) {
   const html=page(signed+'&'+route);
   assert.match(html,/href="\/blog\/\?chirpy_pwa=manifest"/,route);
   assert.match(html,/data-ch-pwa="offline"/,route);
-  assert.match(html,/id="ch-install"/,route);
+  assert.doesNotMatch(html,customInstall,route);
   assert.doesNotMatch(html,/data-host=|data-libs=|theme-cdn\.min\.js/,route);
 }
 for (const route of ['post=2','post=9',...indexes]) {
@@ -64,6 +66,7 @@ const install=page('pwa=1');
 assert.match(install,/href="\/blog\/\?chirpy_pwa=manifest"/);
 assert.doesNotMatch(install,/id="notification"/);
 const offline=page(hosted+'&pwa=offline');
+for (const html of [install,signedInstall,offline,page('pwa=1&pwa_ios=1')]) assert.doesNotMatch(html,customInstall);
 assert.match(offline,/data-ch-pwa="offline" data-scope="\/blog\/" src="\/blog\/content\/templates\/chirpy-emlog\/assets\/js\/pwa.js\?v=/);
 assert.match(offline,/id="notification"/);
 assert.doesNotMatch(offline.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,''),/href="https:\/\/static\.example\.org\/b\/.*manifest/);
@@ -136,10 +139,22 @@ for (const [query,checks] of [
   ['chirpy=archives',['id="archives"','2025','2026']],['chirpy=tags',['id="tags"','?tag=Markdown']],
   ['uc=archives',['id="archives"']],['uc=categories',['card categories']],
   ['sort=1',['id="page-category"']],['tag=Test',['id="page-tag"']],['empty=1',['id="post-list"']],
+  ['keyword=none',['id="post-list"']],['author=1',['id="post-list"']],['record=202101',['id="post-list"']],
+  ['menu=1',['class="nav ch-menu"']],[hosted,['data-host=']],['post=2&discussion=off',['hook-log_related']],
+  ['post=9&indexTemplate=tags',['id="tags"']],
   ['pw=1',['name="logpwd"']],['missing=1',['404: Page not found']],['chirpy=about',['一本关于技术与生活的笔记']]
 ]) {
   const html = page(query);
-  for (const s of ['hook-index_head','hook-index_footer','id="sidebar"','id="main-wrapper"','id="search-input"',...checks]) {
+  const list = html.match(/id="post-list"|<ul class="content ps-0">/);
+  const article = query.startsWith('post=') && !query.includes('indexTemplate=');
+  const markers = [...html.matchAll(/<!--hook-(\w+)-->/g)].map(m=>m[1]);
+  assert.deepEqual(markers,['index_head','index_navi_ext',...(list?['index_loglist_top']:[]),
+    ...(article?['log_related']:[]),'index_footer'],query);
+  assert.match(html.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,''),/<head\b[\s\S]*?hook-index_head[\s\S]*?<\/head>/);
+  assert.match(html,/<\/ul>\s*<!--hook-index_navi_ext-->\s*<\/nav>/);
+  if (list) assert(html.indexOf('hook-index_loglist_top') < list.index,query);
+  if (article && html.includes('id="comments"')) assert(html.indexOf('hook-log_related') < html.indexOf('id="comments"'),query);
+  for (const s of ['id="sidebar"','id="main-wrapper"','id="search-input"',...checks]) {
     assert(html.includes(s), query + ' missing ' + s);
   }
   assert(!/Warning:|Fatal error|<\?|{{|{%|legacy-render|legacy-excerpt|legacy-summary|unused-body/.test(html));

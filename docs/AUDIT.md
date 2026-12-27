@@ -9,7 +9,7 @@
 | 目的 | 命令 | 得到什么 |
 | --- | --- | --- |
 | 复查交付包 | `npm run audit:theme` | 核对两个安装包与静态 ZIP，验证 PHP 直访保护、入口、包含路径、资源及摘要，见[模板审查](reports/history/1.19.0/SECURITY-1.19.md) |
-| 复查安装和离线功能 | `npm run audit:pwa` | 临时 EMLOG 开发模式、四个核心挂载点、Chrome 安装清单、离线、更新与停用，见[PWA](PWA.md) |
+| 复查安装和离线功能 | `npm run audit:pwa` | 临时 EMLOG 开发模式、[四个必备挂载点与导航扩展](MAINTENANCE.md#前台插件挂载点)、Chrome 安装清单、离线、更新与停用，见[PWA](PWA.md) |
 | 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共 257 组组件对比（含本地 122 组） |
 | 复查移动交互 | `npm run test:engines` | 使用已安装的 Firefox 和 WebKit 检查目录跳转、菜单、边栏、搜索、灯箱和视口切换，见[维护手册](MAINTENANCE.md) |
 | 对比两个独立构建 | `npm run audit` | 真实 Jekyll 静态站与真实 EMLOG 动态站的页面、局部截图、交互和结构数据 |

@@ -10,7 +10,7 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 源码版本 1.20.1** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
+**Chirpy for EMLOG 源码版本 1.20.2** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
 
 [下载正式版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包与校验文件](https://github.com/9jianxian/emtemp-chirpy/releases/latest)
 <!-- /release -->
@@ -34,7 +34,9 @@
 
 「设置 → 基础信息 → 首页底部信息」中的 HTML 显示在署名下方，原有插件钩子位置不变。[查看页脚示例](docs/FEATURES.md)
 
-在「PWA 应用」启用安装后，访客和已登录用户均可从公开首页安装。「安装与离线提示」会自动注册离线服务，只缓存指定的主题样式和脚本。管理员也可在「数据 → Chirpy 站点检查 → 本机 PWA」手动注册。[安装与代理排查](docs/PWA.md)
+前台保留 EMLOG 的页头、页脚、文章列表和正文插件挂载点。默认导航和 EMLOG 导航都支持 `index_navi_ext`。侧栏插件随 EMLOG 边栏启用。[挂载位置与验证](docs/MAINTENANCE.md#前台插件挂载点)
+
+在「PWA 应用」启用安装后，访客和已登录用户均可打开公开首页，通过浏览器地址栏或菜单安装。「安装与离线提示」会自动注册离线服务，只缓存指定的主题样式和脚本。管理员也可在「数据 → Chirpy 站点检查 → 本机 PWA」手动注册。[安装与代理排查](docs/PWA.md)
 
 ## 阅读与管理
 

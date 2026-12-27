@@ -49,7 +49,7 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 
 涉及正文尺寸或媒体加载时检查 [PHP 适配](../theme/content.php)和[慢图测试](../tests/stability.mjs)。运行 `npm test`、`npm run test:engines`，逐引擎核对 `.work/late-*.json` 与 `.work/stability-*.json`。手动滚动优先，统一占位不能覆盖作者尺寸。
 
-运行 `npm test` 后使用 `npm run audit:theme` 审查本次交付包。不要直接修改生成的视图。清单和 Worker 请求经 [plugins.php](../theme/plugins.php) 分派到 [pwa.php](../theme/pwa.php)。更新提示保留上游模板，安装按钮在页脚。白名单由 [构建脚本](../scripts/build.mjs) 逐一核对页面版本参数。修改 [Worker](../scripts/worker.js) 时同时检查停用脚本，保持注册地址稳定，避免遗留旧注册。
+运行 `npm test` 后使用 `npm run audit:theme` 审查本次交付包。不要直接修改生成的视图。清单和 Worker 请求经 [plugins.php](../theme/plugins.php) 分派到 [pwa.php](../theme/pwa.php)。更新提示保留上游模板，安装由浏览器处理。验证两种启用模式均不拦截 `beforeinstallprompt`，普通页面页脚无安装按钮或占位。白名单由 [构建脚本](../scripts/build.mjs) 逐一核对页面版本参数。修改 [Worker](../scripts/worker.js) 时同时检查停用脚本，保持注册地址稳定，避免遗留旧注册。
 
 [专项复测](AUDIT.md)使用 `npm run audit:pwa`，出现更新问题时先比对浏览器控制器地址和作用域，确认服务器响应 MIME、禁止缓存头和真实构建版本。移除或回滚前按[停用流程](PWA.md)处理。不要注销其他应用的 Worker 或执行全域清理。
 
@@ -132,7 +132,24 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 - [回调](../theme/callback.php)仅由管理员执行。启用或升级时按本站路径逐项去重，通过 `Navi_Model` 追加并刷新导航缓存。`chirpy_menu.entries` 记录本模板创建的编号。手工升级的首次检查由 [adm_head](../theme/plugins.php) 触发。排查时先核对站点路径、导航隐藏状态和存储记录，不要按名称批量删除。
 - 执行 `npm run audit:settings`。除了实际后台的保存回显，还会在同一临时库执行[模板回调](../tests/audit/menu.php)，覆盖子目录、重复启用、旧版入口、拖动、改址和删除。另跑浏览专项检查默认与自定义菜单。
-- [编译器](../scripts/compile.mjs)将[底部信息](../theme/footer.php)放在上游结束标签前。EMLOG 站长 HTML 保留原值，主题附加文字仍转义。安装区位于标签后，`index_footer` 保持原挂载点。`npm test` 验证桌面与窄屏布局，`npm run audit:theme` 核对打包后八种布局的顺序和挂载次数。
+- [编译器](../scripts/compile.mjs)将[底部信息](../theme/site_notes.php)放在上游结束标签前。EMLOG 站长 HTML 保留原值，主题附加文字仍转义。`index_footer` 保持原挂载点。`npm test` 验证桌面与窄屏布局，`npm run audit:theme` 核对打包后八种布局的顺序和挂载次数。
+
+### 前台插件挂载点
+
+[EMLOG 模板开发指南](https://www.emlog.net/docs/dev/template/)要求保留下表前四项。EMLOG 先载入模板入口，Chirpy 在编译布局到达对应位置时才执行插件。不要在入口加载时提前输出，也不要在生成视图里重复调用。
+
+| 挂载点 | 调用文件 | 执行位置 |
+| --- | --- | --- |
+| `index_head` | [header.php](../theme/header.php) | 全部前台 HTML 的 `<head>` 内。启用静态镜像后仍在资源模板外 |
+| `index_footer` | [footer.php](../theme/footer.php) | 站长底部信息之后，`</body>` 之前 |
+| `index_loglist_top` | [log_list.php](../theme/log_list.php) | 首页、分类、标签、作者、日期和搜索结果的文章列表之前，含空列表 |
+| `log_related` | [echo_log.php](../theme/echo_log.php)、[page.php](../theme/page.php) | 文章或普通独立页正文之后、评论之前。沿用控制器的 `$logData`，关闭评论仍执行 |
+| `index_navi_ext` | [header.php](../theme/header.php) | 左侧导航列表之后、`</nav>` 之前，两种导航均执行 |
+| `diff_side` | [widgets.php](../theme/widgets.php) | 开启 EMLOG 边栏后，在组件循环前执行一次 |
+
+分类、标签和归档总览、密码输入页与 404 不触发列表或正文挂载点。实时搜索只返回 JSON。登录与注册沿用 EMLOG 原生页面，`login_ext`、`signup_ext` 由对应表单执行。
+
+运行 `npm run audit:theme` 检查安装包入口和八种布局，再运行 `npm run audit:pwa`，用[临时插件](../tests/audit/probe.php)核对执行次数、位置和文章编号。插件只装入独立测试站。
 
 ### 搜索、翻页和左侧导航
 

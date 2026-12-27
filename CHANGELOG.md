@@ -2,6 +2,14 @@
 
 稳定版见 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases)，早期手动移植版保留在 [archive](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。上游主题及静态资源的精确版本见 [锁文件](upstream.lock.json)。日常维护与回滚见 [维护手册](docs/MAINTENANCE.md)。
 
+## 1.20.2 · 2026-12-28
+
+- 页脚的 Chirpy 链接改为[本项目仓库](https://github.com/9jianxian/emtemp-chirpy)，鼠标悬停显示当前安装的 EMLOG 主题版本。
+- 移除页脚的「安装此站点为应用」按钮，安装交给浏览器。保留可选的 iOS 操作说明、独立窗口的返回首页链接和离线更新提示。
+- 按 EMLOG 模板规范将四个必备插件挂载点放回 `header.php`、`footer.php`、`log_list.php` 和 `echo_log.php`。保留页头资源顺序和页脚底部信息位置。
+- 补齐两种左侧导航的 `index_navi_ext`、分类和标签文章列表的 `index_loglist_top`、普通独立页的 `log_related`。无需改表或调整设置。
+- 新增安装包文件检查和临时 EMLOG 插件回归，核对输出位置、执行次数、文章参数和实时搜索响应。
+
 ## 1.20.1 · 2026-12-28
 
 - 模板信息的 Template Url 指向 [EMLOG 应用商店](https://www.emlog.net/template/detail/1322)。

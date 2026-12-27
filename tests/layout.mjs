@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const themeVersion=JSON.parse(readFileSync('package.json','utf8')).version;
 
 async function settle(page) {
   await page.evaluate(async()=>{
@@ -49,6 +52,15 @@ export async function checkLayout(open,host,compare,ref,delivery=false) {
     assert.equal(await page.locator('#post-list img[fetchpriority=high]').count(),1);
     await fits(page);
     for (let n=1;n<=4;n++) await capture('card'+n,'#post-list > article:nth-child('+n+')',ref.cards);
+    // The visual comparison replaces the footer with the upstream reference.
+    if (mode==='desktop') {
+      const credit=page.locator('footer > p').getByRole('link',{name:'Chirpy',exact:true});
+      assert.equal(await credit.getAttribute('href'),'https://github.com/9jianxian/emtemp-chirpy');
+      await credit.hover();
+      assert.equal(await page.locator('.tooltip.show .tooltip-inner').innerText(),'v'+themeVersion);
+      await page.mouse.move(0,0);
+      await page.locator('.tooltip').waitFor({state:'detached'});
+    }
     await capture('footer','footer',ref.footer);
     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
     if (width<992) {

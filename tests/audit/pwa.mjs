@@ -8,6 +8,15 @@ import {createHash} from 'node:crypto';
 
 const privateResponse=res=>/private, no-store/.test(res.headers()['cache-control']||'');
 const entry='#ch-install,link[rel=manifest],script[data-ch-pwa]';
+const nativeInstall=page=>page.evaluate(()=>
+  document.querySelectorAll('link[rel=manifest]').length===1 &&
+  document.querySelectorAll('script[data-ch-pwa]').length===1 &&
+  !document.querySelector('#ch-install') && !document.body.textContent.includes('安装此站点为应用'));
+const acceptsNativePrompt=page=>page.evaluate(()=>{
+  const event=new Event('beforeinstallprompt',{cancelable:true});
+  return window.dispatchEvent(event) && !event.defaultPrevented &&
+    !document.querySelector('#tail-wrapper > footer ~ *');
+});
 async function signIn(client,origin,key,sample) {
   assert.equal((await client.request.post(origin+'/sample-user',
     {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
@@ -28,7 +37,7 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite,key) {
       member.on('pageerror',e=>errors.push(e.message));
       await signIn(member,origin,key,0);
       const home=await member.goto(origin+'/');
-      assert(privateResponse(home) && await member.locator(entry).count()===3);
+      assert(privateResponse(home) && await nativeInstall(member));
       await member.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:15000});
       const draft=await member.goto(origin+'/?post=307');
       assert.equal(draft.status(),200);
@@ -136,14 +145,27 @@ export async function verifyPwa(origin,key,seed,app,version) {
       assert.equal(html.split(marker).length,2,hook+' once');
       assert(html.indexOf(before)>=0 && html.indexOf(before)<html.indexOf(marker) && html.indexOf(marker)<html.indexOf(after),hook);
     };
-    for(const route of ['','?post=303','?post=320','?chirpy=archives','?chirpy=categories','?chirpy=tags','?post=305']) {
+    const cards='id="post-list"', titles='<ul class="content ps-0">';
+    for(const [route,list,body] of [
+      ['',cards],['?sort=2',titles],['?tag='+encodeURIComponent('技术 C++ & C#'),titles],
+      ['?author=1',cards],['?record=202101',cards],['?keyword=搜索演示',cards],
+      ['?post=303',null,'普通正文'],['?post=320',null,'独立页面内容'],
+      ['?chirpy=archives'],['?chirpy=categories'],['?chirpy=tags'],['?post=305']
+    ]) {
       const html=await (await api.get(root+route)).text();
       verifyHook(html,'index_head','<head','</head>');
-      verifyHook(html,'index_footer','<body','</body>');
-      if (!route) verifyHook(html,'index_loglist_top','<body','id="post-list"');
-      if (route==='?post=303') verifyHook(html,'log_related','普通正文','<!--probe-index_footer');
+      verifyHook(html,'index_navi_ext','<nav ','</nav>');
+      verifyHook(html,'index_footer','</footer>','</body>');
+      if (list) verifyHook(html,'index_loglist_top','<main ',list);
+      else assert(!html.includes('<!--probe-index_loglist_top'),route);
+      assert.equal(html.split('<!--probe-log_related-').length-1,Number(!!body),route);
+      if (body) verifyHook(html,'log_related-'+route.split('=')[1],body,
+        html.includes('id="comments"')?'id="comments"':'<!--probe-index_footer');
     }
-    check('开发模式下七类页面的四个核心挂载点及文章参数',true);
+    const live=await (await api.get(root+'?keyword=搜索演示&chirpy_results=1')).text();
+    assert(!live.includes('<!--probe-'));
+    assert.equal(JSON.parse(live).code,0);
+    check('开发模式下验证四个必备挂载点、导航扩展、文章和页面参数及实时搜索隔离',true);
     const panel=root+'admin/index.php?chirpy_health=1';
     const login=(client,sample)=>signIn(client,origin,key,sample);
     const manager=await browser.newPage();
@@ -206,8 +228,11 @@ export async function verifyPwa(origin,key,seed,app,version) {
       const mobile=await browser.newPage({userAgent:'iPhone Safari',viewport:{width:390,height:844}});
       await mobile.addInitScript(value=>Object.defineProperty(navigator,'standalone',{value}),standalone);
       await mobile.goto(root);
-      check(standalone?'独立窗口返回首页':'iOS 安装提示',await mobile.locator('#ch-install '+(standalone?'a':'span')).isVisible() &&
-        !await mobile.locator('#ch-install button').isVisible());
+      const note=mobile.locator('#tail-wrapper > footer + div.small');
+      check(standalone?'独立窗口返回首页':'可选 iOS 说明仅显示文字',await nativeInstall(mobile) &&
+        await note.isVisible() && !await note.locator('button').count() && (standalone
+          ? await note.locator('a').getAttribute('href')===root && await note.innerText()==='返回首页'
+          : (await note.innerText()).includes('添加到主屏幕') && !await note.locator('a').count()));
       await mobile.close();
     }
     check('同源动态清单和名称截断',response.headers()['content-type'].startsWith('application/manifest+json') &&
@@ -225,15 +250,8 @@ export async function verifyPwa(origin,key,seed,app,version) {
     const parsed=await cdp.send('Page.getAppManifest');
     check('Chrome 实际解析清单及双尺寸图标，仅安装不注册',parsed.url===manifest &&
       !parsed.errors.length && !(await registrations()).length);
-    await page.evaluate(()=>{
-      const prompt=new Event('beforeinstallprompt',{cancelable:true});
-      window.promptCount=0;
-      prompt.prompt=async()=>{window.promptCount++;};
-      prompt.userChoice=Promise.resolve({outcome:'dismissed'});
-      window.dispatchEvent(prompt);
-    });
-    await page.locator('#ch-install button').click();
-    check('安装由用户主动触发一次，取消后隐藏',await page.evaluate(()=>window.promptCount===1 && document.querySelector('#ch-install').hidden));
+    check('仅安装模式保留浏览器安装事件，页脚无安装按钮或占位',
+      await acceptsNativePrompt(page) && await nativeInstall(page));
     // A signed-in owner testing the feature for the first time has never
     // visited a public page as a guest in this browser profile.
     // Playwright's regular newPage uses an off-the-record context. A temporary
@@ -249,7 +267,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await login(fresh,0);
     const only=await fresh.goto(root);
     check('登录时仅安装模式提供清单，不注册离线服务',privateResponse(only) &&
-      await fresh.locator(entry).count()===3 && !await fresh.locator('#notification').count() &&
+      await nativeInstall(fresh) && !await fresh.locator('#notification').count() &&
       !await fresh.evaluate(async()=> (await navigator.serviceWorker.getRegistrations()).length));
     seed('pwa-on');
     await fresh.goto(panel);
@@ -275,8 +293,9 @@ export async function verifyPwa(origin,key,seed,app,version) {
       (await localStatus.innerText()).includes('已注册') && manual.length===1 && manual[0][0]===root && manual[0][1]===worker);
     await fresh.setViewportSize({width:1440,height:960});
     const home=await fresh.goto(root);
-    check('已登录公开首页提供安装入口，仍禁止缓存并隐藏来源',
-      await fresh.locator(entry).count()===3 && privateResponse(home) && home.headers()['referrer-policy']==='no-referrer');
+    check('登录后离线模式保留原生安装事件，页脚无占位，仍禁止缓存并隐藏来源',
+      await acceptsNativePrompt(fresh) && await nativeInstall(fresh) &&
+      privateResponse(home) && home.headers()['referrer-policy']==='no-referrer');
     // The same registered worker can control both pages. Chrome evaluates
     // installability from the manifest of the current document independently.
     const installSession=await fresh.context().newCDPSession(fresh);
@@ -293,7 +312,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
       signedIn.worker===worker && signedIn.manifest===manifest && !signedIn.errors.length);
     for (const route of ['?post=303','?post=320','?chirpy=tags','?chirpy=categories','?chirpy=archives','?keyword=sample']) {
       const result=await fresh.goto(root+route);
-      assert(result.status()===200 && privateResponse(result) && await fresh.locator(entry).count()===3,route);
+      assert(result.status()===200 && privateResponse(result) && await nativeInstall(fresh),route);
     }
     check('登录访问公开文章、独立页面、索引和搜索，均可安装且禁止缓存 HTML',true);
     for (const [route,marker] of [['?post=307','搜索演示 草稿'],['?post=308','搜索演示 定时'],
@@ -333,7 +352,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
       const article=await member.goto(root+'?post=303');
       await member.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:10000});
       check(['管理员','编辑','作者'][role]+'首次访问公开文章自动注册，无需退出登录',
-        privateResponse(article) && await member.locator(entry).count()===3 &&
+        privateResponse(article) && await nativeInstall(member) &&
         await member.evaluate(()=>navigator.serviceWorker.controller.scriptURL)===worker);
       await member.close();
     }

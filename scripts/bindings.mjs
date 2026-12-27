@@ -42,7 +42,7 @@ export const item = {
 export const link = name => ({title: "<?= ch_e($" + name + "['title']) ?>", url:"<?= ch_e($" + name + "['url']) ?>"});
 
 export function home(text) {
-  text = once(text, /^[\s\S]*?(?=<div id="post-list")/, "<?php doAction('index_loglist_top'); ?>");
+  text = once(text, /^[\s\S]*?(?=<div id="post-list")/, '<?php $contentHook(); ?>');
   text = once(text, '{{ card_body_col }}', "<?= $item['image'] ? 7 : 12 ?>");
   text = once(text, /{% for category in post.categories %}[\s\S]*?{% endfor %}/,
     "<?= ch_e(implode(', ', array_column($item['categories'], 'title'))) ?>");
@@ -118,6 +118,7 @@ export function collections(name, text) {
       'if cur_year != last_year':'$year !== $lastYear', 'unless forloop.first': '$i === 0',
       'if forloop.last': '$item[\'last\']'}).replace(/\n[ \t]*/g,' ');
   }
+  text = once(text, '<ul class="content ps-0">', '<?php $contentHook(); ?><ul class="content ps-0">');
   return bind(once(text,'{{ page.posts | size }}','<?= $total ?>'), {
     'for post in page.posts':'$posts as $item'
   }) + '{% include post-paginator.html %}';

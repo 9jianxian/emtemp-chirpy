@@ -85,7 +85,7 @@ export async function hosting(out,version,read,put) {
 export function hostView(html) {
   const start=html.indexOf('<link rel="icon" type="image/png"');
   const rss=html.indexOf('<link rel="alternate" type="application/rss+xml"');
-  const hook="<?php doAction('index_head'); ?>";
+  const hook="<?php ch_index_head(); ?>";
   const second=html.indexOf(hook)+hook.length;
   const end=html.indexOf('</head>');
   if(start<0 || rss<=start || second<=rss || end<=second) throw Error('Review hosted head boundaries');

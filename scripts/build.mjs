@@ -34,6 +34,8 @@ if ((!preview && !['--sync', '--check', '--build', '--if-changed'].includes(mode
   throw Error('Use npm run sync -- <branch|tag|commit>');
 }
 const lock = json('upstream.lock.json');
+const emlogVersion = json('package.json').version;
+if (semver.valid(emlogVersion) !== emlogVersion) throw Error('Invalid EMLOG theme version');
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], {
   maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit']
 });
@@ -134,7 +136,7 @@ styles = once(styles, /\/\* checkbox icon \*\/\s+> i \{/, '> i, > p:first-child 
 put(base, styles);
 run(['purgecss.js']);
 run([root + '/node_modules/rollup/dist/bin/rollup', '-c', '--bundleConfigAsCjs', '--environment', 'BUILD:production', '--silent']);
-const scss = compile(src, out, next);
+const scss = compile(src, out, {version:emlogVersion, assets:next.assets});
 const css = sass.compileString(scss, {loadPaths:[src + '/_sass'], style:'compressed', quietDeps:true}).css;
 if (!css.includes('#sidebar') || !css.includes('.col-md-5')) throw Error('Missing Chirpy/Bootstrap CSS');
 put(out + '/assets/css/jekyll-theme-chirpy.css', css + '\n' + read('scripts/responsive.css'));
@@ -173,7 +175,7 @@ await lightFonts(out,read,put);
 prepareAssets(out,read,put);
 await delivery(out,next.assets,read,put);
 splitIcons(out,read,put);
-const hosted=await hosting(out,json('package.json').version,read,put);
+const hosted=await hosting(out,emlogVersion,read,put);
 // Preload only the two regular faces, using the same URLs as the locked CSS.
 const fontPreloads = ['Source Sans Pro','Lato'].map(family=>{
   const faces=read(fonts).match(/@font-face\{[^}]*\}/g).filter(rule=>

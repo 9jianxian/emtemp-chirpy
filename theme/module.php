@@ -397,7 +397,8 @@ function ch_public_front($kind, $data)
         && $published > 0 && $published <= time() && isset($entry['password']) && $entry['password'] === '';
 }
 
-function ch_render($kind, $data)
+// List and article entry points defer their hook until its position in the layout.
+function ch_render($kind, $data, ?Closure $contentHook = null)
 {
     $cache = Cache::getInstance();
     $sorts = $cache->readCache('sort') ?: [];

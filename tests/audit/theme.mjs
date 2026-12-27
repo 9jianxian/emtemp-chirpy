@@ -32,7 +32,9 @@ for (const [name,bytes] of Object.entries(light)) assert.equal(hash(bytes),hash(
 const integrity=JSON.parse(read('views/integrity.json'));
 assert.deepEqual(Object.keys(integrity).sort(),names.filter(n=>!omitted.includes(n)&&n!=='views/integrity.json').sort());
 for (const [file,digest] of Object.entries(integrity)) assert.equal(hash(buf(file)),digest,file);
-for (const key of ['header','footer','install_prompt','callback','echo_log','log_list','page','module','side','404','pw','user','plugins','options']) {
+assert(!names.includes('install_prompt.php'));
+assert.doesNotMatch(read('assets/js/pwa.js'),/beforeinstallprompt|appinstalled|ch-install|安装此站点为应用/i);
+for (const key of ['header','footer','callback','echo_log','log_list','page','module','side','404','pw','user','plugins','options']) {
   assert(names.includes(key+'.php'),key);
 }
 const header=read('header.php');
@@ -82,23 +84,40 @@ try {
 const views=names.filter(n=>/^views\/.*\.php$/.test(n) && n!=='views/missing.php');
 assert.equal(views.length,8);
 function once(html,needle) {assert.equal(html.split(needle).length,2,needle);}
+// EMLOG checks the entry files. Generated layouts must dispatch each hook once.
+once(header,"doAction('index_head')");
+once(header,"doAction('index_navi_ext')");
+once(read('footer.php'),"doAction('index_footer')");
+once(read('log_list.php'),"doAction('index_loglist_top')");
+for (const file of ['echo_log.php','page.php']) once(read(file),"doAction('log_related', $logData)");
+once(read('widgets.php'),"doAction('diff_side')");
 for (const name of views) {
   const html=read(name);
-  once(html,"doAction('index_head')");
-  once(html,"doAction('index_footer')");
+  assert.doesNotMatch(html,/\bdoAction\s*\(/,name);
+  once(html,'ch_index_head()');
+  once(html,'ch_index_navi_ext()');
+  once(html,"View::getView('site_notes')");
   once(html,"View::getView('footer')");
-  assert.match(html,/<footer\b[^>]*>[\s\S]*?View::getView\('footer'\)[^<]*<\/footer>[\s\S]*?View::getView\('install_prompt'\)[\s\S]*?doAction\('index_footer'\)[\s\S]*?<\/body>/,name);
+  const credit=html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0];
+  assert(credit,name);
+  once(credit,'href="https://www.emlog.net/"');
+  once(credit,'href="https://github.com/9jianxian/emtemp-chirpy"');
+  once(credit,'title="v'+version+'"');
+  assert(!credit.includes('github.com/cotes2020/jekyll-theme-chirpy'),name);
+  assert.doesNotMatch(html,/install_prompt|ch-install|安装此站点为应用/,name);
+  assert.match(html,/<footer\b[^>]*>[\s\S]*?View::getView\('site_notes'\)[^<]*<\/footer>\s*<\/div>[\s\S]*?View::getView\('footer'\)[\s\S]*?<\/body>/,name);
+  assert.equal(html.split('$contentHook()').length-1,Number(/^views\/(home|category|tag)\.php$/.test(name)),name);
+  assert.equal(html.split("View::getView('comments')").length-1,Number(/^views\/(post|page)\.php$/.test(name)),name);
   once(html,'?chirpy_pwa=manifest');
   once(html,'data-ch-pwa=');
   const direct=html.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,'');
   assert(!direct.includes('data-ch-assets'));
+  once(direct,'ch_index_head()');
   once(direct,'?chirpy_pwa=manifest');
   once(direct,'data-ch-pwa=');
   assert.doesNotMatch(html,/<(?:script|link)\b[^>]*(?:src|href)="https?:/i,name);
 }
-once(read('views/home.php'),"doAction('index_loglist_top')");
-once(read('views/post.php'),"View::getView('comments')");
-once(read('comments.php'),"doAction('log_related', $logData)");
+once(read('comments.php'),'$contentHook()');
 const frame=read('admin_frame.php');
 assert.match(frame,/style-src 'self'; style-src-elem 'self' \$nativeStyles; style-src-attr 'unsafe-inline';/);
 assert.equal(frame.match(/'sha256-[A-Za-z0-9+/]{43}='/g)?.length,2,'review native style blocks');
