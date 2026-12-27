@@ -10,9 +10,9 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 1.20.0** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
+**Chirpy for EMLOG 1.20.1** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
 
-[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v1.20.0/chirpy-assets-1.20.0.zip)
+[下载完整版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包](https://github.com/9jianxian/emtemp-chirpy/releases/download/v1.20.1/chirpy-assets-1.20.1.zip)
 <!-- /release -->
 
 **第一次安装请选择完整版。** GitHub 的 Code → Download ZIP 和 Release 中的 Source code 都是项目源码。静态资源包只供自有 CDN 使用。
@@ -33,6 +33,8 @@
 从 1.20.0 起，启用或升级模板时会在「外观 → 导航」补齐分类、标签和归档。手工覆盖旧版后，请以管理员身份打开一次模板或导航管理页。前台默认使用 Chirpy 原版导航。切换到「EMLOG 导航」后可拖动排序。详见[导航清理说明](docs/INSTALL.md)。
 
 「设置 → 基础信息 → 首页底部信息」中的 HTML 显示在署名下方，原有插件钩子位置不变。[查看页脚示例](docs/FEATURES.md)
+
+在「PWA 应用」启用安装后，访客和已登录用户均可从公开首页安装。「安装与离线提示」会自动注册离线服务，只缓存指定的主题样式和脚本。管理员也可在「数据 → Chirpy 站点检查 → 本机 PWA」手动注册。[安装与代理排查](docs/PWA.md)
 
 ## 阅读与管理
 

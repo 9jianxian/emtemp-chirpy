@@ -6,6 +6,9 @@ if (!ISLOGIN || !defined('ROLE') || ROLE!=='admin') { http_response_code(403); e
 // the view context. Never include globals.php recursively or wrap API responses.
 function ch_admin_headers()
 {
+    // EMLOG starts the session lazily when reading the form token. Let PHP
+    // apply its session cache limiter before setting the final panel policy.
+    LoginAuth::getToken();
     $nonce=base64_encode(random_bytes(18));
     header('Cache-Control: private, no-store');
     header('Referrer-Policy: no-referrer');

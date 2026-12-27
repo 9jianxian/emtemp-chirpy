@@ -62,9 +62,13 @@ if (!current) {
       if (await valid(hit,digest,req.url)) return hit;
       if (hit) await cache.delete(req.url);
     } catch { /* Storage may be disabled. */ }
-    const response = await fetch(req);
+    // Only anonymous static responses may enter Cache Storage. A host that
+    // requires authentication still gets the original request, uncached here.
+    if (!cache) return fetch(req);
+    const response = await fetch(req, {credentials:'omit', referrerPolicy:'no-referrer', redirect:'manual'});
+    if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) return fetch(req);
     try {
-      if (cache && await valid(response,digest,req.url)) await cache.put(req.url, response.clone());
+      if (await valid(response,digest,req.url)) await cache.put(req.url, response.clone());
     } catch { /* A full cache must not prevent delivery. */ }
     return response;
   }

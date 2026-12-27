@@ -124,6 +124,10 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 - [归档](../theme/timeline.php)按 PHP 当前时区计算起止时间，排序先日期后文章编号。`ch_year` 和 `ch_part` 仅在按年模式生效。空年份返回相邻年份和空状态。完整模式仍由上游时间线布局渲染。筛选脚本只出现在启用筛选的非空标签索引。
 - 执行 `npm test`，核对缓存过期、损坏、并发写入期间失效、目录不可用、保护文章、关闭功能时的资源及链接。再执行 `npm run audit:compare -- --browsing-only` 和 `npm run audit:compare -- --comments-only` 核对真实后台选项、翻页、原生审核、锚点和回复。压测入口与临时库说明见[审计手册](AUDIT.md)。
 
+### 登录用户安装 PWA 与缓存隔离
+
+在独立站执行 `npm run audit:pwa`。用全新的普通 Chrome 配置核对已登录、退出后的安装清单和可安装性错误，分别验证前台自动注册与后台手动注册。用管理员打开未带预览参数的草稿、待审、定时文章和已解锁的密码文章，核对安装入口、响应头和退出后的授权。逐项核对 Cache Storage 的地址、请求头及内容摘要。另测令牌、过期页面、重复注册、其他应用占用和代理响应。`npm run audit:pwa:engines` 复测跨浏览器注册和离线恢复。[排查说明](PWA.md)
+
 ### 导航生命周期与页脚
 
 - [回调](../theme/callback.php)仅由管理员执行。启用或升级时按本站路径逐项去重，通过 `Navi_Model` 追加并刷新导航缓存。`chirpy_menu.entries` 记录本模板创建的编号。手工升级的首次检查由 [adm_head](../theme/plugins.php) 触发。排查时先核对站点路径、导航隐藏状态和存储记录，不要按名称批量删除。

@@ -81,7 +81,7 @@ export async function verifyPanel(origin,key,seed,app) {
     const res=await admin.goto(url);
     assert.equal(res.status(),200);
     const policy=response=>response.headers()['x-content-type-options']==='nosniff' &&
-      response.headers()['x-frame-options']==='DENY' && response.headers()['cache-control'].includes('no-store') &&
+      response.headers()['x-frame-options']==='DENY' && response.headers()['cache-control'].includes('private, no-store') &&
       ["default-src 'none'","frame-ancestors 'none'","form-action 'self'","base-uri 'none'"].every(rule=>
         response.headers()['content-security-policy']?.includes(rule));
     check('缓存面板禁止外部脚本、嵌入和跨站表单',policy(res) &&

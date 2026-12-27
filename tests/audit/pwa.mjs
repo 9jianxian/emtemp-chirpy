@@ -6,7 +6,14 @@ import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
 
-export async function verifyPwaEngines(origin,seed,version,temporarySite) {
+const privateResponse=res=>/private, no-store/.test(res.headers()['cache-control']||'');
+const entry='#ch-install,link[rel=manifest],script[data-ch-pwa]';
+async function signIn(client,origin,key,sample) {
+  assert.equal((await client.request.post(origin+'/sample-user',
+    {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
+}
+
+export async function verifyPwaEngines(origin,seed,version,temporarySite,key) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
   const engines=[];
   seed('pwa-install');
@@ -17,6 +24,16 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite) {
       const page=await browser.newPage({viewport:{width:390,height:844}});
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
+      const member=await browser.newPage();
+      member.on('pageerror',e=>errors.push(e.message));
+      await signIn(member,origin,key,0);
+      const home=await member.goto(origin+'/');
+      assert(privateResponse(home) && await member.locator(entry).count()===3);
+      await member.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:15000});
+      const draft=await member.goto(origin+'/?post=307');
+      assert.equal(draft.status(),200);
+      assert(privateResponse(draft) && !await member.locator(entry).count());
+      await member.close();
       await page.goto(origin+'/');
       assert.equal(await page.locator('link[rel=manifest]').count(),1);
       const available=await page.evaluate(()=>window.isSecureContext && 'serviceWorker' in navigator);
@@ -43,7 +60,7 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite) {
       await page.goto(origin+'/');
       assert(await page.locator('#post-list').isVisible());
       assert.deepEqual(errors,[]);
-      const result={engine:type.name(),version:browser.version(),cached:stored.length,offline:offline.status()};
+      const result={engine:type.name(),version:browser.version(),signedIn:true,cached:stored.length,offline:offline.status()};
       engines.push(result);
       console.log(result);
     } finally {await browser.close();}
@@ -55,7 +72,9 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite) {
 export async function verifyPwa(origin,key,seed,app,version) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
-  const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
+  const executablePath=process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined);
+  const browser=await chromium.launch({executablePath});
+  let profile;
   const checks=[], errors=[];
   const check=(label,ok)=>{assert(ok,label); console.log('OK',label); checks.push(label);};
   const root=origin+'/', worker=root+'?chirpy_pwa=worker', manifest=root+'?chirpy_pwa=manifest';
@@ -73,7 +92,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     }
     assert.fail(label+JSON.stringify([await registrations(),await keys()]));
   }
-  const paths=()=>page.evaluate(async()=> {
+  const paths=(client=page)=>client.evaluate(async()=> {
     const list=[];
     for (const name of await caches.keys()) {
       const c=await caches.open(name);
@@ -84,6 +103,30 @@ export async function verifyPwa(origin,key,seed,app,version) {
   const theme=app+'/content/templates/chirpy-emlog';
   const file=theme+'/views/worker.js';
   const active=fs.readFileSync(file,'utf8');
+  const files=JSON.parse(active.match(/const files = (.+);/)[1]);
+  const allowed=Object.fromEntries(Object.entries(files).map(([path,digest])=>
+    [root+'content/templates/chirpy-emlog/assets/'+path+'?v='+digest.slice(0,12),digest]));
+  const verifyStaticOnly=async client=>{
+    const records=await client.evaluate(async()=>{
+      const items=[];
+      for (const name of await caches.keys()) {
+        const cache=await caches.open(name);
+        for (const req of await cache.keys()) {
+          const response=await cache.match(req);
+          const hash=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+          items.push({url:req.url,digest:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join(''),
+            headers:[...req.headers.keys()]});
+        }
+      }
+      return items;
+    });
+    console.log('Verified static cache candidates',records.length);
+    assert(records.length>0 && records.length<=7);
+    for (const {url,digest,headers} of records) {
+      assert.equal(digest,allowed[url],url);
+      assert.deepEqual(headers,[]);
+    }
+  };
   try {
     await page.goto(root);
     check('默认无应用入口和注册',!(await page.locator('[data-ch-pwa],#ch-install,link[rel=manifest]').count()) &&
@@ -102,12 +145,14 @@ export async function verifyPwa(origin,key,seed,app,version) {
     }
     check('开发模式下七类页面的四个核心挂载点及文章参数',true);
     const panel=root+'admin/index.php?chirpy_health=1';
-    const login=async (client,sample)=>assert.equal((await client.request.post(root+'sample-user',
-      {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
+    const login=(client,sample)=>signIn(client,origin,key,sample);
     const manager=await browser.newPage();
     watchAdminConsole(manager,errors);
     await login(manager,0);
     check('面板未开启时管理员也不能运行',(await manager.request.get(panel)).status()===403);
+    const disabled=await manager.request.get(root);
+    check('登录时默认关闭，首页禁止缓存且不提供安装入口',privateResponse(disabled) &&
+      !(await disabled.text()).includes('chirpy_pwa=manifest'));
     fs.mkdirSync(app+'/content/uploadfile/202612',{recursive:true});
     fs.copyFileSync(theme+'/assets/img/favicons/web-app-manifest-192x192.png',app+'/content/uploadfile/202612/app.png');
     seed('pwa-install');
@@ -120,7 +165,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     }
     const access=await manager.goto(panel);
     await checkFrame(manager,'health',check);
-    check('检查页禁止缓存与嵌入，默认不执行',access.status()===200 && access.headers()['cache-control'].includes('no-store') &&
+    check('检查页禁止缓存与嵌入，默认不执行',access.status()===200 && privateResponse(access) &&
       access.headers()['x-frame-options']==='DENY' && !await manager.locator('article').count());
     const run=async(token,operation='export')=>manager.request.post(panel,{form:{token,operation}});
     check('操作拒绝空令牌及错误令牌',(await run('')).status()===403 && (await run('bad')).status()===403);
@@ -130,7 +175,11 @@ export async function verifyPwa(origin,key,seed,app,version) {
     check('移动端检查结果不溢出',await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await manager.screenshot({path:'.work/audit/health-360.png',fullPage:true});
     const token=await manager.locator('#health [name=token]').inputValue();
-    const report=await (await run(token)).json();
+    check('仅安装时无注册按钮，后台拒绝注册操作',
+      !await manager.locator('[data-operation=register]').count() && (await (await run(token,'register')).json()).offline===false);
+    const exported=await run(token);
+    check('导出响应禁止缓存',privateResponse(exported));
+    const report=await exported.json();
     const inspect=report.checks;
     assert.equal(inspect.files.state,'ok',JSON.stringify(inspect.files));
     check('完整文件、外部图标回退与代理未知状态',inspect.icons.state==='advice' && inspect.headers.state==='unknown' &&
@@ -185,21 +234,155 @@ export async function verifyPwa(origin,key,seed,app,version) {
     });
     await page.locator('#ch-install button').click();
     check('安装由用户主动触发一次，取消后隐藏',await page.evaluate(()=>window.promptCount===1 && document.querySelector('#ch-install').hidden));
+    // A signed-in owner testing the feature for the first time has never
+    // visited a public page as a guest in this browser profile.
+    // Playwright's regular newPage uses an off-the-record context. A temporary
+    // persistent profile lets Chrome evaluate installability without that veto.
+    profile=await chromium.launchPersistentContext('',{executablePath,viewport:{width:360,height:740}});
+    const fresh=await profile.newPage();
+    watchAdminConsole(fresh,errors);
+    const localStatus=fresh.locator('#ch-browser [role=status]');
+    const localOp=async (op,expected)=>{
+      await fresh.locator('#ch-browser [data-operation='+op+']').click();
+      await fresh.waitForFunction(text=>document.querySelector('#ch-browser [role=status]').textContent.includes(text),expected);
+    };
+    await login(fresh,0);
+    const only=await fresh.goto(root);
+    check('登录时仅安装模式提供清单，不注册离线服务',privateResponse(only) &&
+      await fresh.locator(entry).count()===3 && !await fresh.locator('#notification').count() &&
+      !await fresh.evaluate(async()=> (await navigator.serviceWorker.getRegistrations()).length));
     seed('pwa-on');
+    await fresh.goto(panel);
+    check('浏览器独立判断安全环境与同源，未依赖服务端 HTTPS 标志',
+      (await fresh.locator('#ch-environment').innerText()).includes('安全环境，与 EMLOG 站点地址同源') &&
+      await fresh.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await localOp('read','未注册');
+    check('后台没有安装入口，查看状态不触发首次注册',
+      !await fresh.locator(entry).count() && (await localStatus.innerText()).includes('注册本机服务') &&
+      !await fresh.evaluate(async()=> (await navigator.serviceWorker.getRegistrations()).length));
+    await localOp('update','未注册');
+    check('手动注册必须使用有效会话令牌',
+      (await fresh.request.post(panel,{form:{operation:'register',token:'bad'}})).status()===403);
+    seed('pwa-off');
+    await localOp('register','离线模式已关闭');
+    check('旧页面不会为已关闭的模式注册服务',!await fresh.evaluate(async()=> (await navigator.serviceWorker.getRegistrations()).length));
+    seed('pwa-on');
+    await localOp('register','已注册并激活');
+    await localOp('register','无需重复操作');
+    await localOp('read','缓存版本');
+    const manual=await fresh.evaluate(async()=> (await navigator.serviceWorker.getRegistrations()).map(r=>[r.scope,r.active?.scriptURL]));
+    check('登录状态手动注册并激活，重复操作只有一个同源注册',
+      (await localStatus.innerText()).includes('已注册') && manual.length===1 && manual[0][0]===root && manual[0][1]===worker);
+    await fresh.setViewportSize({width:1440,height:960});
+    const home=await fresh.goto(root);
+    check('已登录公开首页提供安装入口，仍禁止缓存并隐藏来源',
+      await fresh.locator(entry).count()===3 && privateResponse(home) && home.headers()['referrer-policy']==='no-referrer');
+    // The same registered worker can control both pages. Chrome evaluates
+    // installability from the manifest of the current document independently.
+    const installSession=await fresh.context().newCDPSession(fresh);
+    const inspectInstall=async()=>{
+      const app=await installSession.send('Page.getAppManifest');
+      const {installabilityErrors}=await installSession.send('Page.getInstallabilityErrors');
+      const result={manifest:app.url,errors:installabilityErrors.map(e=>e.errorId),
+        worker:await fresh.evaluate(()=>navigator.serviceWorker.controller?.scriptURL)};
+      console.log('Chrome installability',result);
+      return result;
+    };
+    const signedIn=await inspectInstall();
+    check('登录时离线服务已接管首页，Chrome 安装条件检查通过',
+      signedIn.worker===worker && signedIn.manifest===manifest && !signedIn.errors.length);
+    for (const route of ['?post=303','?post=320','?chirpy=tags','?chirpy=categories','?chirpy=archives','?keyword=sample']) {
+      const result=await fresh.goto(root+route);
+      assert(result.status()===200 && privateResponse(result) && await fresh.locator(entry).count()===3,route);
+    }
+    check('登录访问公开文章、独立页面、索引和搜索，均可安装且禁止缓存 HTML',true);
+    for (const [route,marker] of [['?post=307','搜索演示 草稿'],['?post=308','搜索演示 定时'],
+      ['?post=309','搜索演示 待审核'],['?post=303&preview=1','普通正文'],['?post=305','ch-password']]) {
+      const result=await fresh.goto(root+route);
+      assert(result.status()===200 && (await fresh.content()).includes(marker),route);
+      assert(privateResponse(result) && !await fresh.locator(entry+',#notification').count(),route);
+    }
+    await fresh.locator('#ch-logpwd').fill('x');
+    const [unlock]=await Promise.all([fresh.waitForNavigation(),fresh.locator('#ch-password button').click()]);
+    const unlocked=await fresh.goto(root+'?post=305');
+    check('草稿、定时、待审、预览、密码页和解锁后正文均无入口且禁止缓存',
+      privateResponse(unlock) && privateResponse(unlocked) && (await fresh.content()).includes('绝密正文') &&
+      !await fresh.locator(entry+',#notification').count());
+    const controlledPanel=await fresh.goto(panel);
+    assert.equal(controlledPanel.status(),200);
+    assert.equal(await fresh.locator(entry).count(),0);
+    assert.equal(controlledPanel.fromServiceWorker(),false);
+    assert(privateResponse(controlledPanel));
+    await verifyStaticOnly(fresh);
+    check('登录后访问后台和私密内容，缓存键无请求头，缓存内容逐项匹配公开静态文件摘要',true);
+    await fresh.context().clearCookies();
+    await fresh.goto(root);
+    const signedOut=await inspectInstall();
+    check('同一浏览器退出登录后保留离线服务，Chrome 重新识别清单',
+      signedOut.worker===worker && signedOut.manifest===manifest && !signedOut.errors.length);
+    const lockedAgain=await fresh.goto(root+'?post=305');
+    check('退出后重新校验密码，未复用已解锁正文',privateResponse(lockedAgain) &&
+      await fresh.locator('#ch-password').isVisible() && !(await fresh.content()).includes('绝密正文'));
+    await verifyStaticOnly(fresh);
+    await installSession.detach();
+    await profile.close();
+    profile=null;
+    for (const role of [0,1,2]) {
+      const member=await browser.newPage();
+      await login(member,role);
+      const article=await member.goto(root+'?post=303');
+      await member.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated',null,{timeout:10000});
+      check(['管理员','编辑','作者'][role]+'首次访问公开文章自动注册，无需退出登录',
+        privateResponse(article) && await member.locator(entry).count()===3 &&
+        await member.evaluate(()=>navigator.serviceWorker.controller.scriptURL)===worker);
+      await member.close();
+    }
+    // Simulate proxy errors only in this disposable browser. Deliberately
+    // reject registration, then exercise the same-origin diagnostic request.
+    const proxy=await browser.newPage();
+    await login(proxy,0);
+    await proxy.addInitScript(()=>{
+      navigator.serviceWorker.register=async()=>{throw new TypeError('test network failure');};
+    });
+    await proxy.goto(panel);
+    let requests=0;
+    for (const [response,message] of [
+      [{status:302,headers:{Location:'/unexpected-redirect'}},'重定向'],
+      [{status:200,contentType:'text/html',body:'<p>cached homepage</p>'},'HTML'],
+      [{status:502,body:'upstream failed'},'HTTP 502']
+    ]) {
+      await proxy.route(worker,route=>{requests++;return route.fulfill(response);},{times:1});
+      await proxy.locator('[data-operation=register]').click();
+      await proxy.locator('#ch-browser [role=status]').filter({hasText:message}).waitFor({timeout:6000});
+    }
+    check('手动注册失败时区分代理重定向、HTML 和 HTTP 错误',requests===3);
+    await proxy.route(panel,async route=>{
+      const response=await route.fetch();
+      const html=await response.text();
+      await route.fulfill({response,body:html.replace('data-scope="'+root+'"','data-scope="https://example.invalid/"')});
+    });
+    await proxy.reload();
+    check('站点与当前浏览器来源不同，提示检查协议、域名和端口并禁止操作',
+      (await proxy.locator('#ch-environment').innerText()).includes('不同源') &&
+      await proxy.locator('[data-operation=register]').isDisabled());
+    await proxy.close();
     const js=await api.get(worker), headers=js.headers();
     check('脚本类型、缓存、同源、防嗅探和方法限制',headers['content-type'].startsWith('application/javascript') &&
       headers['cache-control'].includes('no-store') && headers['x-content-type-options']==='nosniff' &&
       headers['cross-origin-resource-policy']==='same-origin' && headers['content-security-policy'].includes("connect-src 'self'") &&
       (await api.post(worker)).status()===405 && !(await api.get(worker+'&extra=1')).headers()['content-type'].includes('javascript'));
     const admin=await browser.newPage();
-    assert.equal((await admin.request.post(root+'sample-user',{headers:{'X-Audit-Key':key},form:{sample:0}})).status(),204);
-    for (const [client,url] of [[admin,root],[page,root+'?post=305'],[page,root+'?preview=1'],[page,root+'?post=307']]) {
+    await login(admin,0);
+    for (const [client,url] of [[admin,root+'?preview=1'],[page,root+'?post=305'],[page,root+'?preview=1'],[page,root+'?post=307']]) {
       const result=await client.request.get(url);
       assert.doesNotMatch(await result.text(),/chirpy_pwa=|js\/pwa\.js|id="ch-install"/);
       if (result.status()===200) assert.match(result.headers()['cache-control']||'',/private, no-store/,url);
     }
-    check('登录、预览、密码和未发布页无入口，脚本不含身份数据',
-      await (await admin.request.get(worker)).text()===await js.text());
+    const signedManifest=await admin.request.get(manifest);
+    const signedWorker=await admin.request.get(worker);
+    check('预览、密码和未发布页无入口，登录与访客清单和脚本字节相同且禁止缓存',
+      privateResponse(signedManifest) && privateResponse(signedWorker) &&
+      await signedManifest.text()===await response.text() && await signedWorker.text()===await js.text());
     await admin.close();
     const search=await api.get(root+'?keyword=sample&chirpy_results=1');
     check('实时搜索 JSON 禁止缓存',search.headers()['content-type'].includes('application/json') &&
@@ -220,11 +403,10 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await page.goto(root+'?post=305');
     await page.goto(root);
     const cached=await paths();
-    const files=JSON.parse(active.match(/const files = (.+);/)[1]);
-    const allowed=Object.entries(files).map(([path,digest])=>root+'content/templates/chirpy-emlog/assets/'+path+'?v='+digest.slice(0,12));
+    await verifyStaticOnly(page);
     console.log('Cached assets',cached.length);
     check('真实浏览后仅保存白名单资源，无动态页面、搜索、密码或外域数据',
-      cached.some(url=>url.includes('.css?')) && cached.some(url=>url.includes('/emlog.js?')) && cached.every(url=>allowed.includes(url)));
+      cached.some(url=>url.includes('.css?')) && cached.some(url=>url.includes('/emlog.js?')) && cached.every(url=>allowed[url]));
     const destination=cached.find(url=>url.includes('/emlog.js?'));
     await page.evaluate(async url=>{
       const name=(await caches.keys()).find(key=>key.startsWith('chirpy-emlog:%2F:'));
@@ -295,6 +477,11 @@ export async function verifyPwa(origin,key,seed,app,version) {
     seed('pwa-on');
     await other.reload();
     check('已有同作用域应用时不接管',await other.evaluate(async()=> (await navigator.serviceWorker.ready).active.scriptURL.endsWith('/other-worker.js')));
+    await login(other,0);
+    await other.goto(panel);
+    await other.locator('[data-operation=register]').click();
+    await other.locator('#ch-browser [role=status]').filter({hasText:'已有其他服务'}).waitFor();
+    check('后台手动操作不接管其他应用',await other.evaluate(async()=> (await navigator.serviceWorker.ready).active.scriptURL.endsWith('/other-worker.js')));
     await other.close();
     assert.deepEqual(errors,[]);
     const log=fs.readFileSync(path.dirname(app)+'/emlog.log','utf8');
@@ -304,6 +491,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
       sha256:createHash('sha256').update(fs.readFileSync('dist/chirpy-emlog.zip')).digest('hex')},null,2));
   } finally {
     fs.writeFileSync(file,active);
+    await profile?.close();
     await browser.close();
   }
 }

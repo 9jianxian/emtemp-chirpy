@@ -1,8 +1,8 @@
 <?php
 /*
 Template Name: Chirpy for EMLOG
-Version: 1.20.0
-Template Url: https://github.com/9jianxian/emtemp-chirpy
+Version: 1.20.1
+Template Url: https://www.emlog.net/template/detail/1322
 Description: 从 Jekyll Chirpy 生成的响应式主题，支持明暗模式、站内搜索与文章目录。
 Author: Half-Skilled TvT / Cotes Chung
 Author Url: https://www.emlog.net/profiles/7755cd00

@@ -41,6 +41,25 @@ assert.doesNotMatch(page('post=2&invalid_cover'),/invalid-cover/);
 for (const query of ['','pwa=wrong','post=2&protected&pwa=offline','preview=1&pwa=offline']) {
   assert.doesNotMatch(page(query),/chirpy_pwa=|js\/pwa\.js|id="ch-install"|id="notification"/);
 }
+const signed=hosted+'&signedIn&pwa=offline';
+const noInstall=/chirpy_pwa=|js\/pwa\.js|id="ch-install"|id="notification"/;
+for (const query of ['signedIn','signedIn&pwa=wrong',signed+'&missing',signed+'&pw',signed+'&preview=1'])
+  assert.doesNotMatch(page(query),noInstall,query);
+const indexes=['categories','tags','archives'].map(key=>'post=9&indexTemplate='+key);
+for (const route of ['','post=2','post=9','chirpy=tags',...indexes]) {
+  const html=page(signed+'&'+route);
+  assert.match(html,/href="\/blog\/\?chirpy_pwa=manifest"/,route);
+  assert.match(html,/data-ch-pwa="offline"/,route);
+  assert.match(html,/id="ch-install"/,route);
+  assert.doesNotMatch(html,/data-host=|data-libs=|theme-cdn\.min\.js/,route);
+}
+for (const route of ['post=2','post=9',...indexes]) {
+  for (const state of ['protected','draft','pending','scheduled','unknownStatus'])
+    assert.doesNotMatch(page(signed+'&'+route+'&'+state),noInstall,route+' '+state);
+}
+const signedInstall=page('signedIn&pwa=1&post=2');
+assert.match(signedInstall,/data-ch-pwa="1"/);
+assert.doesNotMatch(signedInstall,/id="notification"/);
 const install=page('pwa=1');
 assert.match(install,/href="\/blog\/\?chirpy_pwa=manifest"/);
 assert.doesNotMatch(install,/id="notification"/);
@@ -49,7 +68,7 @@ assert.match(offline,/data-ch-pwa="offline" data-scope="\/blog\/" src="\/blog\/c
 assert.match(offline,/id="notification"/);
 assert.doesNotMatch(offline.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,''),/href="https:\/\/static\.example\.org\/b\/.*manifest/);
 assert(!fs.existsSync(root+'/assets/img/favicons/site.webmanifest'));
-checkWorker(page);
+await checkWorker(page,root);
 assert.match(page(hosted),/data-host="https:\/\/static.example.org\/b\/"/);
 assert.doesNotMatch(page(hosted),/theme-cdn\.min|body\.js/);
 assert.doesNotMatch(page('delivery'),/host\.min\.js|data-ch-assets|body\.js|data-retry|data-click/);

@@ -36,6 +36,7 @@ for (const key of ['header','footer','install_prompt','callback','echo_log','log
   assert(names.includes(key+'.php'),key);
 }
 const header=read('header.php');
+assert.match(header,/^Template Url: https:\/\/www\.emlog\.net\/template\/detail\/1322$/m);
 assert.equal(header.match(/^Version: (.+)$/m)[1],version);
 for (const field of ['Template Name','Author','Author Url','Template Url','Description']) assert(header.includes(field+': '));
 assert.match(read('options.php'),/\/\*@support tpl_options\*\//);

@@ -14,7 +14,7 @@ set_error_handler(static function ($level, $message, $file, $line) {
 parse_str($argv[2] ?? '', $query);
 if (!isset($query['delivery'])) define('CHIRPY_LOCAL_ASSETS',true);
 $layoutCase = isset($query['layoutCase']) ? json_decode(file_get_contents(__DIR__.'/layout.json'),true) : [];
-define('ISLOGIN', isset($query['preview']));
+define('ISLOGIN', isset($query['preview']) || isset($query['signedIn']));
 class User {
     public static function haveEditPermission() { return ISLOGIN && isset($GLOBALS['query']['editor']); }
 }
@@ -689,7 +689,16 @@ if (isset($query['protected'])) $password='x';
 $allow_remark = 'y';
 $logData = compact('logid','content_raw','excerpt_raw') + ['log_content'=>'legacy-render', 'excerpt'=>'legacy-excerpt'];
 if (isset($query['protected'])) $logData['password']='x';
-if (ISLOGIN) $logData += ['hide'=>'y','tags'=>'93'];
+if (isset($query['preview'])) $logData += ['hide'=>'y','tags'=>'93'];
+$logData += ['hide'=>'n','checked'=>'y','date'=>$date,'password'=>''];
+if (isset($query['draft'])) $logData['hide']='y';
+if (isset($query['pending'])) $logData['checked']='n';
+if (isset($query['scheduled'])) $logData['timestamp']=time()+3600;
+if (isset($query['unknownStatus'])) unset($logData['checked']);
+if (in_array($query['indexTemplate'] ?? '', ['categories','tags','archives'], true)) {
+    require View::getView('page_'.$query['indexTemplate']);
+    exit;
+}
 foreach ($emHooks['article_content_echo'] as $callback) $callback($logData, $logData);
 $log_content = $logData['log_content'];
 $excerpt = $logData['excerpt'];

@@ -53,11 +53,11 @@ npm run audit
 
 ## 安装包与 PWA
 
-使用 `npm run audit:pwa:engines` 在 Firefox 和 WebKit 验证注册与断网回退。测试会短暂停止自己创建的 PHP 进程，保留数据库并在同一端口重启。结果见 `.work/audit/pwa-engines.json`。站点检查的身份、令牌、脱敏导出、临时文件变动和浏览器管理操作由 `npm run audit:pwa` 验证。
+使用 `npm run audit:pwa:engines` 在 Firefox 和 WebKit 验证已登录用户和访客的自动注册、草稿隔离与断网恢复。测试会短暂停止自己创建的 PHP 进程，保留数据库并在同一端口重启。结果见 `.work/audit/pwa-engines.json`。站点检查的身份、令牌、脱敏导出、临时文件变动和浏览器管理操作由 `npm run audit:pwa` 验证。
 
 构建后运行 `npm run audit:theme`。需要 PHP CLI 的 tokenizer 扩展。脚本解压检查全部 PHP 文件并比对完整包、轻量包和静态包的资源，汇总和逐文件摘要写入 `.work/audit/theme.json`。CI 打包任务也运行此项。
 
-按上文完成本机准备后执行 `npm run audit:pwa`。测试进程启用临时站的开发模式，用测试插件观察挂载点。先验证空配置，再在临时库切换模式。检查浏览器实际解析的清单，模拟安装事件，断网访问、重试、更新及注销。在临时主题副本中修改版本标记模拟新版，结束后恢复。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
+按上文完成本机准备后执行 `npm run audit:pwa`。使用临时 EMLOG 开发模式和全新 Chrome 普通配置。核对登录与退出后的清单及安装条件、管理员手动注册、不同角色自动注册、草稿与密码保护。检查登录响应头和缓存文件摘要，模拟安装事件并复测断网、重试、更新和注销。测试仅在临时主题副本中模拟版本更新，结束后恢复。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
 
 ## 查看器与后台融合
 

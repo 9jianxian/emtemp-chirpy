@@ -382,6 +382,21 @@ function ch_prism_packs($body)
     return array_keys($packs);
 }
 
+// The controller may authorize a draft, a scheduled entry or a previously
+// unlocked post without adding a preview parameter. Check the source entry
+// before remapping a static homepage to a Chirpy index.
+function ch_public_front($kind, $data)
+{
+    if (!in_array($kind, ['home','post','page','categories','tags','archives'], true)
+        || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || Input::getStrVar('preview') !== ''
+        || (string)($data['password'] ?? '') !== '') return false;
+    if (!isset($data['logData']) && $kind !== 'post' && $kind !== 'page') return true;
+    $entry = $data['logData'] ?? $data;
+    $published = (int)($entry['timestamp'] ?? $entry['date'] ?? 0);
+    return ($entry['hide'] ?? '') === 'n' && ($entry['checked'] ?? '') === 'y'
+        && $published > 0 && $published <= time() && isset($entry['password']) && $entry['password'] === '';
+}
+
 function ch_render($kind, $data)
 {
     $cache = Cache::getInstance();
@@ -449,6 +464,7 @@ function ch_render($kind, $data)
         return $base . $n;
     };
 
+    $publicContent = ch_public_front($kind, $data);
     $route = Input::getStrVar('chirpy');
     if (($kind === 'home' || ($kind === 'page' && $logid === (int)Option::get('home_page_id')))
         && in_array($route, ['categories','tags','archives','about'], true)) {
@@ -603,16 +619,16 @@ function ch_render($kind, $data)
     $clickDiagrams = $mermaid && ch_option('click_diagrams') === '1';
     $clickMath = $math && ch_option('click_math') === '1';
     $lazyDiagrams = $clickDiagrams || ($mermaid && ch_option('lazy_diagrams') === '1');
-    $publicPage = !ISLOGIN && $kind!=='password' && $kind!=='missing' && empty($protected)
-        && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')===''
-        && Input::getStrVar('preview')==='';
-    $pwa = $publicPage ? ch_option('pwa') : '';
-    if (!$publicPage && !headers_sent()) {
+    // An installable page can still contain session-specific HTML. Keep
+    // anonymous-only delivery and downloads separate from PWA eligibility.
+    $pwa = $publicContent ? ch_option('pwa') : '';
+    $anonymousPage = $publicContent && !ISLOGIN;
+    if (!$anonymousPage && !headers_sent()) {
         header('Cache-Control: private, no-store');
         header('Referrer-Policy: no-referrer');
     }
     if (!in_array($pwa, ['1','offline'], true)) $pwa = '';
-    $cdn = $publicPage && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
+    $cdn = $anonymousPage && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
         && ch_option('assets')!=='local';
     [$source,$mirror,$staticHost]=$cdn ? ch_sources($config['assetsCommit']) : ['local','',''];
     $cdn=in_array($source,['public','hosted'],true);
@@ -676,7 +692,7 @@ function ch_render($kind, $data)
         $limit=ch_option('viewer_max');
         $viewLimit=in_array($limit,['4','8','12','16'],true) ? $limit : '8';
         $viewCaption=$gallery && ch_option('viewer_caption')!=='0';
-        $viewDownload=$publicPage && ch_option('viewer_download')==='1';
+        $viewDownload=$anonymousPage && ch_option('viewer_download')==='1';
     }
     if (!$hasMedia && !empty($posts)) {
         foreach ($posts as $card) {

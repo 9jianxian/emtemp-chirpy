@@ -27,6 +27,13 @@ if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_
     });
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Serve the two missing sample images locally. Playwright route interception
+// disables normal browser caching, including the worker's static cache path.
+if (getenv('AUDIT_PWA')==='1' && in_array(basename($path), ['devices-mockup.png','pages-source-light.png'],true)) {
+    header('Content-Type: image/png');
+    readfile('./content/templates/chirpy-emlog/assets/img/favicons/web-app-manifest-192x192.png');
+    exit;
+}
 if (getenv('AUDIT_PWA')==='1' && $path==='/content/uploadfile/202612/app.png') return false;
 if (getenv('AUDIT_PWA')==='1' && $path==='/other-worker.js') {
     header('Content-Type: application/javascript');
