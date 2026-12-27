@@ -1,6 +1,11 @@
 <?php
 if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
+// Only the two canonical front-controller URLs may serve PWA resources.
+if (in_array(Input::getStrVar('chirpy_pwa'), ['manifest','worker'], true)) {
+    require View::getView('pwa');
+}
+
 function chirpy_render_markdown($article, &$result)
 {
     // Older controllers expose only rendered HTML. Fetch the source only in that case.
@@ -126,5 +131,5 @@ function chirpy_settings_editor()
     $base=htmlspecialchars(TEMPLATE_URL,ENT_QUOTES,'UTF-8').'assets/';
     echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=116">',
         '<script defer data-ch-settings="',htmlspecialchars(json_encode($settings),ENT_QUOTES,'UTF-8'),
-        '" src="'.$base.'js/settings.js?v=116"></script>';
+        '" src="'.$base.'js/settings.js?v=117"></script>';
 }

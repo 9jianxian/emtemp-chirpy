@@ -353,6 +353,7 @@ function ch_numbers($current, $pages)
 
 function ch_search($posts)
 {
+    if (!headers_sent()) header('Cache-Control: private, no-store');
     $catalog = ch_tag_catalog($posts);
     $results = [];
     foreach ($posts as $row) {
@@ -449,7 +450,7 @@ function ch_render($kind, $data)
     $body = '';
     $lastYear = '';
     $isArticle = in_array($kind, ['post','page'], true);
-    $image = $isArticle ? ($data['log_cover'] ?? '') : '';
+    $image = $kind === 'page' ? ch_link_url($data['log_cover'] ?? '', true) : '';
     $caption = $imageAttrs = '';
     $progress = $resume = false;
     if ($kind === 'post') {
@@ -585,9 +586,16 @@ function ch_render($kind, $data)
     $clickDiagrams = $mermaid && ch_option('click_diagrams') === '1';
     $clickMath = $math && ch_option('click_math') === '1';
     $lazyDiagrams = $clickDiagrams || ($mermaid && ch_option('lazy_diagrams') === '1');
-    $cdn = !ISLOGIN && $kind!=='password' && $kind!=='missing' && empty($protected)
+    $publicPage = !ISLOGIN && $kind!=='password' && $kind!=='missing' && empty($protected)
         && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')===''
-        && Input::getStrVar('preview')==='' && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
+        && Input::getStrVar('preview')==='';
+    $pwa = $publicPage ? ch_option('pwa') : '';
+    if (!$publicPage && !headers_sent()) {
+        header('Cache-Control: private, no-store');
+        header('Referrer-Policy: no-referrer');
+    }
+    if (!in_array($pwa, ['1','offline'], true)) $pwa = '';
+    $cdn = $publicPage && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
         && ch_option('assets')!=='local';
     [$source,$mirror,$staticHost]=$cdn ? ch_sources($config['assetsCommit']) : ['local','',''];
     $cdn=in_array($source,['public','hosted'],true);

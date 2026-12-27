@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {checkWorker} from './worker.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
 const hosted='delivery&hosted=https://static.example.org/b/';
+assert.doesNotMatch(page('post=2&invalid_cover'),/invalid-cover/);
+for (const query of ['','pwa=wrong','post=2&protected&pwa=offline','preview=1&pwa=offline']) {
+  assert.doesNotMatch(page(query),/chirpy_pwa=|js\/pwa\.js|id="ch-install"|id="notification"/);
+}
+const install=page('pwa=1');
+assert.match(install,/href="\/blog\/\?chirpy_pwa=manifest"/);
+assert.doesNotMatch(install,/id="notification"/);
+const offline=page(hosted+'&pwa=offline');
+assert.match(offline,/data-ch-pwa="offline" data-scope="\/blog\/" src="\/blog\/content\/templates\/chirpy-emlog\/assets\/js\/pwa.js\?v=/);
+assert.match(offline,/id="notification"/);
+assert.doesNotMatch(offline.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,''),/href="https:\/\/static\.example\.org\/b\/.*manifest/);
+assert(!fs.existsSync(root+'/assets/img/favicons/site.webmanifest'));
+checkWorker(page);
 assert.match(page(hosted),/data-host="https:\/\/static.example.org\/b\/"/);
 assert.doesNotMatch(page(hosted),/theme-cdn\.min|body\.js/);
 assert.doesNotMatch(page('delivery'),/host\.min\.js|data-ch-assets|body\.js|data-retry|data-click/);

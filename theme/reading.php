@@ -24,7 +24,8 @@ function ch_first_image($source, $rendered = null)
 
 function ch_cover($row, $rendered = null)
 {
-    $src = (string)($row['log_cover'] ?? '');
+    $src = ch_link_url($row['log_cover'] ?? '', true);
+    if (isset($src[0]) && $src[0] === '#') $src = '';
     $fields = $row['fields'] ?? [];
     if ((string)($row['password'] ?? '') !== '') return [$src, '', ''];
     if ($src === '' && ch_option('first_image') === '1') {

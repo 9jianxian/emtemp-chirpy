@@ -9,6 +9,9 @@ require_once View::getView('module');
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+$nonce=base64_encode(random_bytes(18));
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'nonce-$nonce'; font-src 'self'; img-src 'self' data:", false);
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
 $advice = [
     'ok'=>'目录、独占锁、写入、读取校验与清理均通过。',
@@ -42,7 +45,6 @@ if ($method==='POST') {
         }
         header('Content-Type: application/json');
         header('Content-Disposition: attachment; filename="chirpy-cache.json"');
-        header('X-Content-Type-Options: nosniff');
         echo json_encode($export,JSON_PRETTY_PRINT);
         exit;
     } elseif ($operation==='warm' && ChirpyCatalog::enabled($kind)) {
@@ -118,7 +120,7 @@ function chirpy_cache_buttons($kind,$token)
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>缓存管理 · Chirpy</title>
 <link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">
-<style>
+<style nonce="<?= ch_e($nonce) ?>">
 body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabular-nums}
 #cache{width:min(94%,58rem);margin:3rem auto;padding:0 .5rem 2rem}
 #cache h1{margin:2rem 0 .5rem}#cache h2{font-size:1.25rem;margin:0 0 1rem}

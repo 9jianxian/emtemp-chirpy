@@ -30,6 +30,7 @@ jobs:
       - run: npm run build
         env:
           CHIRPY_BROWSER: '1'
+      - run: npm run audit:theme
       - name: Report progress if the browser process stopped
         if: failure() && hashFiles('.work/screenshots/*.png') != ''
         run: |

@@ -33,5 +33,6 @@ for(const file of files) {
   rows.push({file,http,sha:digest,matched});
   console.log(file,http,matched);
 }
-fs.writeFileSync('.work/'+(process.argv[2]?'custom-cdn':'cdn116')+'.json',JSON.stringify(rows,null,2)+'\n');
+const version=JSON.parse(fs.readFileSync('package.json')).version;
+fs.writeFileSync('.work/'+(process.argv[2]?'custom-cdn':'cdn-'+version)+'.json',JSON.stringify(rows,null,2)+'\n');
 assert(rows.every(r=>r.matched && r.http.startsWith('200 ')));

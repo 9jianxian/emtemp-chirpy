@@ -217,6 +217,7 @@
       active('ch_cdn_memory',!local);
       active('ch_icons',value('ch_navigation')==='1');
       active('ch_intro',value('ch_about')==='0');
+      active('ch_pwa_short',value('ch_pwa')!=='0');
       for(const key of ['ch_notice','ch_notice_url','ch_notice_footer']) active(key,value('ch_cc')==='custom');
       active('ch_related_slots',value('ch_related_cache')==='1');
       const caching=value('ch_related_cache')==='1' || value('ch_tag_cache')==='1';

@@ -141,7 +141,9 @@ for (const file of ['commons','home','categories','page','post','misc','theme'])
   const js = '/assets/js/dist/' + file + '.min.js';
   put(out + js, read(src + js));
 }
-fs.cpSync(src + '/assets/img', out + '/assets/img', {recursive:true});
+// The upstream manifest contains Liquid and an index.html start URL.
+fs.cpSync(src + '/assets/img', out + '/assets/img', {recursive:true,
+  filter:file=>path.basename(file)!=='site.webmanifest'});
 const lib = out + '/assets/lib';
 put(lib + '/qr.js', read('node_modules/qrcode-generator/dist/qrcode.mjs'));
 put(lib + '/qr.LICENSE', read('scripts/qr.LICENSE'));
@@ -194,6 +196,24 @@ for (const name of fs.readdirSync(out+'/views').filter(f=>f.endsWith('.php'))) {
     return url+'?v='+keys.get(asset);
   }));
 }
+// Only immutable same-site entries actually referenced by the generated views.
+// Keep workers outside the static mirror, including the small retirement script.
+const allow = {};
+for (const asset of ['css/jekyll-theme-chirpy.css','js/emlog.js','js/pwa.js','js/body.js',
+  'js/dist/home.min.js','js/dist/post.min.js','js/dist/page.min.js']) {
+  const key = 'assets/'+asset;
+  const digest = createHash('sha256').update(fs.readFileSync(out+'/'+key)).digest('hex');
+  if (keys.get(key)!==digest.slice(0,12)) throw Error('Review PWA versioned asset '+key);
+  allow[asset]=digest;
+}
+const worker=read('scripts/worker.js').replaceAll('\r\n','\n');
+const retire=once(worker,/} else \{\n  const files = __ASSETS__;[\s\S]*$/, '}\n');
+put(out+'/views/retire.js',once(retire,'__REVISION__',"''"));
+const active=once(once(worker,'__ASSETS__',JSON.stringify(allow)), '__OFFLINE__',
+  JSON.stringify(read('scripts/offline.html').replaceAll('\r\n','\n')));
+const revision=createHash('sha256').update(hosted.manifest.version).update(hosted.manifest.id)
+  .update(active).digest('hex').slice(0,24);
+put(out+'/views/worker.js',once(active,'__REVISION__',JSON.stringify(revision)));
 const files = fs.readdirSync(out, {recursive:true}).filter(f => fs.statSync(path.join(out,f)).isFile()).sort();
 candidate?.update('PHP 与同步回归');
 run(['tests/upstream.mjs'],root);

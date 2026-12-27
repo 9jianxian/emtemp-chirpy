@@ -1,7 +1,7 @@
 {
   "name": "chirpy-emlog",
   "private": true,
-  "version": "1.16.0",
+  "version": "1.17.0",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -23,6 +23,8 @@
     "audit:compare": "node tests/audit/run.mjs",
     "audit:cache": "node tests/audit/cache.mjs",
     "audit:settings": "node tests/audit/run.mjs --settings-only",
+    "audit:pwa": "node tests/audit/run.mjs --pwa-only",
+    "audit:theme": "node tests/audit/theme.mjs",
     "audit:settings:reports": "node tests/audit/settings-reports.mjs",
     "audit:low": "node tests/audit/run.mjs --low --baseline",
     "audit:low:check": "node tests/audit/low-report.mjs",

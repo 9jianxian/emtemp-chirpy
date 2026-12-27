@@ -11,7 +11,7 @@ export async function verifySettings(origin,key,seed,app,version) {
   const groups=schema.TplOptionsNavi.values;
   delete schema.TplOptionsNavi;
   const keys=Object.keys(schema);
-  assert.equal(keys.length,76);
+  assert.equal(keys.length,78);
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
   const checks=[], errors=[];
@@ -57,8 +57,15 @@ export async function verifySettings(origin,key,seed,app,version) {
         text:spec.multi?'textarea':'input[type=text]',image:'.tpl-block-upload input[type=file]'}[spec.type];
       assert(await form.locator('#'+k+' '+selector).count(),k+' '+selector);
     }
-    check('10 组 76 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===10 &&
+    check('10 组 78 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===10 &&
       (await html()).includes('?chirpy=about') && initial.ch_image_retry==='1');
+    check('旧配置默认关闭 PWA，隐藏短名称',initial.ch_pwa==='0' && await form.locator('#ch_pwa_short').isHidden());
+    await choose('pwa','offline');
+    await text('pwa_short','主屏阅读');
+    check('离线选项与短名称生效',(await guest.request.get(origin+'/?chirpy_pwa=manifest')).status()===200 &&
+      (await html()).includes('data-ch-pwa="offline"'));
+    await choose('pwa','0');
+    check('关闭后保留应用名称，移除安装入口',(await values()).ch_pwa_short==='主屏阅读' && !(await html()).includes('data-ch-pwa'));
     check('1.15 单选、社交链接、目录和授权沿用',initial.ch_cc==='1' && initial.ch_toc_depth==='3' &&
       initial.ch_gitlab==='https://gitlab.example.org/demo' && (await article()).includes('CC BY 4.0'));
     await change(()=>form.locator('#ch_about select').selectOption('320'));
@@ -166,7 +173,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     await load();
     const written=await values();
     for (const k of keys) assert.equal(written[k],sample[k],k+' after save');
-    check('76 项非默认输入全部保存及重载，旧双开关以点击为准',
+    check('78 项非默认输入全部保存及重载，旧双开关以点击为准',
       await form.locator('#ch_lazy_math select').inputValue()==='2' && await form.locator('#ch_lazy_diagrams select').inputValue()==='2');
     check('完整托管独立生效并保留公共地址',(await article()).includes('data-host="https://static.example.org/v1/"'));
     await tab('social');

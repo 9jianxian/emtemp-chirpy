@@ -86,7 +86,10 @@ export function compile(src, out, version) {
   write('toc-status','');
   write('toc', bind(include('toc'), {'if enable_toc':'$toc'}));
   write('refactor-content','{{ include.content }}');
+  write('notification',include('notification'));
   write('metadata-hook', `<link rel="alternate" type="application/rss+xml" href="${blog}rss.php">
+    <?php if ($pwa): ?><link rel="manifest" href="${blog}?chirpy_pwa=manifest">
+    <script defer data-ch-pwa="<?= ch_e($pwa) ?>" data-scope="${blog}" src="${path}assets/js/pwa.js"></script><?php endif; ?>
     <?php doAction('index_head'); ?>`);
   let head = once(include('head'), /{%[- ]+capture seo_tags[\s\S]*?{{ seo_tags }}/, `<meta name="description" content="<?= ch_e($metaDescription) ?>">
     <meta name="keywords" content="<?= ch_e($keywords) ?>">
@@ -203,6 +206,8 @@ export function compile(src, out, version) {
     if (name !== 'page' && !isPost) body += '<?php if ($empty): require View::getView("empty"); endif; ?>';
     if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
     let shell = strip(layout('default'));
+    shell = once(shell, /{% if site\.pwa\.enabled %}\s*{% include_cached notification\.html lang=lang %}\s*{% endif %}/,
+      '<?php if ($pwa === "offline"): ?>{% include notification.html lang=lang %}<?php endif; ?>');
     const access = /<div class="access">\s*{% include_cached update-list\.html lang=lang %}\s*{% include_cached trending-tags\.html lang=lang %}\s*<\/div>/;
     const originalPanel = shell.match(access);
     if (!originalPanel) throw Error('Review upstream panel layout');

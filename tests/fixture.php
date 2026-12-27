@@ -97,6 +97,7 @@ function _g($key) {
     }
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
     if ($key==='ch_static_host') return $q['hosted'] ?? '';
+    if ($key==='ch_pwa') return $q['pwa'] ?? '0';
     if (in_array($key,['ch_header_thumbs','ch_image_retry','ch_click_diagrams','ch_click_math'],true)) return isset($q[substr($key,3)])?'1':'0';
     if (isset($q['brand']) && in_array($key,['ch_favicon','ch_touch_icon','ch_share_image','ch_default_cover'],true)) return BLOG_URL.'samples/'.$key.'.svg';
     if ($key==='ch_font_mode') return $q['font'] ?? '';
@@ -168,6 +169,10 @@ class ParsedownExtra extends Parsedown {}
 addAction('article_content_echo', static function ($article, &$result) {
     $result['log_content'] .= '<!--plugin-preserved-->';
 });
+if (isset($query['chirpy_pwa'])) {
+    $_SERVER['REQUEST_METHOD']='GET';
+    $_SERVER['REQUEST_URI']=BLOG_URL.'?chirpy_pwa='.$query['chirpy_pwa'];
+}
 require View::getView('plugins');
 class Output {
     public static function ok($data) { exit(json_encode(['code'=>0, 'data'=>$data])); }
@@ -587,6 +592,7 @@ if (isset($query['media'])) {
 }
 if (isset($query['broken'])) $log_cover=BLOG_URL.'samples/broken.svg';
 if (isset($query['hero'])) $log_cover=BLOG_URL.'content/uploadfile/202612/lake.jpg';
+if (isset($query['invalid_cover'])) $log_cover='unsupported:invalid-cover';
 if ($layoutCase) {
     $log_title=$layoutCase['title'];
     $excerpt_raw=$layoutCase['description'];

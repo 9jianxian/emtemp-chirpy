@@ -7,6 +7,19 @@ $key = getenv('AUDIT_KEY');
 if (!$key || !$port) exit(1);
 $db = new mysqli('127.0.0.1', 'audit_boot', $key, 'chirpy_test', $port);
 $db->set_charset('utf8mb4');
+if (in_array($argv[1],['pwa-install','pwa-on','pwa-off'],true)) {
+    $stmt=$db->prepare($argv[1]==='pwa-install'
+        ? "INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)"
+        : "UPDATE audit_tpl_options_data SET data=? WHERE template='chirpy-emlog' AND name=?");
+    foreach (['ch_pwa'=>['pwa-on'=>'offline','pwa-install'=>'1','pwa-off'=>'0'][$argv[1]],
+        'ch_pwa_short'=>'阅读 & "Chirpy" 长名称'] as $name=>$value) {
+        $setting=serialize($value);
+        if ($argv[1]==='pwa-install') $stmt->bind_param('ss',$name,$setting);
+        else $stmt->bind_param('ss',$setting,$name);
+        $stmt->execute();
+    }
+    exit;
+}
 if ($argv[1]==='hide-about') {
     $db->query("UPDATE audit_blog SET hide='y' WHERE gid=320 AND type='page'");
     exit;
@@ -159,6 +172,10 @@ $options = array_replace($options, [
 ]);
 if (!empty($site['browsingOnly'])) {
     $options['active_plugins'] = serialize(['tpl_options/tpl_options.php']);
+    if (!empty($site['pwaOnly'])) {
+        $options['is_dev_mode']='y';
+        $options['active_plugins']=serialize(['tpl_options/tpl_options.php','theme_probe/theme_probe.php']);
+    }
     $options['isfullsearch'] = 'y';
     $stmt = $db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
     foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',

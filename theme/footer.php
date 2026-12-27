@@ -1,4 +1,7 @@
 <?php if (!defined('EMLOG_ROOT')) { exit('error!'); } ?>
+<?php if ($pwa): ?><div id="ch-install" class="small mb-3" hidden>
+    <button type="button" class="btn btn-link btn-sm p-0">安装此站点为应用</button>
+</div><?php endif; ?>
 <?php
 $police = trim(ch_option('police'));
 $footerText = trim(ch_option('footnote'));

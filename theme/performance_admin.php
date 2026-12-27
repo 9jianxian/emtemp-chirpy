@@ -9,6 +9,9 @@ require_once View::getView('module');
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+$nonce=base64_encode(random_bytes(18));
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'nonce-$nonce'; script-src 'nonce-$nonce'; font-src 'self'; img-src 'self' data:", false);
 require_once View::getView('presets');
 $plan=ch_performance_plan();
 $labels=['0'=>'关闭','1'=>'开启','original'=>'原版','smart'=>'智能精简','minimal'=>'系统字体'];
@@ -130,7 +133,7 @@ if ((ch_option('click_math')==='1' && $next['lazy_math']==='1') || (ch_option('c
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>性能优化 · Chirpy</title>
 <link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">
-<style>
+<style nonce="<?= ch_e($nonce) ?>">
 body{background:var(--main-bg);color:var(--text-color);overflow-wrap:anywhere}
 main{max-width:54rem;margin:auto;padding:2rem 1rem 4rem}h1{margin:1.4rem 0 .6rem}
 section{padding:1rem 1.2rem;border:1px solid var(--main-border-color);border-radius:.85rem;background:var(--card-bg)}
@@ -198,7 +201,7 @@ details{margin-top:1.5rem}summary{color:var(--link-color)}details p{margin-top:.
 <p id="delivery">仅在此标签页查看最近的加速故障。</p>
 <?php foreach ($_SESSION['chirpy_performance_history'] ?? [] as $line): ?><p><?= ch_e($line) ?></p><?php endforeach; ?>
 </details>
-<script>
+<script nonce="<?= ch_e($nonce) ?>">
 document.getElementById('ch-import')?.addEventListener('change',async e=>{
   const file=e.target.files[0], out=document.getElementById('ch-file-result'), input=document.querySelector('textarea');
   if (!file) return;

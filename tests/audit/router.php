@@ -27,6 +27,11 @@ if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_
     });
 }
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (getenv('AUDIT_PWA')==='1' && $path==='/other-worker.js') {
+    header('Content-Type: application/javascript');
+    echo 'self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));';
+    exit;
+}
 if (getenv('AUDIT_SCALE')==='1' && $path==='/prime-options' && $_SERVER['REQUEST_METHOD']==='POST') {
     $GLOBALS['auditSql'] = [0,0,0];
     $GLOBALS['auditParts'] = $GLOBALS['auditPlans'] = [];

@@ -26,13 +26,29 @@ const file=(id,title,summary,body)=>console.log(reportPage({version,sha},'dist/c
 const picture=(name,alt)=>'<details><summary>'+alt+'</summary><img style="max-width:100%" alt="'+alt+'" src="data:image/png;base64,'+
   fs.readFileSync(base+name+'.png').toString('base64')+'"></details>';
 const list=rows=>'<ol>'+rows.map(x=>'<li>'+escape(x)+'</li>').join('')+'</ol>';
+const theme=json(base+'theme.json'), pwa=json(base+'pwa.json');
+for(const data of [theme,pwa]) {
+  assert.equal(data.version,version);
+  assert.equal(data.sha256,sha);
+}
+file('theme-audit','安装包、PWA 与安全检查','本次检查针对独立测试站和下方摘要对应的 ZIP。未评估生产主机、服务器证书或实际安装的插件。'+
+  '本页汇总可复测项目，人工检查和部署注意事项见仓库 docs/THEME-AUDIT.md。',
+  '<h2>生成文件</h2>'+table(['核对项目','实测'],[
+    ['安装包字节',theme.bytes],['安装包文件',theme.files],['PHP 语法及直访保护',theme.phpFiles],
+    ['通过 View::getView 的包含语句',theme.includes],['页面布局',theme.views],['许可文件',theme.licenses],
+    ['与独立镜像逐字节核对的资源',theme.assets],['设置项',settings.controls],['管理与缓存检查',cache.total]])+
+  '<p>跳过项目为 '+escape(cache.skipped.join('、')||'无')+'。</p>'+
+  '<h2>安装和更新</h2><p>Chromium '+escape(pwa.browser)+'。安装提示由事件模拟，实际注册和断网重试由浏览器执行。</p>'+
+  picture('offline-mobile','查看手机离线页')+list(pwa.checks)+
+  '<h2>静态缓存范围</h2><p>本次观察到 '+pwa.cached+' 个资源。以下路径均相对于本站主题 assets 目录。每项须匹配构建参数和 SHA-256。</p>'+
+  list(theme.workerFiles)+'<h2>上线前</h2><p>确认 HTTPS、站点目录和反向代理缓存规则。仅在可信作者和插件环境中使用原始 HTML。对公网请求有隐私限制时请选择仅本站。切换主题前先停用离线功能。</p>');
 const renderTypes={checkon:'开关',text:'文本',number:'数字',image:'图片与地址',radio:'单选'};
 const ui=(k,s)=>k==='ch_about'?'搜索选择':k==='ch_toc_depth'?'下拉选择':
   /^ch_(click|lazy)_(diagrams|math)$/.test(k)?'合并加载方式':s.multi?'多行文本':renderTypes[s.type];
 const preset=(k,s)=>k==='ch_assets'?'公共 CDN':s.type==='checkon'?s.default==='1'?'开启':'关闭':
   s.values?.[s.default] || s.default || '留空';
 file('settings','设置项与默认值审计',Object.keys(labels).length+' 组、'+keys.length+
-  ' 个字段。保留全部旧键，新增三项版权设置。只有加载失败时的重试按钮改为默认提供。已保存的关闭值继续生效。',
+  ' 个字段。保留全部旧键，新增 PWA 模式和短名称。已保存的关闭值继续生效。',
   '<p>关于页默认不绑定。版权默认不声明。图表和公式各由一个选择器控制两个旧字段。未配置的可选管理入口保持关闭。</p>'+
   Object.entries(labels).map(([group,name])=>'<h2>'+escape(name)+'</h2>'+table(['设置','字段','控件','默认值','设置说明'],
     keys.filter(k=>control[k].labels===group).map(k=>{
@@ -55,8 +71,8 @@ const results=browsers.map(engine=>{
   return [engine,c.requests,c.fallback.join(', '),data.blocked1];
 });
 let network='<p>本次未提供公网文件抽测记录。</p>';
-if(fs.existsSync('.work/cdn116.json')) {
-  const records=json('.work/cdn116.json');
+if(fs.existsSync('.work/cdn-'+version+'.json')) {
+  const records=json('.work/cdn-'+version+'.json');
   assert.equal(records.length,18);
   for (const item of records) {
     assert(!item.file.includes('..') && /^[\w./-]+$/.test(item.file));
@@ -71,7 +87,7 @@ file('settings-cdn','公共 CDN 配置与故障回退','公开页面默认使用
   '<h2>独立抽测默认公网目录</h2><p>仅核对该轮文件内容，不推断其他供应商、运营商和地区的可用性。</p>'+network);
 
 const rows=f=>read(f).trim().split(/\r?\n/).slice(1).map(s=>s.split('\t'));
-const previous=new Map(rows('docs/audit/1.15.0.tsv').map(r=>[r.slice(0,3).join('/'),r.slice(3)]));
+const previous=new Map(rows('docs/audit/1.16.0.tsv').map(r=>[r.slice(0,3).join('/'),r.slice(3)]));
 const measurements=rows(base+'report/measurements.tsv');
 assert.equal(measurements.length,previous.size);
 const delta=[];
@@ -81,7 +97,7 @@ for(const r of measurements) {
   if(r.slice(3).join('/')!==ref.join('/')) delta.push([id,ref[2],r[5],ref[3],r[6]]);
 }
 file('settings-regression','升级兼容与双站回归',report.records.length+' 组页面与视口，'+measurements.length+
-  ' 条区域记录。相较 1.15.0，'+delta.length+' 条测量变化。相同的差异计数不代表每个像素相同。',
+  ' 条区域记录。相较 1.16.0，'+delta.length+' 条测量变化。相同的差异计数不代表每个像素相同。',
   '<h2>兼容性</h2><p>旧 CC 开关继续区分授权与不声明。保留完整托管和公共库镜像的旧优先级。两项加载开关同时开启时点击优先。</p>'+
   '<p>缓存及面板 '+cache.total+' 项通过。未覆盖项目为 '+escape(cache.skipped.join('、')||'无')+'。</p>'+
   '<h2>变动记录</h2>'+table(['视口 / 页面 / 区域','旧像素差','新像素差','旧百分比','新百分比'],delta)+

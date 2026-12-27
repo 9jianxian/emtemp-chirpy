@@ -47,6 +47,11 @@ export async function verifyPanel(origin,key,seed,app) {
     check('尚未创建令牌时拒绝管理员变更',noToken.status()===403);
     const res=await admin.goto(url);
     assert.equal(res.status(),200);
+    const policy=response=>response.headers()['x-content-type-options']==='nosniff' &&
+      response.headers()['x-frame-options']==='DENY' && response.headers()['cache-control'].includes('no-store') &&
+      ["default-src 'none'","frame-ancestors 'none'","form-action 'self'","base-uri 'none'"].every(rule=>
+        response.headers()['content-security-policy']?.includes(rule));
+    check('缓存面板禁止外部脚本、嵌入和跨站表单',policy(res) && !res.headers()['content-security-policy'].includes('script-src'));
     assert.doesNotMatch(await admin.content(),/Fatal error|Warning:|Notice:|Deprecated:/);
     check('仅本次会话显示两类状态',res.headers()['cache-control'].includes('no-store') &&
       await admin.locator('#cache section').count()===2);
@@ -141,7 +146,10 @@ export async function verifyPanel(origin,key,seed,app) {
     check('实际表单提交后重定向显示清理结果',admin.url()===url && /清理了 \d+ 份数据/.test(await admin.locator('[role=status]').innerText()));
     check('管理员清空后两类数据均移除',['tags','years','related','markdown'].every(k=>!count(k)));
     check('管理员性能入口与缓存入口独立',menuContent.includes('index.php?chirpy_performance=1'));
-    await admin.goto(performance);
+    const performanceResponse=await admin.goto(performance);
+    check('性能面板仅授权本次脚本，状态说明正常执行',policy(performanceResponse) &&
+      performanceResponse.headers()['content-security-policy'].includes("script-src 'nonce-") &&
+      (await admin.locator('#delivery').textContent()).includes('五分钟'));
     const original=await admin.locator('section').innerText();
     const form=await admin.locator('form').first().evaluate(n=>Object.fromEntries(new FormData(n)));
     check('六套方案可预览八项设置',await admin.locator('article').count()===8 && await admin.locator('nav a').count()===6 && original.includes('智能精简'));
