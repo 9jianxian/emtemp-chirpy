@@ -12,6 +12,7 @@ set_error_handler(static function ($level, $message, $file, $line) {
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 parse_str($argv[2] ?? '', $query);
+if (!isset($query['delivery'])) define('CHIRPY_LOCAL_ASSETS',true);
 $layoutCase = isset($query['layoutCase']) ? json_decode(file_get_contents(__DIR__.'/layout.json'),true) : [];
 define('ISLOGIN', isset($query['preview']));
 class User {
@@ -87,6 +88,8 @@ class Url {
 }
 function _g($key) {
     $q = $GLOBALS['query'];
+    if (isset($q['no_settings'])) throw new RuntimeException('Unnecessary template settings access');
+    if ($key==='ch_assets' && isset($q['local'])) return 'local';
     if ($key==='ch_fold_comments' && isset($q['fold'])) return '1';
     if ($key==='ch_tag_filter' && isset($q['filter'])) return '1';
     if (isset($q['layoutCase'])) {

@@ -10,6 +10,16 @@ header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Frame-Options: DENY');
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
+$advice = [
+    'ok'=>'目录、独占锁、写入、读取校验与清理均通过。',
+    'key'=>'请检查站点 AUTH_KEY 是否已配置且至少 16 字节。',
+    'directory'=>'请核对缓存目录的真实路径、所有者和写入权限，避免使用链接目录。',
+    'lock'=>'独占锁不可用。请稍后重试，若持续失败请检查文件锁支持与锁文件权限。',
+    'write'=>'写入失败。请检查磁盘配额和目录写入权限。',
+    'read'=>'回读校验失败。请检查文件系统是否支持一致读取和原子替换。',
+    'cleanup'=>'试写文件清理失败，请检查目录删除权限。',
+    'pending'=>'已检测到待刷新标记。请执行一次预热，若仍失败请检查文件锁和目录权限。'
+];
 if ($method==='POST') {
     $token = (string)LoginAuth::getToken();
     if ($token==='' || !hash_equals($token,Input::postStrVar('token'))) {
@@ -19,19 +29,43 @@ if ($method==='POST') {
     LoginAuth::checkToken();
     $operation = Input::postStrVar('operation');
     $kind = Input::postStrVar('kind');
-    if ($operation==='warm' && ChirpyCatalog::enabled($kind)) {
-        if ($kind==='tags') ChirpyCatalog::remember('tags','ch_tag_catalog');
+    if ($operation==='diagnose' && $kind==='all') {
+        $message = $advice[ChirpyCatalog::diagnose()];
+    } elseif ($operation==='export' && $kind==='all') {
+        $status = ChirpyCatalog::inspect();
+        $export = ['available'=>(bool)$status,'skipped'=>$status['failed'] ?? 0];
+        foreach (ChirpyCatalog::KINDS as $type=>$_) {
+            $export[$type] = ['enabled'=>ChirpyCatalog::enabled($type),'slots'=>ChirpyCatalog::slots($type)] +
+                array_intersect_key($status['counts'][$type] ?? [],array_flip(['live','stale','bytes','last','until']));
+        }
+        header('Content-Type: application/json');
+        header('Content-Disposition: attachment; filename="chirpy-cache.json"');
+        header('X-Content-Type-Options: nosniff');
+        echo json_encode($export,JSON_PRETTY_PRINT);
+        exit;
+    } elseif ($operation==='warm' && ChirpyCatalog::enabled($kind)) {
+        $totals = ['hit'=>0,'build'=>0,'bypass'=>0,'skip'=>0];
+        if ($kind==='tags') {
+            ChirpyCatalog::remember('tags','ch_tag_catalog');
+            ++$totals[ChirpyCatalog::events()[$kind] ?? 'bypass'];
+        }
         else {
             $db = Database::getInstance();
             $sorts = Cache::getInstance()->readCache('sort') ?: [];
             $query = $db->query('SELECT gid,sortid,tags FROM ' . DB_PREFIX . 'blog WHERE ' . ch_related_filter(0) .
                 " AND LENGTH(COALESCE(password,''))=0 ORDER BY date DESC,gid DESC LIMIT 3");
             while ($row = $db->fetch_array($query)) {
-                ch_related_ids((int)$row['gid'],ch_categories($sorts,$row['sortid']),ch_tag_ids($row['tags']));
+                $categories = ch_categories($sorts,$row['sortid']);
+                $tags = ch_tag_ids($row['tags']);
+                if (!$categories && !$tags) { ++$totals['skip']; continue; }
+                ch_related_ids((int)$row['gid'],$categories,$tags);
+                ++$totals[ChirpyCatalog::events()[$kind] ?? 'bypass'];
             }
         }
-        $status = ChirpyCatalog::inspect();
-        $message = !empty($status['counts'][$kind]['live']) ? '预热完成。' : '未能写入缓存，页面仍可实时计算。';
+        $message = ChirpyCatalog::KINDS[$kind].'预热 · 新建 '.$totals['build'].'，已命中 '.$totals['hit'].'，未写入 '.$totals['bypass'].'。';
+        if (!array_sum($totals)) $message .= '没有可预热的公开文章。';
+        if ($totals['skip']) $message .= '跳过无分类和标签的文章 '.$totals['skip'].' 篇。';
+        if ($totals['bypass']) $message .= '页面仍可实时计算，请运行读写自检。';
     } elseif (in_array($operation,['expired','clear'],true) && ($kind==='all' || isset(ChirpyCatalog::KINDS[$kind]))) {
         $status = ChirpyCatalog::inspect($operation,$kind);
         $message = $status ? "清理了 {$status['removed']} 份数据，跳过 {$status['failed']} 份。" : '缓存未初始化或暂时不可用。';
@@ -55,6 +89,8 @@ function chirpy_cache_buttons($kind,$token)
         <input type="hidden" name="token" value="<?= ch_e($token) ?>">
         <input type="hidden" name="kind" value="<?= ch_e($kind) ?>">
         <?php if ($kind==='all'): ?>
+            <button class="post-tag" name="operation" value="diagnose">读写自检</button>
+            <button class="post-tag" name="operation" value="export">导出状态 JSON</button>
             <button class="post-tag" name="operation" value="expired">清理过期和无效数据</button>
             <details><summary>清空全部缓存</summary>
                 <p>下次访问会重新计算已开启的缓存。文章和设置保持不变。</p>
@@ -111,6 +147,7 @@ body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabu
 </section>
 <?php endforeach; ?>
 </div>
+<p>自检将创建并移除一份临时文件。导出仅包含开关、容量、数量、字节数与时间，不含目录和文章内容。</p>
 <p>面板只核对当前文件。不保存访问日志、正文或历史命中次数。</p>
 <?php chirpy_cache_buttons('all',$token); ?>
 </main></body></html>

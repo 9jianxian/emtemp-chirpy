@@ -1,4 +1,4 @@
-// Loaded only for explicitly enabled article features. All URLs come from the compiled view.
+// Explicit lazy loading or non-blocking CDN diagrams. All URLs come from the compiled view.
 (() => {
   const sources = document.currentScript.dataset;
   const content = document.querySelector('main article > .content');
@@ -15,7 +15,7 @@
     });
   }
 
-  function near(nodes,init,render) {
+  function near(nodes,init,render,immediate=false) {
     if (!nodes.length) return;
     let ready, queue=Promise.resolve();
     const waiting=new Set(nodes);
@@ -38,21 +38,22 @@
       });
     }
     const flush=()=>enqueue([...waiting]);
-    if (!observer) return flush();
+    if (!observer || immediate) return flush();
     nodes.forEach(n=>observer.observe(n));
     window.addEventListener('beforeprint',flush,{once:true});
   }
 
   // Wait for Chirpy's page module and the Markdown DOM adjustments.
-  document.addEventListener('DOMContentLoaded',()=>{
+  document.addEventListener('DOMContentLoaded',async()=>{
+    if (window.chirpyDelivery) await window.chirpyDelivery.ready;
     if (sources.diagrams) {
       const diagrams=[...content.querySelectorAll('pre > code.language-mermaid')].map(n=>n.parentElement);
-      near(diagrams,()=>script(sources.diagrams),batch=>new Promise((resolve,reject)=>{
+      near(diagrams,()=>window.chirpyDelivery?.diagrams() ?? script(sources.diagrams),batch=>new Promise((resolve,reject)=>{
         document.dispatchEvent(new CustomEvent('chirpy-render-diagrams',{detail:{
           codes:batch.map(pre=>pre.querySelector('code.language-mermaid')),
           done:ok=>ok?resolve():reject(new Error('Diagram rendering failed'))
         }}));
-      }));
+      }), 'immediate' in sources);
     }
     if (sources.math) {
       const groups=[];

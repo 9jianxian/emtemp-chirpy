@@ -29,7 +29,7 @@
 
 本轮分档为 1、4、8、16 和 32 个并行进程。每档轮换热点、分散文章和四种搜索词。另做 30 秒八进程混合读写，四次更新同一篇合成文章，并在每轮读回核对。完成后运行 `npm run audit:scale:check`，检查分位数、每档分布、浏览器输出和窄屏离线表格。
 
-`npm run audit:cache` 要求已经构建 ZIP 且准备好双站样本。独立站只在该专项启用三种合成用户身份和隔离的面板路由。测试使用 EMLOG 登录、会话和令牌接口，检查拒绝路径、预热、清理和权限变化。另用一次性目录验证失效、主进程清理与重建进程竞争、进程中止恢复。保留 `dist/chirpy-cache-1.12.0.json`、同名 HTML 和 `.work/audit/cache-*.png`。报告不包含凭据。详见[缓存专项](CACHE-SECURITY.md)。
+`npm run audit:cache` 要求已经构建 ZIP 且准备好双站样本。独立站只在该专项启用三种合成用户身份和隔离的面板路由。测试使用 EMLOG 登录、会话和令牌接口，检查拒绝路径、预热命中、自检、导出白名单、清理和权限变化。另用一次性目录验证失效、主进程清理与重建进程竞争、进程中止恢复。保留 `dist/chirpy-cache-1.13.0.json`、同名 HTML 和 `.work/audit/cache-*.png`。报告不包含凭据。详见[缓存专项](CACHE-SECURITY.md)。
 
 本轮另测图文和组件手册的主栏截图、文章标签和许可声明。`end` 记录评论区、页脚与文末容器的实际布局框，一侧缺少的区域保留为空。分别查看主栏与整页的差异，避免将原生评论产生的高度归入正文样式。
 
@@ -46,6 +46,19 @@ npm run audit
 ```
 
 缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
+
+## 1.13.0 低带宽与实时搜索
+
+先按上文准备独立 MySQL、EMLOG、Chromium 和双站样本，运行 `npm run build`。保留从 [1.12.0 源码](https://github.com/9jianxian/emtemp-chirpy/tree/2858907d665d8b03ab476c70f04dd5433c090711) 构建的旧安装包，复制到 `.work/stable-1.12.0.zip`。对照包 SHA-256 为 `c2bb313f58e163d033987981fb291042b5bc2b8900e8169c008fb8503770ea1d`。哈希不匹配时先查构建环境和文件差异，测试拒绝加载未知的旧 PHP 代码。
+
+```sh
+npm run audit:low
+npm run audit:low:check
+```
+
+第一条命令在临时站部署两版，使用 1,000 篇合成文章和 32 MiB PHP 限额。分开测量关闭插件、只开启 tpl_options 的公开与空搜索。按版本交替，每组计时九次。随后在浏览器拦截全部流量，首页、普通文章、仅图表的独立页面分别模拟 1、2、3 Mbps 源站。另测 1 Mbps 仅本站、失败回退和延迟加载。模拟 CDN 使用包内锁定文件。详情见[限速方法](LOW-BANDWIDTH.md)和[搜索结果](SEARCH.md)。
+
+第二条命令对照当前安装包摘要、查询计数、样本数量和流量，输出 `dist/chirpy-low-1.13.0.html`、`dist/chirpy-search-1.13.0.html`，并在 320、1440 px 检查离线表格。保存 `dist/chirpy-low-1.13.0.json` 作为两份报告共同的原始记录。此次不执行扩容和混合压力测试。双站对照在临时路由中锁定本地模式以排除外部网络变量，默认 CDN 的 36 组外观对照随 `npm test` 单独验证。
 
 ## 隔离方式
 

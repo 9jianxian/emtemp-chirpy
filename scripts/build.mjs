@@ -10,6 +10,7 @@ import { bundleMarkdown } from './markdown.mjs';
 import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
 import { adaptReader } from './reader.mjs';
+import {delivery,deliveryView} from './delivery.mjs';
 import {adapterKey, classify, startCandidate, verified} from './upstream.mjs';
 import {compareBuilds} from './comparison.mjs';
 
@@ -163,6 +164,7 @@ put(lib + '/bootstrap.LICENSE', read('node_modules/bootstrap/LICENSE'));
 put(lib + '/popper.LICENSE', read('node_modules/@popperjs/core/LICENSE.md'));
 put(lib + '/sources.md', read(stage + '/lib/README.md'));
 put(out + '/upstream.json', JSON.stringify(next,null,2));
+await delivery(out,next.assets,read,put);
 // Preload only the two regular faces, using the same URLs as the locked CSS.
 const fontPreloads = ['Source Sans Pro','Lato'].map(family=>{
   const faces=read(fonts).match(/@font-face\{[^}]*\}/g).filter(rule=>
@@ -179,6 +181,7 @@ for (const name of fs.readdirSync(out+'/views').filter(f=>f.endsWith('.php'))) {
   if (name!=='missing.php') {
     const style='<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">';
     html=once(html,style,fontPreloads+'\n  '+style);
+    html=deliveryView(html,fontPreloads);
   }
   put(file,html.replace(/<\?= ch_e\(TEMPLATE_URL\) \?>(assets\/[\w./-]+\.(?:js|css))(?=")/g,(url,asset)=>{
     if (!keys.has(asset)) keys.set(asset,createHash('sha256').update(fs.readFileSync(out+'/'+asset)).digest('hex').slice(0,12));

@@ -76,8 +76,15 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
             exit;
         }
     }
-    if (preg_match('~/admin/(?:tag|article|sort|data|configure|template|plugin)\.php$~D', $chirpyAdmin)
-        && (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' || Input::getStrVar('action') !== '')) {
+    // Do not evict on opening the editor, author lookup, or update checks.
+    $chirpyChanges = [
+        'tag'=>['add_tag','update_tag','del_tag','operate_tag'],
+        'article'=>['del','tag','pub','operate_log'],
+        'sort'=>['save','del','taxis'], 'data'=>['import','Cache'],
+        'template'=>['use','upgrade_done'], 'plugin'=>['active','inactive','inactive_all','save_setting'],
+    ];
+    if (preg_match('~/admin/([a-z]+)\.php$~D', $chirpyAdmin,$chirpyMatch)
+        && in_array(Input::getStrVar('action') ?: Input::postStrVar('action'),$chirpyChanges[$chirpyMatch[1]] ?? [],true)) {
         register_shutdown_function('chirpy_expire_catalog');
     }
 }

@@ -106,14 +106,21 @@
   }
   const scope = article.dataset.chResume && 'chirpy:reading:' + new URL($('#avatar').href).pathname + ':';
   const key = scope && scope + article.dataset.chResume;
+  const resetKey = scope && scope + 'reset';
+  let generation;
   let cleared = false;
   let anchor = targetByHash(), previous;
-  if (key && !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+  if (key) {
     try {
-      const stored = JSON.parse(localStorage.getItem(key));
+      generation = localStorage.getItem(resetKey);
+      const raw = localStorage.getItem(key);
+      let stored;
+      try { stored=JSON.parse(raw); } catch { /* Remove a corrupt bookmark below. */ }
       if (stored && Number.isFinite(stored.time) && Date.now()>=stored.time &&
           Date.now()-stored.time < 30*86400000 && Number.isFinite(stored.fraction) &&
-          stored.fraction>0 && stored.fraction<1) previous = stored;
+          stored.fraction>0 && stored.fraction<1) {
+        if (!location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') previous = stored;
+      } else if (raw!==null) localStorage.removeItem(key);
     } catch { /* Storage is optional. */ }
   }
   function fraction() {
@@ -209,15 +216,23 @@
     clear.className = 'post-tag ch-clear-reading';
     clear.textContent = '清除本站阅读记录';
     clear.setAttribute('aria-live','polite');
+    const reset=()=>{
+      cleared=true;
+      clearTimeout(idle);
+      previous=resting=null;
+      clear.textContent='本站阅读记录已清除';
+    };
+    window.addEventListener('storage',event=>{
+      if (event.key===resetKey || event.key===null) reset();
+    });
     clear.addEventListener('click',()=>{
       try {
         for (let i=localStorage.length-1;i>=0;i--) {
           const name=localStorage.key(i);
           if (name?.startsWith(scope) && /^\d+$/.test(name.slice(scope.length))) localStorage.removeItem(name);
         }
-        cleared = true;
-        previous = resting = null;
-        clear.textContent = '本站阅读记录已清除';
+        localStorage.setItem(resetKey,String(Date.now()));
+        reset();
       } catch { clear.textContent = '浏览器限制了存储，点击重试'; }
     });
     (article.querySelector('.post-tail-wrapper') || article).append(clear);
@@ -226,7 +241,7 @@
     window.addEventListener('scroll',()=>{
       clearTimeout(idle);
       idle=setTimeout(()=>{
-        if (previous || anchor || location.hash || !content.getClientRects().length) return;
+        if (cleared || previous || anchor || location.hash || !content.getClientRects().length) return;
         const mark=bookmark();
         resting=mark.section && mark.fraction>0 && mark.fraction<1 ? {mark,width:innerWidth} : null;
       },180);
@@ -240,6 +255,8 @@
     if (cleared || !content.getClientRects().length) return;
     const mark=bookmark();
     try {
+      // A background or frozen tab may not yet have received the storage event.
+      if (localStorage.getItem(resetKey)!==generation) return;
       if (mark.fraction>0.01 && mark.fraction<0.99)
         localStorage.setItem(key,JSON.stringify(mark));
       else localStorage.removeItem(key);

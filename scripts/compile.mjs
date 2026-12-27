@@ -105,9 +105,9 @@ export function compile(src, out, version) {
   js = once(js, '{% include jsdelivr-combine.html urls=urls %}', "{% assign urls = urls | remove_first: ',' %}{% include jsdelivr-combine.html urls=urls %}");
   js = once(js, /{% if page.mermaid %}[\s\S]*?{% endif %}/,'');
   js = once(js, '<script defer src="{{ script | relative_url }}"></script>', `
-    <?php if ($mermaid && !$lazyDiagrams): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
-    <?php if ($lazyDiagrams || $lazyMath): ?><script defer data-ch-defer src="${path}assets/js/deferred.js"
-      <?php if ($lazyDiagrams): ?>data-diagrams="${path}${origin.mermaid.js.slice(1)}"<?php endif; ?>
+    <?php if ($mermaid && !$diagramLoader): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
+    <?php if ($diagramLoader || $lazyMath): ?><script defer data-ch-defer src="${path}assets/js/deferred.js"
+      <?php if ($diagramLoader): ?><?= $lazyDiagrams ? '' : 'data-immediate' ?> data-diagrams="${path}${origin.mermaid.js.slice(1)}"<?php endif; ?>
       <?php if ($lazyMath): ?>data-config="${path}assets/js/data/mathjax.js" data-math="${path}${origin.mathjax.js.slice(1)}"<?php endif; ?>></script><?php endif; ?>
     <?php foreach ($prismPacks as $pack): ?><script defer src="${path}assets/lib/prism/<?= ch_e($pack) ?>.js"></script><?php endforeach; ?>
     <script defer src="${path}assets/js/emlog.js"></script>

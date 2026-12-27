@@ -185,7 +185,7 @@ export async function checkReading(open,host,screenshot,compare,ref) {
 }
 
 async function checkControls(open,host,screenshot) {
-  const page=await open({width:1440,height:900});
+  const page=await open({width:1440,height:900},1,false,true);
   await page.goto(host+enabled+'&depth=2');
   await page.locator('#toc a').first().waitFor();
   assert.equal(await page.locator('#toc a').count(),40);
@@ -211,6 +211,12 @@ async function checkControls(open,host,screenshot) {
   assert(value.fraction>.2 && value.fraction<1);
   assert.deepEqual(Object.keys(value).sort(),['block','fraction','hint','offset','section','time']);
   assert(value.section && Number.isInteger(value.block) && value.offset>=0);
+  await page.evaluate(mark=>localStorage.setItem('chirpy:reading:/blog/:2',
+    JSON.stringify({...mark,time:Date.now()-31*86400000})),value);
+  await page.goto(host+enabled);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('chirpy:reading:/blog/:2')),null);
+  await page.goto(host);
+  await page.evaluate(mark=>localStorage.setItem('chirpy:reading:/blog/:2',JSON.stringify(mark)),value);
   await page.goto(host+enabled);
   await page.waitForFunction(y=>Math.abs(scrollY-y)<8,y);
   await page.goto(host+enabled+'#custom-heading');
@@ -220,9 +226,16 @@ async function checkControls(open,host,screenshot) {
     localStorage.setItem('chirpy:reading:/other/:2','keep');
     localStorage.setItem('chirpy:reading:/blog/:pref','keep');
   });
+  const other=await open(page.viewportSize(),1,false,page.context());
+  await other.goto(host+enabled);
+  await other.evaluate(()=>window.scrollTo(0,1500));
   await page.locator('.ch-clear-reading').focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.ch-clear-reading').textContent(),'本站阅读记录已清除');
+  await other.getByText('本站阅读记录已清除').waitFor({state:'attached'});
+  await other.goto(host);
+  assert.equal(await other.evaluate(()=>localStorage.getItem('chirpy:reading:/blog/:2')),null);
+  await other.close();
   assert.equal(new URL(page.url()).hash,'#custom-heading');
   await page.evaluate(()=>window.scrollTo(0,1000));
   await page.goto(host+path+'&toc=off');

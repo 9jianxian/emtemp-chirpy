@@ -131,6 +131,7 @@ final class ChirpyCatalog
 
     private static function revision($dir,$kind)
     {
+        if (self::pending($dir)) return null;
         $generation = self::read($dir,'revision');
         if (!$generation) return null;
         $keys = [$generation['all'] ?? '', $generation[$kind] ?? '', self::option('cache_epoch'),
@@ -153,14 +154,70 @@ final class ChirpyCatalog
         return false;
     }
 
+    private static function pending($dir)
+    {
+        $path = "$dir/pending.lock";
+        clearstatcache(true,$path);
+        return is_link($path) || file_exists($path);
+    }
+
+    // If an administrator is inspecting the directory during a save, leave a
+    // bounded, empty marker. No reader may trust the old generation meanwhile.
+    private static function deferRotation($dir)
+    {
+        $path = "$dir/pending.lock";
+        $handle = @fopen($path,'xb');
+        if (!$handle) return;
+        if (DIRECTORY_SEPARATOR!=='\\') @chmod($path,0600);
+        fclose($handle);
+    }
+
+    private static function recover($dir)
+    {
+        $gate = self::lock("$dir/gate.lock",LOCK_EX);
+        if (!$gate) return false;
+        try {
+            $dirty = self::pending($dir);
+            if (!$dirty && self::read($dir,'revision')) return true;
+            $path = "$dir/pending.lock";
+            if ($dirty && (!self::safe($path) || !@unlink($path))) return false;
+            if (self::rotate($dir,'all')) return true;
+            self::deferRotation($dir);
+            return false;
+        } finally { fclose($gate); }
+    }
+
     public static function invalidate()
     {
         $dir = self::directory(false);
         if (!$dir) return false;
         $gate = self::lock("$dir/gate.lock",LOCK_EX);
-        if (!$gate) return false;
-        try { return self::rotate($dir,'all'); }
-        finally { fclose($gate); }
+        if ($gate) {
+            try { if (self::rotate($dir,'all')) return true; }
+            finally { fclose($gate); }
+        }
+        self::deferRotation($dir);
+        return false;
+    }
+
+    // Administrator initiated. Do not touch a real slot or rotate its revision.
+    public static function diagnose()
+    {
+        if (!defined('AUTH_KEY') || !is_string(AUTH_KEY) || strlen(AUTH_KEY)<16) return 'key';
+        $dir = self::directory(true);
+        if (!$dir) return 'directory';
+        $gate = self::lock("$dir/gate.lock",LOCK_EX,150);
+        if (!$gate) return 'lock';
+        try {
+            $name = 'probe-'.bin2hex(random_bytes(8));
+            $path = "$dir/$name.php";
+            $data = ['probe'=>true];
+            if (!self::write($path,self::pack($name,$data))) return 'write';
+            $ok = self::read($dir,$name)===$data;
+            if (!self::safe($path) || !@unlink($path)) return 'cleanup';
+            if (!$ok) return 'read';
+            return self::pending($dir) ? 'pending' : 'ok';
+        } finally { fclose($gate); }
     }
 
     private static function valid($kind,$rows)
@@ -233,13 +290,7 @@ final class ChirpyCatalog
             return $compute();
         };
         if (!$dir) return $fallback();
-        if (!self::read($dir,'revision')) {
-            $gate = self::lock("$dir/gate.lock",LOCK_EX);
-            if (!$gate) return $fallback();
-            $ok = self::read($dir,'revision') || self::rotate($dir,'all');
-            fclose($gate);
-            if (!$ok) return $fallback();
-        }
+        if ((self::pending($dir) || !self::read($dir,'revision')) && !self::recover($dir)) return $fallback();
         // Two choices per bucket retain a frequently read article on collisions.
         $digest = hash('sha256',$key);
         $slots = self::slots($kind);
@@ -248,6 +299,7 @@ final class ChirpyCatalog
         if ($slots>1) $names[] = $kind.'-'.($bucket*2+1);
         $hit = self::lookup($dir,$kind,$names,$digest,$rev,$slot);
         if ($hit!==null) { self::record($kind,'hit'); return $hit; }
+        if (!$rev) return $fallback();
         $builder = self::lock("$dir/build-$kind-".($bucket%64).'.lock',LOCK_EX,1500);
         if (!$builder) return $fallback();
         try {

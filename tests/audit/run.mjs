@@ -83,13 +83,16 @@ const widgetsOnly=process.argv.includes('--widgets-only');
 const commentsOnly=process.argv.includes('--comments-only');
 const cacheOnly=process.argv.includes('--cache-only');
 const browsingOnly=cacheOnly||process.argv.includes('--browsing-only');
-const scale=process.argv.includes('--scale');
+const low=process.argv.includes('--low');
+const scale=low || process.argv.includes('--scale');
 const baseline=scale && process.argv.includes('--baseline');
 const stress=scale && process.argv.includes('--stress');
 if (baseline) {
   // Only execute the locally verified historical installer in the isolated app.
-  const zip=fs.readFileSync('.work/stable-1.11.0.zip');
-  assert.equal(createHash('sha256').update(zip).digest('hex'),'99ab49ff3405cf9aa249cada5a85252dbe76b69c36aacd187a09f00326e43fae');
+  const zip=fs.readFileSync(low?'.work/stable-1.12.0.zip':'.work/stable-1.11.0.zip');
+  assert.equal(createHash('sha256').update(zip).digest('hex'),low?
+    'c2bb313f58e163d033987981fb291042b5bc2b8900e8169c008fb8503770ea1d':
+    '99ab49ff3405cf9aa249cada5a85252dbe76b69c36aacd187a09f00326e43fae');
   extract(git(['-c','core.autocrlf=false','archive','--format=zip',core]),tmp+'/previous');
   extract(zip,tmp+'/previous/content/templates');
 }
@@ -134,7 +137,7 @@ try {
     const original=name==='jekyll';
     const cwd=original?reference:tmp+'/'+name;
     if (scale) instrument(cwd);
-    const php=start('php',[...(scale?['-d','memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
+    const php=start('php',[...(scale?['-d',low?'memory_limit=32M':'memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
         AUDIT_SCALE:scale?'1':'0',
         AUDIT_CACHE:cacheOnly?'1':'0',
@@ -143,7 +146,10 @@ try {
     console.log(name,urls[name]);
   }
   fs.mkdirSync(result,{recursive:true});
-  if (scale) {
+  if (low) {
+    const {lowTest}=await import('./low.mjs');
+    await lowTest({urls,version,tmp,seed,core});
+  } else if (scale) {
     const workers=[urls.emlog];
     if (stress) for (let i=1;i<32;i++) {
       const n=await port();

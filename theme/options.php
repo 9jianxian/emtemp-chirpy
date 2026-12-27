@@ -4,6 +4,9 @@ if (!defined('EMLOG_ROOT')) { exit('error!'); }
 
 $options = [
     'TplOptionsNavi' => ['type'=>'radio', 'name'=>'Chirpy', 'values'=>['profile'=>'站点资料','article'=>'文章','ch-reading'=>'阅读与图片','ch-scale'=>'大型站点','ch-sharing'=>'文章分享','ch-widgets-tab'=>'边栏','ch-links'=>'社交链接','ch-footer'=>'页脚']],
+    'ch_assets' => ['labels'=>'profile','type'=>'radio','name'=>'公共资源','default'=>'cdn',
+        'values'=>['cdn'=>'jsDelivr 加速（自动回退）','local'=>'仅本站'],
+        'description'=>'公开页面从 jsDelivr 加载固定版本的通用脚本和字体。访客会连接第三方。登录、预览和密码文章使用本地资源。'],
     'ch_tag_cache' => ['labels'=>'ch-scale','type'=>'radio','name'=>'全站标签缓存','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',
         'description'=>'缓存公开标签的名称和计数。文章详情和实时搜索始终核对本页关联。'],
     'ch_related_cache' => ['labels'=>'ch-scale','type'=>'radio','name'=>'相关文章缓存','values'=>['0'=>'关闭','1'=>'开启'],'default'=>'0',

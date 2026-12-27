@@ -108,6 +108,24 @@ try {
     $get();
     check_catalog('临时写入失败保留原文件',file_get_contents($slot)===$before);
     rmdir($tmp);
+    $get();
+    $before=$builds;
+    $gate=fopen("$dir/gate.lock",'r+b');
+    if (!flock($gate,LOCK_EX)) throw new RuntimeException('gate lock');
+    check_catalog('自检报告锁忙',ChirpyCatalog::diagnose()==='lock');
+    check_catalog('失效超时标记待刷新',!ChirpyCatalog::invalidate() && file_exists("$dir/pending.lock"));
+    fclose($gate);
+    check_catalog('标记存在时不复用旧数据',ChirpyCatalog::inspect()['counts']['tags']['live']===0);
+    check_catalog('下次访问恢复并命中新一代',$get()===$before+1 && $get()===$before+1 && !file_exists("$dir/pending.lock"));
+    check_catalog('读写自检保留有效缓存',ChirpyCatalog::diagnose()==='ok' && !glob("$dir/probe-*") && $get()===$before+1);
+    if (DIRECTORY_SEPARATOR!=='\\') {
+        chmod($dir,0755);
+        check_catalog('拒绝开放的站点子目录',ChirpyCatalog::diagnose()==='directory');
+        chmod($dir,0700);
+        chmod($slot,0644);
+        check_catalog('拒绝公开可读数据文件',ChirpyCatalog::inspect()['failed']>0);
+        chmod($slot,0600);
+    }
     ChirpyCatalog::inspect('clear');
     check_catalog('全清仅移除本站数据',!file_exists($slot) && file_get_contents($foreign)==='unchanged' &&
         file_get_contents("$dir/tags-000.php")==='unrelated');

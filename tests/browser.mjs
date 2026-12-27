@@ -14,6 +14,7 @@ import { checkPerformance } from './performance.mjs';
 import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 import {checkStability} from './stability.mjs';
 import {checkVitals} from './vitals.mjs';
+import {checkDelivery,publicAssets} from './delivery.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -34,8 +35,10 @@ const screenshot = async (page, name) => {
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});
 };
-async function open(viewport, scale=1, hasTouch=false) {
-  const page = await browser.newPage({viewport,hasTouch,deviceScaleFactor:scale, timezoneId:'Asia/Shanghai',locale:'zh-CN'});
+async function open(viewport, scale=1, hasTouch=false, context) {
+  const options={viewport,hasTouch,deviceScaleFactor:scale, timezoneId:'Asia/Shanghai',locale:'zh-CN'};
+  if (context===true) context=await browser.newContext(options);
+  const page = context ? await context.newPage() : await browser.newPage(options);
   page.setDefaultTimeout(6000);
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   page.on('console',e=>{if(e.type()==='error') console.error(e.text())});
@@ -63,6 +66,14 @@ async function open(viewport, scale=1, hasTouch=false) {
   return page;
 }
 let comparison = '';
+async function openCDN(viewport) {
+  const page=await open(viewport);
+  const file=publicAssets(root);
+  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({
+    path:file(r.request().url()),headers:{'Access-Control-Allow-Origin':'*'}
+  }));
+  return page;
+}
 let phase = 'setup';
 function reportFailure(error,origin='test') {
   if (process.env.GITHUB_ACTIONS!=='true') return;
@@ -128,7 +139,10 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (process.argv[4]==='stability') {
+  if (process.argv[4]==='delivery') {
+    await checkDelivery(open,host,root);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='stability') {
     await checkStability(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (engine!=='chromium') {
@@ -156,6 +170,9 @@ try {
     await checkComplex(open,host,screenshot,compare,src);
     phase='reading';
     await checkReading(open,host,screenshot,compare,original);
+    phase='delivery';
+    await checkDelivery(open,host,root);
+    await checkLayout(openCDN,host,compare,original.layout,true);
     phase='performance';
     if (!process.argv[3]) await checkPerformance(open,host,root);
     if (!process.argv[3]) await checkVitals(browser,root);

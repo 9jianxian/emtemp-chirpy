@@ -14,20 +14,21 @@ async function fits(page) {
   assert(size[0]<=size[1],page.url()+' '+size);
 }
 
-export async function checkLayout(open,host,compare,ref) {
+export async function checkLayout(open,host,compare,ref,delivery=false) {
   for (const [mode,width,height,colorScheme] of [['desktop',1440,960,'light'],['dark',1440,960,'dark'],
     ['tablet',820,1180,'light'],['mobile',390,844,'dark']]) {
     const page=await open({width,height});
     await page.emulateMedia({colorScheme});
-    const base=host+'?layoutCase=1';
+    const base=host+'?layoutCase=1'+(delivery?'&delivery=1':'');
     await page.goto(base);
+    if (delivery) await page.evaluate(()=>window.chirpyDelivery.ready);
     const capture=async(name,selector,html)=>{
       const place=async p=>{
         await p.locator(selector).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
         await settle(p);
       };
       await place(page);
-      await compare(page,html,'layout-'+mode+'-'+name,selector,async p=>{
+      await compare(page,html,(delivery?'cdn-':'')+'layout-'+mode+'-'+name,selector,async p=>{
         // Adopted lazy images can still be waiting for their first layout in headless Chromium.
         // Wait for the real sample response before decoding, then finish Chirpy's loadImg() pass.
         const photos=p.locator(selector+' img');
@@ -55,6 +56,7 @@ export async function checkLayout(open,host,compare,ref) {
     await capture('subtitle','.site-subtitle',ref.profile);
     for (const variant of ['plain','cover']) {
       await page.goto(base+'&post=2&plain=1'+(variant==='cover'?'&banner=1':''));
+      if (delivery) await page.evaluate(()=>window.chirpyDelivery.ready);
       await settle(page);
       await fits(page);
       assert.equal(await page.locator('main header img[fetchpriority=high]').count(),variant==='cover'?1:0);

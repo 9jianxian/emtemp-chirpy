@@ -47,11 +47,12 @@ if ($argv[1] === 'untune') {
     $db->query("UPDATE audit_options SET option_value='' WHERE option_name='active_plugins'");
     exit;
 }
-if ($argv[1] === 'tune') {
+if ($argv[1] === 'tune' || $argv[1] === 'plugin-only') {
     $enabled = serialize(['tpl_options/tpl_options.php']);
     $stmt = $db->prepare("UPDATE audit_options SET option_value=? WHERE option_name='active_plugins'");
     $stmt->bind_param('s',$enabled);
     $stmt->execute();
+    if ($argv[1]==='plugin-only') exit;
     if ((int)$db->query("SELECT COUNT(*) FROM audit_tpl_options_data WHERE name='ch_tag_cache'")->fetch_row()[0]) {
         $db->query("UPDATE audit_tpl_options_data SET data='s:1:\"2\";' WHERE name='ch_cache_epoch'");
         exit;

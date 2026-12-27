@@ -106,8 +106,12 @@ function ch_entry($row)
 function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
 {
     $cards = [];
-    $hideProtected = ch_option('private_tags')==='1';
+    // The first _g call can initialise every tpl_options page selector.
+    // Public results don't depend on the policy for protected tags.
+    $hideProtected = null;
     foreach ($logs as $row) {
+        $protected = (string)($row['password'] ?? '')!=='';
+        if ($protected && $hideProtected===null) $hideProtected = ch_option('private_tags')==='1';
         $rendered = null;
         $summary = $withSummary ? ch_summary($row, $rendered) : '';
         [$image, $caption, $attrs] = $covers ? ch_cover($row, $rendered) : ['', '', ''];
@@ -117,7 +121,7 @@ function ch_cards($logs, $sorts, $withSummary = true, $covers = false)
             'date'=>(int)$row['date'], 'pin'=>($row['top'] ?? '') === 'y',
             'summary'=>$summary,
             'categories'=>ch_categories($sorts, $row['sortid'] ?? -1),
-            'gid'=>(int)$row['gid'], 'tagIds'=>$hideProtected && (string)($row['password'] ?? '')!=='' ? [] : ch_tag_ids($row['tags'] ?? '')
+            'gid'=>(int)$row['gid'], 'tagIds'=>$hideProtected && $protected ? [] : ch_tag_ids($row['tags'] ?? '')
         ];
     }
     return $cards;
@@ -521,6 +525,11 @@ function ch_render($kind, $data)
             || strpos($prose, '\\(') !== false || strpos($prose, '\\[') !== false;
     }
     $lazyDiagrams = $mermaid && ch_option('lazy_diagrams') === '1';
+    $cdn = !ISLOGIN && $kind!=='password' && $kind!=='missing' && empty($protected)
+        && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')===''
+        && Input::getStrVar('preview')==='' && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
+        && ch_option('assets')!=='local';
+    $diagramLoader = $lazyDiagrams || ($cdn && $mermaid);
     $lazyMath = $math && ch_option('lazy_math') === '1';
     $tabs = $config['tabs'];
     foreach ($tabs as &$tab) {

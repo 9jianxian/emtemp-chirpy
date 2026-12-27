@@ -121,9 +121,26 @@ main .content :is(video,audio) { max-width: 100%; }
 }
 .footnotes :is(li[id],a), [id^="fnref"], #comments :is(summary,form) { scroll-margin-block: 5rem; }
 #toc-popup :is(ul,ol) { overscroll-behavior: contain; }
+main article header :is(h1, .post-meta, .post-desc) :is(a,span,strong,code),
+main .content :is(figcaption,.footnotes) :is(a,code), #toc .toc-link {
+  overflow-wrap: anywhere; min-width: 0;
+}
+main .content :is(figure,picture,iframe), main article header .preview-img { max-width: 100%; }
+main .content video:not([height]) { height: auto; }
+#search-results a:focus-visible, #toc .toc-link:focus-visible, #comments .ch-reply:focus-visible {
+  outline: 2px solid var(--link-color); outline-offset: 2px;
+}
+#search-results a, #comments :is(.ch-reply,button) { scroll-margin-block: 5rem; }
+#toc-popup a, #toc a { scroll-margin-block: 2rem; }
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within, #toc, #toc-popup-content, #search-results { scroll-behavior: auto; }
+}
 html[data-mode="dark"] :is(#commentform,main .content) :is(input,textarea,video,audio) { color-scheme: dark; }
 @media (max-width: 575.98px) {
   #commentform :is(input,textarea) { font-size: max(1rem,16px); }
+  #commentform textarea { max-height: max(6rem, 45dvh); }
+  #commentform { scroll-margin-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  #comments .ch-reply { min-height: 2.75rem; }
   .ch-comment-actions { flex-wrap: wrap; }
   .ch-comment-actions > button { flex-shrink: 0; }
   .ch-site-notes, footer a { overflow-wrap: anywhere; }

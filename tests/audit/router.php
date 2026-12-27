@@ -1,6 +1,8 @@
 <?php
 // Restrict the temporary PHP server to the front controller and theme assets.
 if (PHP_SAPI !== 'cli-server') exit;
+// Keep visual reference comparisons independent of the public network.
+if (getenv('AUDIT_CDN')!=='1') define('CHIRPY_LOCAL_ASSETS',true);
 if (getenv('AUDIT_SCALE') === '1' && parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) === '/') {
     $started = hrtime(true);
     $GLOBALS['auditSql'] = [0,0,0];

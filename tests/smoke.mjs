@@ -4,6 +4,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const root = process.argv[2];
 execFileSync('php',['tests/catalog.php',root],{stdio:'inherit'});
 const page = query => execFileSync('php', ['tests/fixture.php',root,query],{encoding:'utf8'});
+assert.match(page('delivery'),/theme-cdn\.min\.js/);
+for (const q of ['local','pw=1','post=2&preview','post=2&protected&photos']) {
+  assert.doesNotMatch(page('delivery&'+q),/theme-cdn|cdn\.min\.css|fonts\/cdn\.css/,q);
+}
+for(const key of ['only','none']) assert.equal(JSON.parse(page('keyword='+key+'&chirpy_results=1&no_settings')).code,0);
 for (const flags of ['','&dimensions','&previews','&dimensions&previews','&dimensions&previews&protected']) {
   const html=page('post=2&photos&edge'+flags);
   const photos=html.match(/<img [^>]*content\/uploadfile\/[^>]*>/g);

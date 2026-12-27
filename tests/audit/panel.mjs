@@ -56,6 +56,21 @@ export async function verifyPanel(origin,key,seed,app) {
     const dir=cacheDir+fs.readdirSync(cacheDir).find(n=>n.startsWith('chirpy12-'))+'/';
     const count=kind=>fs.readdirSync(dir).filter(n=>n.startsWith(kind+'-')&&n.endsWith('.php')).length;
     check('标签和推荐可独立预热',count('tags')===1 && count('related')>=1);
+    await post('warm','tags');
+    check('预热区分本次命中和新建',/新建 0，已命中 1，未写入 0/.test(await (await admin.request.get(url)).text()));
+    for(const operation of ['diagnose','export']) {
+      await post(operation,'all',403,{token:''});
+      await post(operation,'tags',400);
+    }
+    await post('diagnose','all');
+    check('自检成功且没有残留',/读取校验与清理均通过/.test(await (await admin.request.get(url)).text()) &&
+      !fs.readdirSync(dir).some(n=>n.startsWith('probe-')));
+    const exported=await send(admin,{token,operation:'export',kind:'all'});
+    const stats=await exported.json();
+    check('仅导出允许的数量、开关和时间字段',exported.headers()['content-disposition'].includes('attachment') &&
+      Object.keys(stats).join()==='available,skipped,tags,related' && stats.tags.live===1 &&
+      [stats.tags,stats.related].every(o=>Object.keys(o).join()==='enabled,slots,live,stale,bytes,last,until' &&
+        Object.values(o).every(v=>['number','boolean'].includes(typeof v))));
     const tags=fs.readFileSync(dir+'tags-0.php');
     const other=await browser.newPage();
     await login(other,0);
