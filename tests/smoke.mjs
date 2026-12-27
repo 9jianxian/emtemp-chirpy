@@ -20,8 +20,26 @@ assert.match(page('delivery&remember'),/data-remember/);
 assert.match(page('delivery&mirror=https://static.example.org/lib'),/data-mirror="https:\/\/static.example.org\/lib\/"/);
 for (const base of ['http://example.org','https://a:b@example.org','https://example.org/../path','https://host.tld/?bad=1']) {
   assert.doesNotMatch(page('delivery&hosted='+encodeURIComponent(base)),/data-host=/);
-  assert.match(page('delivery&mirror='+encodeURIComponent(base)),/data-mirror=""/);
+  assert.doesNotMatch(page('delivery&mirror='+encodeURIComponent(base)),/theme-cdn|data-mirror|fonts\/cdn/);
 }
+const commit=JSON.parse(fs.readFileSync(root+'/upstream.json')).assets;
+const publicBase='https://mirror.example.org/gh/cotes2020/chirpy-static-assets@{commit}/';
+const customSource=hosted+'&source=public&mirror='+encodeURIComponent(publicBase);
+assert(page(customSource).includes('data-mirror="'+publicBase.replace('{commit}',commit)+'"'));
+assert.doesNotMatch(page(customSource),/data-host=/);
+for(const value of ['https://{commit}.example.org/','https://x.org/{commit}/{commit}/','https://x.org/{other}/']) {
+  assert.doesNotMatch(page('delivery&source=public&mirror='+encodeURIComponent(value)),/theme-cdn|data-host=|fonts\/cdn/);
+}
+assert.doesNotMatch(page('delivery&source=hosted'),/theme-cdn|data-host=|fonts\/cdn/);
+assert.match(page('bound&unpublished'),/\?chirpy=about/);
+const notice='post=2&custom&notice='+encodeURIComponent('A <b>test</b>\nB')+'&notice_footer=hello&notice_url=';
+const customHTML=page(notice+encodeURIComponent('https://example.org/license'));
+assert.match(customHTML,/href="https:\/\/example.org\/license">A &lt;b&gt;test&lt;\/b&gt;<br/);
+assert.match(customHTML,/<span>hello<\/span>/);
+assert.doesNotMatch(customHTML,/creativecommons|CC BY/);
+assert.doesNotMatch(page(notice+'javascript:bad'),/javascript:bad|rel="license/);
+assert.doesNotMatch(page('post=2&custom'),/creativecommons|CC BY/);
+assert.match(page('post=2'),/CC BY 4.0/);
 assert.doesNotMatch(page('delivery&mirror=https://example.org/&local'),/theme-cdn|data-mirror/);
 assert.doesNotMatch(page('cardThumbs&protected'),/data-ch-responsive/);
 assert.deepEqual([...page('post=2&farCode').matchAll(/prism\/(\w+)\.js/g)].map(m=>m[1]),['prism','python']);

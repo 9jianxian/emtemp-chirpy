@@ -7,6 +7,10 @@ $key = getenv('AUDIT_KEY');
 if (!$key || !$port) exit(1);
 $db = new mysqli('127.0.0.1', 'audit_boot', $key, 'chirpy_test', $port);
 $db->set_charset('utf8mb4');
+if ($argv[1]==='hide-about') {
+    $db->query("UPDATE audit_blog SET hide='y' WHERE gid=320 AND type='page'");
+    exit;
+}
 if (preg_match('/^scale-(100|1000|10000|50000|100000)$/D', $argv[1], $matches)) {
     require __DIR__.'/scale.php';
     exit;
@@ -164,6 +168,7 @@ if (!empty($site['browsingOnly'])) {
         'ch_tag_cache'=>'1','ch_related_cache'=>'1','ch_archive_mode'=>'batch','ch_tag_filter'=>'1',
         'ch_fold_comments'=>'1','ch_cache_epoch'=>'1',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
+        if (!empty($site['settingsOnly']) && in_array($name,['ch_about','ch_navigation'],true)) continue;
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);
         $stmt->execute();
@@ -210,7 +215,9 @@ if (!empty($site['cacheOnly'])) {
     $db->query("INSERT INTO audit_user (uid,username,nickname,role,create_time,update_time) VALUES
         (2,'sampleeditor','编辑','editor',1,1),(3,'samplewriter','作者','writer',1,1)");
     $stmt=$db->prepare("INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)");
-    foreach (['ch_cache_panel','ch_private_tags','ch_perf_panel'] as $name) {
+    $enabled=['ch_cache_panel','ch_private_tags','ch_perf_panel'];
+    if (!empty($site['settingsOnly'])) $enabled[]='ch_cc';
+    foreach ($enabled as $name) {
         $setting=serialize('1');
         $stmt->bind_param('ss',$name,$setting);
         $stmt->execute();

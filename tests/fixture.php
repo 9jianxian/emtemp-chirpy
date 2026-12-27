@@ -90,6 +90,11 @@ function _g($key) {
     $q = $GLOBALS['query'];
     if (isset($q['no_settings'])) throw new RuntimeException('Unnecessary template settings access');
     if ($key==='ch_assets' && isset($q['local'])) return 'local';
+    if ($key==='ch_assets' && isset($q['source'])) return $q['source'];
+    if (isset($q['custom'])) {
+        if ($key==='ch_cc') return 'custom';
+        if (in_array($key,['ch_notice','ch_notice_url','ch_notice_footer'],true)) return $q[substr($key,3)] ?? '';
+    }
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
     if ($key==='ch_static_host') return $q['hosted'] ?? '';
     if (in_array($key,['ch_header_thumbs','ch_image_retry','ch_click_diagrams','ch_click_math'],true)) return isset($q[substr($key,3)])?'1':'0';
@@ -222,6 +227,10 @@ class Twitter_Model {
 }
 class Database {
     public static $queries = 0;
+    public function once_fetch_array($sql) {
+        if (!preg_match("/^SELECT gid FROM test_blog WHERE gid=9 AND type='page' AND hide='n'$/D",$sql)) throw new Exception($sql);
+        return isset($GLOBALS['query']['unpublished']) ? false : ['gid'=>9];
+    }
     public static function getInstance() { return new self; }
     public function query($statement) {
         self::$queries++;

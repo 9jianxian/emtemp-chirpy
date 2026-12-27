@@ -62,10 +62,13 @@ export async function verifyPanel(origin,key,seed,app) {
     check('标签和推荐可独立预热',count('tags')===1 && count('related')>=1);
     await post('warm','tags');
     check('预热区分本次命中和新建',/新建 0，已命中 1，未写入 0/.test(await (await admin.request.get(url)).text()));
-    for(const operation of ['diagnose','export']) {
+    for(const operation of ['diagnose','export','refresh']) {
       await post(operation,'all',403,{token:''});
       await post(operation,'tags',400);
     }
+    await post('refresh','all');
+    check('刷新按钮使原缓存失效',/已刷新缓存版本/.test(await (await admin.request.get(url)).text()));
+    await post('warm','tags'); await post('warm','related');
     await post('diagnose','all');
     check('自检成功且没有残留',/读取校验与清理均通过/.test(await (await admin.request.get(url)).text()) &&
       !fs.readdirSync(dir).some(n=>n.startsWith('probe-')));
@@ -194,12 +197,20 @@ export async function verifyPanel(origin,key,seed,app) {
       assert.deepEqual(await exportConfig(),optionsFile);
     }
     await admin.locator('details summary').first().click();
-    await admin.locator('textarea').fill(JSON.stringify({...optionsFile,options:{...optionsFile.options,font_mode:'smart'}}));
+    await admin.locator('#ch-import').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.alloc(4097)});
+    check('本地拒绝超过 4096 字节的文件',await admin.locator('#ch-file-result').innerText()==='文件过大');
+    await admin.locator('#ch-import').setInputFiles({name:'plan.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({...optionsFile,options:{...optionsFile.options,font_mode:'smart'}}))});
+    await admin.waitForFunction(()=>document.querySelector('textarea').value.includes('smart'));
     await click('预览导入');
     check('导入预览不写库',!(await html('')).includes('compact/smart.css'));
     await click('应用导入预览');
     check('导入确认后才切换字体',(await html('')).includes('compact/smart.css'));
+    await admin.goto(performance+'&profile=cpu');
+    await click('切换到低性能主机');
+    check('切换方案保留首次备份', (await exportConfig()).options.font_mode==='original');
     await click('恢复原配置');
+    assert.deepEqual(await exportConfig(),optionsFile);
     await click('一键应用低带宽配置');
     seed('legacy-performance');
     await admin.reload();

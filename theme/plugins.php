@@ -68,6 +68,9 @@ foreach (['save_log', 'del_log', 'approved_log', 'rejected_log'] as $chirpyHook)
 // EMLOG's native tag edits and some bulk operations have no per-item hook.
 if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], true)) {
     $chirpyAdmin = str_replace('\\', '/', $_SERVER['SCRIPT_FILENAME'] ?? '');
+    if (ROLE==='admin' && function_exists('_g') && basename($chirpyAdmin)==='template.php') {
+        addAction('adm_footer','chirpy_settings_editor');
+    }
     if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_perf_panel')==='1'
         && is_callable(['TplOptions','getInstance'])) {
         addAction('adm_menu_data','chirpy_performance_link');
@@ -108,4 +111,20 @@ function chirpy_cache_link()
 function chirpy_performance_link()
 {
     echo '<a class="collapse-item" href="index.php?chirpy_performance=1">Chirpy 性能优化</a>';
+}
+
+function chirpy_settings_editor()
+{
+    require View::getView('options');
+    $config=json_decode(file_get_contents(View::getView('views/config','.json')),true);
+    $settings=['commit'=>$config['assetsCommit'],'site'=>BLOG_URL,'template'=>Template::getCurrentTemplate(),
+        'local'=>defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS];
+    foreach ($options as $key=>$spec) {
+        if ($key==='TplOptionsNavi') continue;
+        $settings['defaults'][$key]=$spec['default'];
+    }
+    $base=htmlspecialchars(TEMPLATE_URL,ENT_QUOTES,'UTF-8').'assets/';
+    echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=116">',
+        '<script defer data-ch-settings="',htmlspecialchars(json_encode($settings),ENT_QUOTES,'UTF-8'),
+        '" src="'.$base.'js/settings.js?v=116"></script>';
 }

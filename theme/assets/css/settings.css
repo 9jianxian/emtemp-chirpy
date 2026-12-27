@@ -1,0 +1,48 @@
+.tpl-options-form[data-ch-editor] {
+  --ch-blue: #1466af;
+  --ch-line: rgba(120,135,155,.26);
+  overflow-wrap: anywhere;
+}
+.tpl-options-form[data-ch-editor] :is([hidden],.ch-inactive,.ch-combined) {display:none!important}
+.tpl-options-form[data-ch-editor] :is(.option-body,.option-name,.tpl-block-upload-input,.vtpl-number-wrap) {min-width:0;max-width:100%}
+.tpl-options-form[data-ch-editor] :is(.ch-actions,.ch-row) {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.tpl-options-form[data-ch-editor] .ch-actions {padding:.75rem 1rem;border-bottom:1px solid var(--ch-line)}
+.tpl-options-form[data-ch-editor] .ch-actions output {color:#b33f30}
+.tpl-options-form[data-ch-editor] .ch-row input {flex:1 1 8rem;min-width:0}
+.tpl-options-form[data-ch-editor] .ch-action {
+  color:var(--ch-blue);font:inherit;font-size:.82rem;line-height:1.5;cursor:pointer;
+  border:1px solid var(--ch-line);border-radius:.5rem;background:transparent;padding:.27rem .6rem;margin:.1rem;
+}
+.tpl-options-form[data-ch-editor] .option-name .ch-action {display:block;padding:.15rem 0;border:0;margin-top:.32rem}
+.tpl-options-form[data-ch-editor] :is(.ch-action,summary):hover {text-decoration:underline}
+.tpl-options-form[data-ch-editor] .ch-state {margin:0 .7rem;font-size:.85rem}
+.tpl-options-form[data-ch-editor] .check-switch {margin:0;vertical-align:middle}
+.tpl-options-form[data-ch-editor] .option-body:has(.check-switch:not([hidden])) {display:flex;align-items:center;flex-wrap:wrap;row-gap:.5rem}
+.tpl-options-form[data-ch-editor] .option-name {line-height:1.55}
+.tpl-options-form[data-ch-editor] .option-description {color:#5a6573;line-height:1.65;margin-top:.3rem}
+.tpl-options-form[data-ch-editor] .check-switch input {display:block;position:absolute;opacity:0;width:1px;height:1px}
+.tpl-options-form[data-ch-editor] .option-body {margin-top:.6rem}
+.tpl-options-form[data-ch-editor] .ch-effective {padding:.65rem .85rem;background:rgba(50,115,180,.065);border-radius:.5rem}
+.dark-theme .tpl-options-form[data-ch-editor] {--ch-blue:#90c9ff}
+.dark-theme .tpl-options-form[data-ch-editor] .option-description {color:#bdc5d0}
+.dark-theme .tpl-options-form[data-ch-editor] :is(select,.ch-row input,input[type=search]) {background:#222932}
+@media(min-width:960px) {
+  .tpl-options-form[data-ch-editor] .option {padding:1.25rem 1.6rem;overflow:auto}
+  .tpl-options-form[data-ch-editor] .option-name {float:left;width:35%;padding-right:1.75rem;box-sizing:border-box}
+  .tpl-options-form[data-ch-editor] .option-body {width:65%;margin:0 0 0 35%;box-sizing:border-box}
+}
+.tpl-options-form[data-ch-editor] :is(input,select,textarea) {max-width:100%;box-sizing:border-box}
+.tpl-options-form[data-ch-editor] :is(.ch-row input,input[type=search],select) {
+  padding:.5rem;border:1px solid var(--ch-line);border-radius:.45rem;font:inherit;color:inherit;
+}
+.tpl-options-form[data-ch-editor] :is(input[type=search],select) {display:block;width:100%;margin-bottom:.4rem}
+.tpl-options-form[data-ch-editor] :is(.ch-effective,details) {display:block;width:100%;margin:.6rem 0;line-height:1.55}
+.tpl-options-form[data-ch-editor] .option-body:has(.ch-effective) {flex-wrap:wrap}
+.tpl-options-form[data-ch-editor] summary {cursor:pointer;color:var(--ch-blue)}
+.tpl-options-form[data-ch-editor] .check-switch:focus-within,.tpl-options-form[data-ch-editor] :focus-visible {outline:2px solid var(--ch-blue);outline-offset:3px}
+@media(max-width:600px) {
+  .tpl-options-form[data-ch-editor] .option {padding:1rem;max-width:100%;box-sizing:border-box}
+  .tpl-options-form[data-ch-editor] :is(.option-body,.option-name) {width:100%!important;flex-wrap:wrap}
+  .tpl-options-form[data-ch-editor] .ch-action {min-height:2.4rem}
+  .tpl-options-form[data-ch-editor] .tpl-block-upload-input {flex-wrap:wrap}
+}

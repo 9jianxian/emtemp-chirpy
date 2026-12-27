@@ -31,6 +31,8 @@ if ($method==='POST') {
     $kind = Input::postStrVar('kind');
     if ($operation==='diagnose' && $kind==='all') {
         $message = $advice[ChirpyCatalog::diagnose()];
+    } elseif ($operation==='refresh' && $kind==='all' && (ChirpyCatalog::enabled('tags') || ChirpyCatalog::enabled('related'))) {
+        $message=ChirpyCatalog::invalidate() ? '已刷新缓存版本。下次访问时重新计算。' : '尚未完成刷新，请检查缓存目录与文件锁。';
     } elseif ($operation==='export' && $kind==='all') {
         $status = ChirpyCatalog::inspect();
         $export = ['available'=>(bool)$status,'skipped'=>$status['failed'] ?? 0];
@@ -90,6 +92,9 @@ function chirpy_cache_buttons($kind,$token)
         <input type="hidden" name="kind" value="<?= ch_e($kind) ?>">
         <?php if ($kind==='all'): ?>
             <button class="post-tag" name="operation" value="diagnose">读写自检</button>
+            <?php if (ChirpyCatalog::enabled('tags') || ChirpyCatalog::enabled('related')): ?>
+            <button class="post-tag" name="operation" value="refresh">刷新缓存</button>
+            <?php endif; ?>
             <button class="post-tag" name="operation" value="export">导出状态 JSON</button>
             <button class="post-tag" name="operation" value="expired">清理过期和无效数据</button>
             <details><summary>清空全部缓存</summary>
@@ -128,10 +133,13 @@ body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabu
 <body><main id="cache">
 <a href="index.php">← 返回 EMLOG 后台</a>
 <h1>缓存管理</h1>
-<p>Chirpy · 在模板设置的「大型站点」中独立启用各项缓存。清理操作仅影响当前站点的主题缓存。</p>
+<p><a href="template.php?setting=1#ch-scale">缓存与归档设置</a> · 有效期 <?= ChirpyCatalog::minutes() ?> 分钟</p>
+<p>刷新后下次访问时重新计算。清理仅影响当前站点的主题缓存。</p>
 <?php if ($notice): ?><div role="status"><?= ch_e($notice) ?></div><?php endif; ?>
-<?php if (!$status): ?><p>尚未生成缓存或目录不可用。若预热失败，请检查站点密钥、目录权限和文件锁。</p>
+<?php if (!ChirpyCatalog::enabled('tags') && !ChirpyCatalog::enabled('related')): ?><p>缓存均已关闭，当前访问实时计算。</p>
+<?php elseif (!$status): ?><p>尚未生成缓存或目录不可用。若预热失败，请检查站点密钥、目录权限和文件锁。</p>
 <?php elseif ($status['failed']): ?><p>部分文件无法安全访问，已跳过。</p><?php endif; ?>
+<?php if ($status): ?><p>缓存目录可读取。使用读写自检可核对写入和锁定权限。</p><?php endif; ?>
 <div class="groups">
 <?php foreach (ChirpyCatalog::KINDS as $kind=>$label):
     $summary = $status['counts'][$kind] ?? [];

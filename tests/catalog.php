@@ -20,6 +20,11 @@ function check_catalog($name,$ok) {
 }
 $path = EMLOG_ROOT.'/content/cache';
 $settings = ['tag_cache'=>'1','related_cache'=>'1'];
+foreach ([['45','330',45,330],['0','65',30,256],['1441','1026',30,256],['5x','100x',30,256],['1440','1024',1440,1024]] as $case) {
+    [$settings['cache_ttl'],$settings['related_slots'],$ttl,$slots]=$case;
+    check_catalog('缓存有效期与双槽容量边界 '.implode('/',$case),ChirpyCatalog::minutes()===$ttl && ChirpyCatalog::slots('related')===$slots);
+}
+unset($settings['cache_ttl'],$settings['related_slots']);
 $builds = 0;
 $get = static function () use (&$builds) {
     return ChirpyCatalog::remember('tags', static function () use (&$builds) {

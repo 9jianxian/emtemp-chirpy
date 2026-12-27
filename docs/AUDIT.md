@@ -47,6 +47,27 @@ npm run audit
 
 缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
 
+## 1.16.0 设置与升级审计
+
+使用独立测试库，勿指向现有站点。首次运行先完成上方准备。每一步成功后再执行下一步。
+
+```sh
+npm test
+npm run test:engines
+npm run audit
+npm run audit:settings
+npm run audit:cache
+npm run audit:compare -- --browsing-only
+npm run audit:compare -- --comments-only
+npm run audit:compare -- --widgets-only
+npm run audit:cdn
+npm run audit:settings:reports
+```
+
+[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只为测试库开放对应静态资源和只读模板入口、指定插件表单。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 76 项核对，变更数量前先复核旧字段及其迁移方式。
+
+[离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-settings-1.16.0.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn116.json`。自定义地址实测见[公共 CDN](CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
+
 ## 1.15.0 四份离线报告
 
 先按本机准备步骤安装依赖和独立站。保留发布时的 1.14.0 安装包为 `.work/stable-1.14.0.zip`，SHA-256 应为 `9215b44ea06e90cf32e9da3bfcd6d6ea2c5469c9b73d24b51143d9cd48afb978`。核对来源与构建环境后使用，不可用当前包代替。按顺序执行以下命令。

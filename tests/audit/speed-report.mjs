@@ -77,7 +77,7 @@ for(const [scene,modes] of Object.entries(budgets)) for(const [mode,cap] of Obje
 const delta=scene=>(100*(1-pick(at(scene,'smart'),total)/pick(at(scene,'cdn'),total))).toFixed(1);
 const engines=['chromium','firefox','webkit'].map(engine=>[engine,read('.work/speed-'+engine+'.json')]);
 const vitals=read('.work/vitals.json'),performance=read('.work/performance.json');
-const live=fs.existsSync('.work/cdn115.json')?read('.work/cdn115.json'):[];
+const live=fs.existsSync('.work/cdn116.json')?read('.work/cdn116.json'):[];
 // Independent of the reference fragments, compare both font modes on the
 // actual EMLOG page, including any partially visible floating buttons.
 const photos='.work/screenshots/';

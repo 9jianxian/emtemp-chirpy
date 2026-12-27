@@ -8,17 +8,47 @@ function ch_e($value)
 
 function ch_option($name)
 {
-    return function_exists('_g') ? (string)_g('ch_' . $name) : '';
+    if (function_exists('_g')) {
+        $value = _g('ch_'.$name);
+        // tpl_options prefixes BLOG_URL even for root-relative image paths.
+        if (is_string($value) && in_array($name,['default_cover','share_image','favicon','touch_icon'],true)
+            && strpos($value,BLOG_URL.'/')===0) $value=substr($value,strlen(BLOG_URL));
+        return is_scalar($value) ? (string)$value : '';
+    }
+    static $defaults;
+    if ($defaults===null) {
+        require View::getView('options');
+        $defaults = $options;
+    }
+    return $defaults['ch_'.$name]['default'] ?? '';
 }
 
 // Only an administrator-configured HTTPS directory can override the public
 // mirror. Keep it out of protected pages and reject URL credentials and queries.
-function ch_mirror($url)
+function ch_mirror($url, $commit='')
 {
     $url=trim($url);
-    if (strlen($url)>256 || !preg_match('~^https://(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::[0-9]{1,5})?(?:/[\w.-]+)*/?$~iD',$url)
-        || strpos($url,'..')!==false || !filter_var($url,FILTER_VALIDATE_URL)) return '';
+    if ($commit!=='' && preg_match('/^[a-f0-9]{40}$/D',$commit) && substr_count($url,'{commit}')===1
+        && preg_match('~^https://[^/]+/.*\{commit\}~i',$url)) $url=str_replace('{commit}',$commit,$url);
+    $part=$commit!=='' ? '[\w.@-]+' : '[\w.-]+';
+    if (strlen($url)>256 || !preg_match('~^https://(?:[a-z0-9-]+\.)+[a-z0-9-]+(?::[0-9]{1,5})?(?:/'.$part.')*/?$~iD',$url)
+        || strpos($url,'..')!==false || preg_match('~/\.(?:/|$)~',$url) || !filter_var($url,FILTER_VALIDATE_URL)) return '';
     return rtrim($url,'/').'/';
+}
+
+// 'cdn' is the 1.15 automatic choice. An explicit 'public' ignores a saved full host.
+function ch_sources($commit)
+{
+    $mode=ch_option('assets');
+    $host=trim(ch_option('static_host'));
+    $public=trim(ch_option('mirror'));
+    if ((defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS) || $mode==='local') return ['local','',''];
+    if ($mode==='hosted' || ($mode!=='public' && $host!=='')) {
+        $host=ch_mirror($host);
+        return [$host ? 'hosted' : 'invalid','',$host];
+    }
+    $base=ch_mirror($public,$commit);
+    return [$public!=='' && !$base ? 'invalid' : 'public',$base,''];
 }
 
 function ch_text($html, $limit = 200)
@@ -373,11 +403,18 @@ function ch_render($kind, $data)
     if ($defaultAvatar) $avatar = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-192x192.png';
     $showViews = ch_option('views') === '1';
     $ccBy = ch_option('cc') === '1';
+    $custom = ch_option('cc') === 'custom';
+    $noticeText = $custom ? trim(ch_option('notice')) : '';
+    $noticeFooter = $custom ? trim(ch_option('notice_footer')) : '';
+    $noticeUrl = $custom ? trim(ch_option('notice_url')) : '';
+    if (!preg_match('~^https://~i',$noticeUrl) || !filter_var($noticeUrl,FILTER_VALIDATE_URL)
+        || parse_url($noticeUrl,PHP_URL_USER)!==null || strpos($noticeUrl,'\\')!==false) $noticeUrl='';
     $since = trim(ch_option('since'));
     $years = (preg_match('/^[1-9]\d{3}$/D', $since) && $since < date('Y') ? $since . '–' : '') . date('Y');
     $tracking = ch_option('updates') === '1';
     if ($tracking) require_once View::getView('updates');
     $about = (int)ch_option('about');
+    if ($about && !Database::getInstance()->once_fetch_array("SELECT gid FROM ".DB_PREFIX."blog WHERE gid=$about AND type='page' AND hide='n'")) $about=0;
     $logid = (int)($data['logid'] ?? 0);
     $current = max(1, (int)($data['page'] ?? 1));
     $total = (int)($data['lognum'] ?? count($data['logs'] ?? []));
@@ -552,15 +589,15 @@ function ch_render($kind, $data)
         && (string)($raw['password'] ?? '')==='' && (string)($data['password'] ?? '')===''
         && Input::getStrVar('preview')==='' && !(defined('CHIRPY_LOCAL_ASSETS') && CHIRPY_LOCAL_ASSETS)
         && ch_option('assets')!=='local';
+    [$source,$mirror,$staticHost]=$cdn ? ch_sources($config['assetsCommit']) : ['local','',''];
+    $cdn=in_array($source,['public','hosted'],true);
     $diagramLoader = $lazyDiagrams || ($cdn && $mermaid);
-    $mirror=$cdn ? ch_mirror(ch_option('mirror')) : '';
     $rememberCdn=$cdn && ch_option('cdn_memory')==='1';
     $fontMode=ch_option('font_mode');
     if (!in_array($fontMode,['smart','minimal'],true)) $fontMode='original';
     $lowCpu=$isArticle && ch_option('low_cpu')==='1';
     $lazyMath = $clickMath || ($math && ch_option('lazy_math') === '1');
     $retryImages=ch_option('image_retry')==='1';
-    $staticHost=$cdn ? ch_mirror(ch_option('static_host')) : '';
     if ($staticHost) $cdn=false; // Use the local dependency list for full hosting.
     $favicon=ch_link_url(ch_option('favicon'),true);
     $touchIcon=ch_link_url(ch_option('touch_icon'),true);

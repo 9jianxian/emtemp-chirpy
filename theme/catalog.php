@@ -24,8 +24,14 @@ final class ChirpyCatalog
     public static function slots($kind)
     {
         if ($kind !== 'related') return 1;
-        $count = (int)self::option('related_slots');
-        return in_array($count, [64,256,1024], true) ? $count : 256;
+        $count = filter_var(self::option('related_slots'), FILTER_VALIDATE_INT);
+        return $count>=64 && $count<=1024 && $count%2===0 ? $count : 256;
+    }
+
+    public static function minutes()
+    {
+        $value = filter_var(self::option('cache_ttl'), FILTER_VALIDATE_INT);
+        return $value>=1 && $value<=1440 ? $value : 30;
     }
 
     private static function secret($purpose)
@@ -238,15 +244,15 @@ final class ChirpyCatalog
     private static function entry($dir,$name,$kind,$rev)
     {
         $data = self::read($dir,$name,self::LIMIT[$kind]);
-        $ttl = (int)self::option('cache_ttl');
+        $ttl = self::minutes();
         $now = time();
         if (!$rev || ($data['revision'] ?? null)!==$rev || !is_string($data['key'] ?? null)
             || !is_int($data['until'] ?? null) || !is_int($data['created'] ?? null)
             || $data['until']<=$now || $data['created']>$now
-            || $data['created']+60*(in_array($ttl,[5,30,120],true)?$ttl:30)<=$now) return null;
+            || $data['created']+60*$ttl<=$now) return null;
         $rows = $data['rows'] ?? null;
         if (!self::valid($kind,$rows)) return null;
-        $data['until'] = min($data['until'],$data['created']+60*(in_array($ttl,[5,30,120],true)?$ttl:30));
+        $data['until'] = min($data['until'],$data['created']+60*$ttl);
         return $data;
     }
 
@@ -308,8 +314,7 @@ final class ChirpyCatalog
             if ($hit!==null) { self::record($kind,'hit'); return $hit; }
             if (!$rev || !$slot) return $fallback();
             $now = time();
-            $minutes = (int)self::option('cache_ttl');
-            $until = $now + 60*(in_array($minutes,[5,30,120],true)?$minutes:30);
+            $until = $now + 60*self::minutes();
             $row = Database::getInstance()->once_fetch_array('SELECT MIN(date) AS publication FROM ' . DB_PREFIX .
                 "blog WHERE type='blog' AND hide='n' AND checked='y' AND date>$now");
             $until = min($until,(int)($row['publication'] ?? PHP_INT_MAX));

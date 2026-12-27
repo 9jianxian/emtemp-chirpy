@@ -38,6 +38,21 @@ if (getenv('AUDIT_SCALE')==='1' && $path==='/prime-options' && $_SERVER['REQUEST
 // Only in the private panel test. Exercise the native auth/session APIs with
 // three disposable identities, without serving any unrelated admin controllers.
 if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
+    if (getenv('AUDIT_SETTINGS')==='1' && strpos($path,'..')===false) {
+        if (preg_match('~^/(?:admin/views|admin/editor\.md|content/plugins/tpl_options/assets|content/templates)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg)$~D',$path)
+            && is_file('.'.$path)) return false;
+        if (($path==='/admin/template.php' && $_SERVER['REQUEST_METHOD']==='GET') || $path==='/admin/plugin.php') {
+            $_SERVER['SCRIPT_FILENAME']=getcwd().$path;
+            $_SERVER['SCRIPT_NAME']=$path;
+            chdir(getcwd().'/admin');
+            require '../init.php';
+            if (!ISLOGIN || ROLE!=='admin' || Input::getStrVar('action')!==''
+                || ($path==='/admin/plugin.php' && (Input::getStrVar('plugin')!=='tpl_options'
+                    || Input::getStrVar('template')!=='chirpy-emlog'))) { http_response_code(403); exit; }
+            require $path==='/admin/template.php' ? 'template.php' : 'plugin.php';
+            exit;
+        }
+    }
     if ($path==='/sample-user' && $_SERVER['REQUEST_METHOD']==='POST'
         && hash_equals(getenv('AUDIT_EDIT_KEY'),$_SERVER['HTTP_X_AUDIT_KEY'] ?? '')) {
         require getcwd().'/init.php';

@@ -23,7 +23,7 @@ export async function checkSpeed(open,host,root,engine) {
     await page.route(/^https:\/\/(cdn\.jsdelivr\.net|static\.example\.org)\//,async r=>{
       const url=r.request().url();
       seen.push(url);
-      const mirror=url.startsWith('https://static.example.org/lib/');
+      const mirror=url.startsWith('https://static.example.org/');
       const source=mirror?root+'/assets/lib/'+url.split('/lib/')[1]:file(url);
       if (policy==='offline' || (policy==='partial' && url.endsWith('relativeTime.js'))) return r.abort();
       if (policy==='slowFont' && url.endsWith('Regular.woff2')) await delay(4300);
@@ -88,6 +88,23 @@ export async function checkSpeed(open,host,root,engine) {
   assert.equal(custom.mode,'mirror');
   assert(seen.length && seen.every(url=>url.startsWith('https://static.example.org/lib/')));
   write('mirror',seen.length);
+  const pinned=JSON.parse(fs.readFileSync(root+'/upstream.json')).assets;
+  const template='https://static.example.org/repo@{commit}/lib/';
+  const query='post=2&source=public&mirror='+encodeURIComponent(template)+'&hosted=https://unused.example.org/';
+  const configured=await visit(query);
+  assert.equal(configured.mode,'mirror');
+  assert(seen.length && seen.every(url=>url.startsWith(template.replace('{commit}',pinned))));
+  assert(seen.some(url=>url.endsWith('.woff2')));
+  assert(await page.locator('script[src^="https://static.example.org/"][integrity^="sha384-"]').count()>0);
+  // Isolate the failure from WebKit's navigation/preload cache. Require a real
+  // intercepted request before accepting the per-file fallback result.
+  await freshPage();
+  policy='partial';
+  const customPartial=await visit(query);
+  assert(seen.some(url=>url.endsWith('/dayjs/plugin/relativeTime.js')));
+  assert.deepEqual(customPartial.fallback,['dayjs/plugin/relativeTime.js']);
+  assert(local.some(f=>f.endsWith('relativeTime.js')));
+  write('customTemplate',{requests:seen.length,fallback:customPartial.fallback});
   await freshPage();
   policy='partial';
   const partial=await visit('post=2&reading=1');

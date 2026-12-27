@@ -129,7 +129,10 @@ export function compile(src, out, version) {
   context.entry = {url:"<?= ch_e($entry['url']) ?>",type:"<?= ch_e($entry['type']) ?>",icon:"<?= ch_e($entry['icon']) ?>"};
   write('sidebar',side);
   const footer = include('footer').replace('https://jekyllrb.com','https://www.emlog.net/').replace('>Jekyll<','>EMLOG<');
-  write('footer', bind(footer,{'if site.data.locales[include.lang].copyright.brief':'$ccBy'}) +
+  const license = '<?php if ($ccBy): ?>';
+  const legacyFooter = bind(footer,{'if site.data.locales[include.lang].copyright.brief':'$ccBy'});
+  write('footer', once(legacyFooter,license,
+    '<?php if ($noticeFooter !== ""): ?><span><?= ch_e($noticeFooter) ?></span><?php elseif ($ccBy): ?>') +
     "\n<?php require View::getView('footer'); ?>");
   for (const [name, list, variable] of [
     ['update-list','update_list','$recent'],['trending-tags','trending_tags','$trending'],['related-posts','relate_posts','$related']
@@ -156,7 +159,8 @@ export function compile(src, out, version) {
     if (/{[{%]|undefined|\[object Object\]|href=""|src=""/.test(clean)) throw Error('Unresolved output: ' + name);
     fs.writeFileSync(out + '/views/' + name + '.php',guard + clean);
   };
-  const config = { tabs, contact:site.data.contact, labels:locale.tabs, notFound:front(read('assets/404.html')).title };
+  const config = { tabs, contact:site.data.contact, labels:locale.tabs, notFound:front(read('assets/404.html')).title,
+    assetsCommit:version.assets };
   fs.writeFileSync(out + '/views/config.json',JSON.stringify(config));
   writeView('missing', render(strip(read('assets/404.html'))));
   const article = front(layout('post'));
@@ -175,6 +179,10 @@ export function compile(src, out, version) {
     else if (isPost) text = post(text);
     else if (name !== 'page') text = collections(name, text);
     let body = render(text, {...vars, content:'<?= $body ?>'});
+    if (isPost) body = once(body, license,
+      '<?php if ($noticeText !== ""): ?>' +
+      '<?php if ($noticeUrl): ?><a rel="license noopener noreferrer" href="<?= ch_e($noticeUrl) ?>"><?php endif; ?>' +
+      '<?= nl2br(ch_e($noticeText)) ?><?php if ($noticeUrl): ?></a><?php endif; ?><?php elseif ($ccBy): ?>');
     if (name === 'home') {
       const heading = layout('category').match(/<h1 [\s\S]+?<\/h1>/)?.[0];
       if (!heading) throw Error('Review upstream category heading');

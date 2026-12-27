@@ -40,11 +40,11 @@ function ch_valid_plan($items,$plan)
     return true;
 }
 
-function ch_plan_estimate($values)
+function ch_plan_estimate($values,$source)
 {
     // Rounded cold-load samples, not a live reading or a prediction for user media.
-    $local=ch_option('assets')==='local';
-    if (!$local && ch_mirror(ch_option('static_host'))) return '完整镜像 · 以镜像命中和实际回退为准';
+    $local=in_array($source,['local','invalid'],true);
+    if ($source==='hosted') return '完整镜像 · 以镜像命中和实际回退为准';
     $sample=['original'=>[81,583],'smart'=>[175,179],'minimal'=>[90,95]][$values['font_mode']];
     return '首页源站约 '.($local?$sample[1]:$sample[0]).' KB，访客合计约 '.$sample[1].' KB';
 }

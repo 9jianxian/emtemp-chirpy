@@ -81,7 +81,8 @@ const dbPort=await port();
 const env={...process.env,AUDIT_PORT:String(dbPort),AUDIT_KEY:key(),AUDIT_READ:key()};
 const widgetsOnly=process.argv.includes('--widgets-only');
 const commentsOnly=process.argv.includes('--comments-only');
-const cacheOnly=process.argv.includes('--cache-only');
+const settingsOnly=process.argv.includes('--settings-only');
+const cacheOnly=settingsOnly || process.argv.includes('--cache-only');
 const browsingOnly=cacheOnly||process.argv.includes('--browsing-only');
 const low=process.argv.includes('--low');
 const scale=low || process.argv.includes('--scale');
@@ -103,7 +104,7 @@ if (widgetsOnly) {
   fs.copyFileSync(path.join(source,'../sidebar_plugin.php'),plugin+'/reader.php');
 }
 const seed = (action,url)=>cmd('php',[source+'/seed.php',action],{
-  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly,cacheOnly,scale})
+  cwd:app,env,stdio:['pipe','inherit','inherit'],input:JSON.stringify({...site,url,widgetsOnly,commentsOnly,browsingOnly,cacheOnly,settingsOnly,scale})
 });
 const init=tmp+'/init.sql';
 const server=process.env.CHIRPY_MYSQLD||'mysqld';
@@ -142,7 +143,7 @@ try {
     const php=start('php',[...(scale?['-d',low?'memory_limit=32M':'memory_limit=512M']:[]),'-S',host+':'+n,...(original?[]:[source+'/router.php'])],cwd,
       original?process.env:{...process.env,AUDIT_PORT:env.AUDIT_PORT,AUDIT_READ:env.AUDIT_READ,
         AUDIT_SCALE:scale?'1':'0',
-        AUDIT_CACHE:cacheOnly?'1':'0',
+        AUDIT_CACHE:cacheOnly?'1':'0',AUDIT_SETTINGS:settingsOnly?'1':'0',AUDIT_CDN:settingsOnly?'1':'0',
         AUDIT_COMMENTS:commentsOnly?'1':'0',AUDIT_EDIT_KEY:editKey},name);
     await waitFor(php,n);
     console.log(name,urls[name]);
@@ -161,6 +162,9 @@ try {
       workers.push('http://'+host+':'+n);
     }
     await scaleTest({urls,version,tmp,seed,core,stress,workers});
+  } else if (settingsOnly) {
+    const {verifySettings}=await import('./settings.mjs');
+    await verifySettings(urls.emlog,editKey,seed,app,version);
   } else if (cacheOnly) {
     const {verifyPanel}=await import('./panel.mjs');
     await verifyPanel(urls.emlog,editKey,seed,app);
