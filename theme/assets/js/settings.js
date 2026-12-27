@@ -239,6 +239,9 @@
         el.setCustomValidity(value('ch_pwa')==='0'||!el.value||/^#[0-9a-f]{6}$/i.test(el.value)?'':'请填写 # 和六位十六进制颜色');
       }
       active('ch_click_media',value('ch_privacy')!=='1');
+      const gallery=value('ch_viewer')==='enhanced';
+      active('ch_viewer_caption',gallery);
+      for (const key of ['ch_viewer_max','ch_viewer_download']) active(key,gallery || value('ch_diagram_zoom')==='1');
       for(const key of ['ch_notice','ch_notice_url','ch_notice_footer']) active(key,value('ch_cc')==='custom');
       active('ch_related_slots',value('ch_related_cache')==='1');
       const caching=value('ch_related_cache')==='1' || value('ch_tag_cache')==='1';

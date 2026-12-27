@@ -2,6 +2,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
 
+export async function checkFrame(page,id,check) {
+  const report=await page.evaluate(id=>{
+    const active=document.querySelector('#menu_data .active[aria-current=page]');
+    return {
+      root:!!document.querySelector('#main-container main.ch-admin#'+id),
+      menu:active?.id, expanded:document.getElementById('menu_data')?.classList.contains('show'),
+      core:!!document.querySelector('#menu_data_orders') && !!document.querySelector('#menu_data_credits') &&
+        !!document.querySelector('#shortcutModal') && !!window.jQuery && !!window.em_csrf_token,
+      nested:document.querySelectorAll('iframe,link[href*="jekyll-theme-chirpy"],link[href*="fontawesome-free"]').length
+    };
+  },id);
+  console.log(id,'admin frame',report);
+  check(id+' 原生主栏、订单积分、页脚与菜单高亮',report.root && report.core && report.expanded &&
+    report.menu==='menu_chirpy_'+id && !report.nested);
+}
+
 export async function verifyPanel(origin,key,seed,app) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -51,7 +67,23 @@ export async function verifyPanel(origin,key,seed,app) {
       response.headers()['x-frame-options']==='DENY' && response.headers()['cache-control'].includes('no-store') &&
       ["default-src 'none'","frame-ancestors 'none'","form-action 'self'","base-uri 'none'"].every(rule=>
         response.headers()['content-security-policy']?.includes(rule));
-    check('缓存面板禁止外部脚本、嵌入和跨站表单',policy(res) && !res.headers()['content-security-policy'].includes('script-src'));
+    check('缓存面板禁止外部脚本、嵌入和跨站表单',policy(res) &&
+      /script-src 'nonce-[^']+' 'self';/.test(res.headers()['content-security-policy']));
+    check('拒绝混合后台操作',(await admin.request.get(url+'&chirpy_performance=1')).status()===403);
+    await checkFrame(admin,'cache',check);
+    const toggle=admin.locator('[data-target="#menu_data"]');
+    await toggle.click();
+    await admin.locator('#menu_data.collapse:not(.show)').waitFor({state:'attached'});
+    await toggle.click();
+    await admin.locator('#menu_data.collapse.show').waitFor();
+    await admin.locator('#menu_chirpy_performance').click();
+    await admin.waitForURL(performance);
+    await admin.locator('#menu_chirpy_cache').click();
+    await admin.waitForURL(url);
+    const renewed=await admin.request.get(url);
+    check('原生折叠菜单往返，响应随机令牌独立',await admin.locator('#menu_chirpy_cache.active').isVisible() &&
+      policy(renewed) && res.headers()['content-security-policy']!==renewed.headers()['content-security-policy']);
+    check('未启用的站点检查无菜单和跨页链接',await admin.locator('a[href*="chirpy_health"]').count()===0);
     assert.doesNotMatch(await admin.content(),/Fatal error|Warning:|Notice:|Deprecated:/);
     check('仅本次会话显示两类状态',res.headers()['cache-control'].includes('no-store') &&
       await admin.locator('#cache section').count()===2);
@@ -131,7 +163,7 @@ export async function verifyPanel(origin,key,seed,app) {
     for(const [width,colorScheme] of [[1440,'light'],[320,'dark']]) {
       await admin.emulateMedia({colorScheme});
       await admin.setViewportSize({width,height:800});
-      await admin.locator('button').first().focus();
+      await admin.locator('#cache button').first().focus();
       check('面板键盘与横向边界 '+width+' '+colorScheme,await admin.evaluate(()=>
         document.documentElement.scrollWidth<=innerWidth && document.activeElement.matches('button') &&
         getComputedStyle(document.querySelector('section')).borderRadius!=='0px'));
@@ -142,17 +174,26 @@ export async function verifyPanel(origin,key,seed,app) {
     await post('expired','all');
     await admin.goto(url);
     await admin.locator('details summary').click();
+    admin.once('dialog',d=>d.dismiss());
+    await admin.getByRole('button',{name:'确认清空'}).click();
+    check('取消清理后保留当前页面和缓存',await admin.locator('details[open]').count()===1 && count('tags')>0);
+    admin.on('dialog',d=>d.accept());
     await Promise.all([admin.waitForNavigation(),admin.getByRole('button',{name:'确认清空'}).click()]);
     check('实际表单提交后重定向显示清理结果',admin.url()===url && /清理了 \d+ 份数据/.test(await admin.locator('[role=status]').innerText()));
     check('管理员清空后两类数据均移除',['tags','years','related','markdown'].every(k=>!count(k)));
     check('管理员性能入口与缓存入口独立',menuContent.includes('index.php?chirpy_performance=1'));
-    const performanceResponse=await admin.goto(performance);
+    const [performanceResponse]=await Promise.all([
+      admin.waitForNavigation(),admin.locator('#cache .ch-links a[href*="chirpy_performance"]').click()
+    ]);
+    check('同页跳转性能设置并提供缓存返回入口',admin.url()===performance &&
+      await admin.locator('#performance .ch-links a[href*="chirpy_cache"]').count()===1);
+    await checkFrame(admin,'performance',check);
     check('性能面板仅授权本次脚本，状态说明正常执行',policy(performanceResponse) &&
       performanceResponse.headers()['content-security-policy'].includes("script-src 'nonce-") &&
       (await admin.locator('#delivery').textContent()).includes('五分钟'));
     const original=await admin.locator('section').innerText();
     const form=await admin.locator('form').first().evaluate(n=>Object.fromEntries(new FormData(n)));
-    check('六套方案可预览八项设置',await admin.locator('article').count()===8 && await admin.locator('nav a').count()===6 && original.includes('智能精简'));
+    check('六套方案可预览八项设置',await admin.locator('article').count()===8 && await admin.locator('#performance nav a').count()===6 && original.includes('智能精简'));
     check('每项均有可读说明',await admin.locator('article small').evaluateAll(list=>list.every(e=>e.innerText.length>6 && !e.innerText.includes('Array'))));
     for (const [name,status,fields] of [['令牌',403,{token:''}],['旧配置',409,{version:'invalid'}],['操作',409,{operation:'delete'}]]) {
       const res=await admin.request.post(performance,{form:{...form,operation:'apply',...fields}});
@@ -209,7 +250,7 @@ export async function verifyPanel(origin,key,seed,app) {
     check('本地拒绝超过 4096 字节的文件',await admin.locator('#ch-file-result').innerText()==='文件过大');
     await admin.locator('#ch-import').setInputFiles({name:'plan.json',mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify({...optionsFile,options:{...optionsFile.options,font_mode:'smart'}}))});
-    await admin.waitForFunction(()=>document.querySelector('textarea').value.includes('smart'));
+    await admin.waitForFunction(()=>document.querySelector('#performance textarea').value.includes('smart'));
     await click('预览导入');
     check('导入预览不写库',!(await html('')).includes('compact/smart.css'));
     await click('应用导入预览');

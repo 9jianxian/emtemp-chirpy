@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkFrame} from './panel.mjs';
 import {chromium,firefox,webkit} from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -117,6 +118,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
       await staff.close();
     }
     const access=await manager.goto(panel);
+    await checkFrame(manager,'health',check);
     check('检查页禁止缓存与嵌入，默认不执行',access.status()===200 && access.headers()['cache-control'].includes('no-store') &&
       access.headers()['x-frame-options']==='DENY' && !await manager.locator('article').count());
     const run=async(token,operation='export')=>manager.request.post(panel,{form:{token,operation}});
@@ -126,7 +128,7 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await manager.setViewportSize({width:360,height:720});
     check('移动端检查结果不溢出',await manager.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await manager.screenshot({path:'.work/audit/health-360.png',fullPage:true});
-    const token=await manager.locator('[name=token]').inputValue();
+    const token=await manager.locator('#health [name=token]').inputValue();
     const report=await (await run(token)).json();
     const inspect=report.checks;
     assert.equal(inspect.files.state,'ok',JSON.stringify(inspect.files));

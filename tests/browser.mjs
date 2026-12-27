@@ -13,6 +13,7 @@ import { checkComplex, checkEmbeds } from './complex.mjs';
 import { checkPerformance } from './performance.mjs';
 import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 import {checkStability} from './stability.mjs';
+import {checkViewer} from './viewer.mjs';
 import {checkVitals} from './vitals.mjs';
 import {checkDelivery,publicAssets} from './delivery.mjs';
 import {checkHosting,openHosted} from './hosting.mjs';
@@ -141,7 +142,10 @@ async function checkTasks(page, referenceHtml, post, mode) {
   await compare(page,referenceHtml,'tasks-'+mode,selector);
 }
 try {
-  if (process.argv[4]==='complex') {
+  if (process.argv[4]==='viewer') {
+    await checkViewer(open,host,engine);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='complex') {
     await checkComplex(open,host,screenshot,compare,src);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='hosting') {
@@ -157,6 +161,7 @@ try {
     await checkStability(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (engine!=='chromium') {
+    await checkViewer(open,host,engine);
     await checkHosting(open,host,root,engine);
     await checkSpeed(open,host,root,engine);
     await checkStability(open,host,engine);
@@ -177,6 +182,8 @@ try {
     await checkViewport(open,host);
     phase='stability';
     await checkStability(open,host,engine);
+    phase='viewer';
+    await checkViewer(open,host,engine);
     phase='deferred';
     await checkDeferred(open,host);
     phase='body';
@@ -261,7 +268,7 @@ async function checkExisting(original) {
   await page.waitForSelector('.mermaid svg');
   await page.waitForSelector('mjx-container');
   await page.locator('.popup img').click();
-  await page.waitForSelector('.glightbox-container');
+  await page.waitForSelector('#ch-gallery');
   await page.keyboard.press('Escape');
   await page.goto(host+'?post=1&plain=1');
   assert.equal(await page.locator('#toc').count(),0);

@@ -66,7 +66,10 @@ try {
     assert.doesNotMatch(source,/\b(?:ALTER|CREATE|DROP|TRUNCATE)\s+TABLE\b|\b(?:file_get_contents|fopen|readfile)\s*\(\s*['"]https?:/i,file);
     for (let i=0;i<tokens.length;i++) {
       if (!/^(?:require|include)(_once)?$/i.test(tokens[i])) continue;
-      assert.match(tokens.slice(i+1,i+7).join(''),/^\\?View::getView\(/,file);
+      const target=tokens.slice(i+1,i+7).join('');
+      if(file==='admin_frame.php' && target.startsWith('View::getAdmView(')) {
+        assert.equal(tokens[i],'include');
+      } else assert.match(target,/^\\?View::getView\(/,file);
       includes++;
     }
     assert.equal(execFileSync('php',['-d','display_errors=1',dest],{encoding:'utf8'}).trim(),'error!',file);
@@ -93,10 +96,15 @@ for (const name of views) {
 once(read('views/home.php'),"doAction('index_loglist_top')");
 once(read('views/post.php'),"View::getView('comments')");
 once(read('comments.php'),"doAction('log_related', $logData)");
+const frame=read('admin_frame.php');
+assert.deepEqual([...frame.matchAll(/View::getAdmView\(([^)]+)\)/g)].map(m=>m[1]),["'header'","'footer'"]);
+for (const rule of ["private, no-store","frame-ancestors 'none'","form-action 'self'","script-src 'nonce-",
+  'X-Content-Type-Options: nosniff','View::output()']) assert(frame.includes(rule),rule);
 for (const name of ['performance_admin.php','cache_admin.php','health_admin.php']) {
   const panel=read(name);
-  for (const rule of ["ROLE!=='admin'","'POST'","hash_equals(","LoginAuth::getToken()","private, no-store",
-    "frame-ancestors 'none'","form-action 'self'",'X-Content-Type-Options: nosniff']) assert(panel.includes(rule),name+' '+rule);
+  for (const rule of ["ROLE!=='admin'","'POST'","hash_equals(","LoginAuth::getToken()","ch_admin_headers()",
+    "ch_admin_start(","ch_admin_end("]) assert(panel.includes(rule),name+' '+rule);
+  assert.doesNotMatch(panel,/<(?:html|body|iframe|head)>|jekyll-theme-chirpy\.css/i);
 }
 assert.match(read('catalog.php'),/hash_hmac\(/);
 assert.match(read('catalog.php'),/hash_equals\(/);

@@ -145,6 +145,11 @@
         if (media.matches('video,audio,iframe')) prepareMedia(media);
         btn.replaceWith(fragment);
         tpl.remove();
+        if (media.matches('img[src]') && document.querySelector('script[data-gallery]')) {
+          prepareImage(media);
+          // Article preparation and the common image listeners ship in separate bundles.
+          media.dispatchEvent(new Event('chirpy:consent-image',{bubbles:true}));
+        }
         if (media.hasAttribute('data-ch-space')) space(media);
         if (!media.matches('img')) media.focus({preventScroll:true});
       },{once:true});
@@ -213,8 +218,9 @@
     for (const item of content.querySelectorAll('details')) {
       item.addEventListener('toggle',()=>document.dispatchEvent(new Event('scroll')));
     }
-    for (const img of content.querySelectorAll('img[src]')) {
-      if (img.closest('picture,.img-link,pre,code,button') || !/^https?:/i.test(img.src)) continue;
+    for (const img of content.querySelectorAll('img[src]')) prepareImage(img);
+    function prepareImage(img) {
+      if (img.closest('picture,.img-link,pre,code,button') || !/^https?:/i.test(img.src)) return;
       // Parsedown keeps a standalone HTML image outside the following italic paragraph.
       // Restore Chirpy's caption structure without touching mixed prose or explicit links.
       if (img.parentElement===content && img.nextElementSibling?.matches('p')) {
@@ -298,7 +304,11 @@
     }
     box.classList.add('ch-thumb');
   }
-  for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img:is([src],[data-ch-day])')) {
+  for (const img of document.querySelectorAll('article :is(.preview-img,.img-link) > img:is([src],[data-ch-day])')) watchImage(img);
+  document.addEventListener('chirpy:consent-image',({target})=>{
+    if (target.matches?.('article .img-link > img[src]')) watchImage(target);
+  });
+  function watchImage(img) {
     const box = img.parentElement;
     const original = img.dataset.chDay ? new URL(img.dataset.chDay,document.baseURI).href : img.src;
     let preview,retry;

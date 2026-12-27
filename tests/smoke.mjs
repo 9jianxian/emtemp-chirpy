@@ -254,15 +254,26 @@ for (const q of ['post=9&complex=1','post=2&complex=1']) {
   assert.match(html,/<blockquote class="prompt-info">\s*<p>第一段。<\/p>\s*<p>第二段/);
   assert.match(html,/<p>\[!TIP\] 保留示例/);
   assert.match(html,/<code>\[!WARNING\]<\/code>/);
-  assert.doesNotMatch(html,/assets\/(?:js|css)\/diagram\./);
+  assert.doesNotMatch(html,/data-diagram(?: |>)/);
 }
 for (const q of ['post=2&plain=1&zoom=1','post=9&literalMath=1','pw=1','missing=1','']) {
-  assert.doesNotMatch(page(q),/\/(?:tocbot|glightbox|clipboard|mermaid|mathjax|prism)\/|\/diagram\.(js|css)/,q);
+  assert.doesNotMatch(page(q),/\/(?:tocbot|glightbox|clipboard|mermaid|mathjax|prism)\/|\/viewer\.(js|css)/,q);
 }
-assert.doesNotMatch(page('post=9&justDiagram=1'),/\/prism\/|\/mathjax\/|\/diagram\.(js|css)/);
-assert.match(page('post=9&justDiagram=1&zoom=1'),/\/diagram\.js/);
+assert.doesNotMatch(page('post=9&justDiagram=1'),/\/prism\/|\/mathjax\/|\/viewer\.(js|css)/);
+assert.match(page('post=9&justDiagram=1&zoom=1'),/data-diagram [^>]*\/viewer\.js/);
+const viewerQuery='post=2&reading=1';
+for(const mode of ['','&viewer=enhanced','&viewer=invalid&viewer_max=bad']) {
+  const html=page(viewerQuery+mode);
+  assert.match(html,/data-limit="8" data-gallery data-caption src="[^"]*viewer.js/);
+  assert.doesNotMatch(html,/glightbox\.min|data-ch-legacy/);
+}
+assert.match(page(viewerQuery+'&viewer=legacy'),/glightbox\.min\.js/);
+assert.doesNotMatch(page(viewerQuery+'&viewer=legacy'),/\/viewer\.(js|css)/);
+assert.doesNotMatch(page(viewerQuery+'&viewer=off'),/\/viewer\.(js|css)|glightbox\.min/);
+assert.doesNotMatch(page(viewerQuery+'&protected&viewer_download=1'),/data-download/);
+assert.match(page(viewerQuery+'&viewer_max=4&viewer_download=1&viewer_caption=0'),/data-limit="4" data-gallery data-download src=/);
 assert.doesNotMatch(page('post=2&justDiagram=1&speed=1'),/\/playback\./);
-assert.doesNotMatch(page('post=9&guide=1&zoom=1'),/\/(?:diagram|playback)\./);
+assert.doesNotMatch(page('post=9&guide=1&zoom=1'),/data-diagram(?: |>)|\/playback\./);
 assert.match(page('post=9&guide=1&speed=1'),/\/playback\.js/);
 assert.doesNotMatch(page('chirpy=tags'),/ch-tag-filter|assets\/js\/filter\.js/);
 assert.doesNotMatch(page('chirpy=archives&ch_year=1990&ch_part=3'),/class="ch-timeline/);

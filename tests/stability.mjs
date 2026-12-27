@@ -65,11 +65,11 @@ async function slowPictures(open,host,engine) {
       results.push({width,flags:flags||'default',before:from.height,after:to.height});
       if (flags==='&dimensions&previews' && width===390) {
         await image.click();
-        await page.waitForSelector('.glightbox-container .gslide-image img');
+        await page.waitForSelector('#ch-gallery .ch-original.ch-loaded');
         await page.setViewportSize({width:844,height:390});
         await page.emulateMedia({colorScheme:'dark'});
         await page.keyboard.press('Escape');
-        await page.waitForSelector('.glightbox-container',{state:'detached'});
+        await page.waitForSelector('#ch-gallery',{state:'detached'});
         assert((await layout(page)).overflow<=0);
       }
     } finally {clearTimeout(timer);release(); await page.close();}
@@ -155,7 +155,7 @@ async function lateMedia(open,host,engine) {
       remote.push(r.request().url());
       return r.fulfill(svg);
     });
-    await page.goto(host+'?post=2&policy&privacy');
+    await page.goto(host+'?post=2&policy&privacy&viewer_download=1');
     await ready(page);
     const consent=page.locator('main .content button.ch-consent');
     assert.equal(await consent.count(),5);
@@ -165,6 +165,11 @@ async function lateMedia(open,host,engine) {
     await page.waitForFunction(()=>document.querySelector('img[alt="远程"]')?.naturalWidth>0);
     assert.deepEqual(remote,['https://media.example.org/test.png']);
     assert.equal(await consent.count(),4);
+    await page.locator('a.popup img[alt="远程"]').click();
+    await page.locator('#ch-gallery .ch-original.ch-loaded').waitFor();
+    assert.equal(await page.locator('#ch-gallery [aria-label="下载原图"]:visible').count(),0);
+    await page.keyboard.press('Escape');
+    await page.locator('#ch-gallery').waitFor({state:'detached'});
     await page.addInitScript(()=>{
       window.shift=0;
       if (PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {

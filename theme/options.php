@@ -54,6 +54,10 @@ $add('progress', '正文阅读进度条', 'checkon', '0');
 $add('resume', '记住阅读位置', 'checkon', '0', '仅保存在当前浏览器。打开带锚点的链接时优先定位锚点。加密文章不记录。');
 
 $group='media';
+$add('viewer', '图片查看器', 'radio', 'enhanced', '增强模式支持滚轮、双指缩放、拖动和切图。关闭后保留原图链接。', ['values'=>['enhanced'=>'增强查看器','legacy'=>'原版 GLightbox','off'=>'关闭']]);
+$add('viewer_caption', '显示图片说明', 'checkon', '1', '增强查看器中优先显示图注，没有图注时使用替代文字。');
+$add('viewer_download', '允许下载原图或图表', 'checkon', '0', '仅在公开页面的增强查看器提供本站原图和 Mermaid SVG 下载入口。');
+$add('viewer_max', '最大放大倍数', 'radio', '8', '相对适应窗口的大小。图片和图表共用。', ['values'=>['4'=>'4 倍','8'=>'8 倍','12'=>'12 倍','16'=>'16 倍']]);
 $add('image_retry', '显示图片重试按钮', 'checkon', '1', '仅在图片加载失败后显示，点击才重新请求。');
 $add('image_size', '自动读取本地附件尺寸', 'checkon', '0', '为正文 Markdown 和 HTML 图片批量匹配已登记的本站尺寸，保留作者属性。');
 $add('image_ratio', '未知尺寸图片占位', 'radio', '0', '仅在正文图片没有宽高时预留空间。加载或失败后恢复原比例。', ['values'=>['0'=>'关闭','1'=>'横图 16∶9','2'=>'横图 4∶3','3'=>'正方形','4'=>'竖图 3∶4']]);
@@ -64,7 +68,7 @@ $add('responsive', '正文响应式图片', 'checkon', '0', '按屏幕尺寸和�
 $add('image_preview', '正文图片低清预览', 'checkon', '0', '接近正文图片时，使用 EMLOG 已有缩略图过渡。没有缩略图时沿用原版占位。 有合适的响应式图片时优先使用响应式图片。');
 $add('lazy_diagrams', '接近图表时加载 Mermaid', 'checkon', '0', '图表接近屏幕时再加载和绘制。适合长文章。');
 $add('click_diagrams', '点击后加载图表', 'checkon', '0');
-$add('diagram_zoom', 'Mermaid 图表放大', 'checkon', '0', '在已渲染的图表旁显示放大按钮。可用键盘缩放和关闭，普通文章不加载此功能。');
+$add('diagram_zoom', 'Mermaid 图表放大', 'checkon', '0', '独立于图片查看器。使用滚轮、捏合、拖动或键盘查看已渲染的矢量图表。');
 $add('lazy_math', '接近公式时加载 MathJax', 'checkon', '0', '按需排版公式。使用跨段编号、宏或交叉引用的文章建议保持关闭。');
 $add('click_math', '点击后加载公式', 'checkon', '0');
 $add('playback', '音视频倍速选择', 'checkon', '0', '在正文及独立页面的原生音视频控件下方提供倍速选择。仅调整当前播放器，不自动播放。');

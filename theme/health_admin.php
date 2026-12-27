@@ -7,12 +7,7 @@ if (!ISLOGIN || !defined('ROLE') || ROLE!=='admin' || !function_exists('_g') || 
 require_once View::getView('module');
 require_once View::getView('catalog');
 require_once View::getView('app_icon');
-header('Cache-Control: private, no-store');
-header('Referrer-Policy: no-referrer');
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-$nonce=base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'nonce-$nonce'; font-src 'self'; img-src 'self' data:",false);
+$nonce=ch_admin_headers();
 
 // Compare shipped files only. This local list is not an independent signature.
 function chirpy_files_ok()
@@ -90,36 +85,27 @@ if ($method==='POST') {
 } elseif ($method!=='GET') { http_response_code(405); exit; }
 $token=LoginAuth::genToken();
 $labels=['ok'=>'正常','advice'=>'建议优化','fix'=>'需要处理','unknown'=>'无法确认'];
+ch_admin_start('health','站点检查',$nonce);
+$colors=['ok'=>'success','advice'=>'warning','fix'=>'danger','unknown'=>'secondary'];
 ?>
-<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chirpy 站点检查</title>
-<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">
-<style nonce="<?= ch_e($nonce) ?>">
-body{max-width:54rem;margin:auto;padding:2rem 1rem}h1{font-size:1.8rem}h2{font-size:1.2rem}
-section{border:1px solid var(--main-border-color);border-radius:.8rem;padding:1.2rem;margin-block:1rem}
-article{padding:1rem 0;border-bottom:1px solid var(--main-border-color)}article:last-child{border:none}
-article p{margin:.3rem 0 0;color:var(--text-muted-color)}strong{float:right}strong[data-state=fix]{color:var(--bs-danger-text-emphasis)}
-form,.controls{display:flex;gap:.7rem;flex-wrap:wrap}
-</style></head><body>
-<a href="index.php">‹ 返回后台</a><h1>站点检查</h1>
+<div class="card shadow-sm card-body">
 <p>手动核对本站文件和设置，不访问外站。已开启服务器缓存时会试写并清理临时文件。导出会重新检查，仅包含固定项目、状态和建议。</p>
 <form method="post" action="index.php?chirpy_health=1">
 <input type="hidden" name="token" value="<?= ch_e($token) ?>">
-<button class="btn btn-primary" name="operation" value="inspect">开始检查</button>
-<button class="btn btn-outline-secondary" name="operation" value="export">导出脱敏报告</button>
-</form>
-<?php if ($report): ?><section aria-label="检查结果">
+<button class="btn btn-sm btn-primary" name="operation" value="inspect">开始检查</button>
+<button class="btn btn-sm btn-outline-secondary" name="operation" value="export">导出脱敏报告</button>
+</form></div>
+<?php if ($report): ?><section class="card shadow-sm card-body" aria-label="检查结果">
 <?php foreach ($report['checks'] as $id=>$row): ?>
-<article id="check-<?= ch_e($id) ?>"><strong data-state="<?= ch_e($row['state']) ?>"><?= $labels[$row['state']] ?></strong>
+<article id="check-<?= ch_e($id) ?>"><strong class="badge badge-<?= $colors[$row['state']] ?>" data-state="<?= ch_e($row['state']) ?>"><?= $labels[$row['state']] ?></strong>
 <b><?= ch_e($row['title']) ?></b><p><?= ch_e($row['advice']) ?></p></article>
 <?php endforeach; ?></section><?php endif; ?>
-<section id="ch-browser" data-scope="<?= ch_e(BLOG_URL) ?>">
-<h2>本机 PWA</h2><p role="status">仅处理本浏览器、当前安装目录的 Chirpy 服务和静态缓存。检查更新会访问本站。</p>
+<section class="card shadow-sm card-body" id="ch-browser" data-scope="<?= ch_e(BLOG_URL) ?>">
+<h2 class="h6 text-primary font-weight-bold">本机 PWA</h2><p role="status">仅处理本浏览器、当前安装目录的 Chirpy 服务和静态缓存。检查更新会访问本站。</p>
 <div class="controls">
-<button class="btn btn-outline-secondary" data-operation="read">查看状态</button>
-<button class="btn btn-outline-secondary" data-operation="update">检查更新</button>
-<button class="btn btn-outline-secondary" data-operation="clear">清空静态缓存</button>
+<button class="btn btn-sm btn-outline-secondary" data-operation="read">查看状态</button>
+<button class="btn btn-sm btn-outline-secondary" data-operation="update">检查更新</button>
+<button class="btn btn-sm btn-outline-secondary" data-operation="clear">清空静态缓存</button>
 </div></section>
 <script defer src="<?= ch_e(TEMPLATE_URL) ?>assets/js/health.js"></script>
-</body></html>
+<?php ch_admin_end($nonce); ?>

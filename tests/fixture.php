@@ -98,6 +98,7 @@ function _g($key) {
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
     if ($key==='ch_static_host') return $q['hosted'] ?? '';
     if ($key==='ch_pwa') return $q['pwa'] ?? '0';
+    if (in_array($key,['ch_viewer','ch_viewer_caption','ch_viewer_download','ch_viewer_max'],true)) return $q[substr($key,3)] ?? '';
     if (in_array($key,['ch_steady','ch_click_media','ch_safe_content','ch_privacy','ch_pwa_ios','ch_pwa_follow'],true))
         return isset($q[substr($key,3)])?'1':'0';
     if ($key==='ch_image_ratio' || $key==='ch_csp') return $q[substr($key,3)] ?? '0';

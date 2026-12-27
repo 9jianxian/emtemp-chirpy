@@ -71,7 +71,9 @@ export function adaptReader(src,read,put) {
   // GLightbox snapshots URLs on initialization. When a custom cover switches
   // variants (or falls back after a load error), rebuild its list once.
   const popup=base+'img-popup.js';
-  put(popup,once(read(popup),'  if (hasDualImages && Theme.isToggleable) {',`
+  const legacy=once(read(popup),'export function imgPopup() {',`export function imgPopup() {
+  if (!document.body.hasAttribute('data-ch-legacy') || typeof GLightbox !== 'function') return;`);
+  put(popup,once(legacy,'  if (hasDualImages && Theme.isToggleable) {',`
   const cover = document.querySelector('header .popup img[data-ch-dark]');
   if (cover) {
     new MutationObserver(() => {

@@ -665,9 +665,19 @@ function ch_render($kind, $data)
             : array_map('ch_entry', array_slice($cache->readCache('newlog') ?: [], 0, 5));
     }
     unset($catalog);
-    $lightbox = ($kind === 'post' && $image !== '') || stripos($body, '<img') !== false
+    $hasImages = ($kind === 'post' && $image !== '') || stripos($body, '<img') !== false
         || strpos($body, 'popup') !== false || strpos($widgetHtml, 'popup') !== false;
-    $hasMedia = $lightbox || stripos($body, '<iframe') !== false || stripos($widgetHtml, '<img') !== false;
+    $hasMedia = $hasImages || stripos($body, '<iframe') !== false || stripos($widgetHtml, '<img') !== false;
+    $mode=$hasImages ? ch_option('viewer') : 'off';
+    $lightbox=$mode==='legacy';
+    $gallery=!$lightbox && $mode!=='off';
+    $viewer=$gallery || $zoom;
+    if ($viewer) {
+        $limit=ch_option('viewer_max');
+        $viewLimit=in_array($limit,['4','8','12','16'],true) ? $limit : '8';
+        $viewCaption=$gallery && ch_option('viewer_caption')!=='0';
+        $viewDownload=$publicPage && ch_option('viewer_download')==='1';
+    }
     if (!$hasMedia && !empty($posts)) {
         foreach ($posts as $card) {
             if (!empty($card['image'])) { $hasMedia = true; break; }

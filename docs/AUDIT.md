@@ -6,7 +6,7 @@
 
 | 目的 | 命令 | 得到什么 |
 | --- | --- | --- |
-| 复查交付包 | `npm run audit:theme` | 核对两个安装包与静态 ZIP，验证 PHP 直访保护、入口、包含路径、资源及摘要，见[模板审查](SECURITY-1.18.md) |
+| 复查交付包 | `npm run audit:theme` | 核对两个安装包与静态 ZIP，验证 PHP 直访保护、入口、包含路径、资源及摘要，见[模板审查](SECURITY-1.19.md) |
 | 复查安装和离线功能 | `npm run audit:pwa` | 临时 EMLOG 开发模式、四个核心挂载点、Chrome 安装清单、离线、更新与停用，见[PWA](PWA.md) |
 | 日常检查移植代码 | `npm test` | PHP 页面用例、浏览器交互、共享样式的 122 组组件对比 |
 | 复查移动交互 | `npm run test:engines` | 使用已安装的 Firefox 和 WebKit 检查目录跳转、菜单、边栏、搜索、灯箱和视口切换，见[维护手册](MAINTENANCE.md) |
@@ -49,7 +49,7 @@ npm run audit
 
 缺少 Ruby 依赖时，在安装 npm 依赖后执行 `npm run audit:setup`，Bundler 会在 `.work/audit/gems/` 安装审计用依赖并编译参照站。随后执行 `npm run audit:compare`。[Gemfile.lock](../tests/audit/Gemfile.lock) 基于上游 Gemfile 和 gemspec 在 Windows x64 上生成，其他平台需要重新核对 Bundler 解析的原生依赖。首次使用需要获取上游 Git 对象、EMLOG 和缺少的工具依赖。已装好 Ruby 依赖的环境无需执行安装步骤。
 
-## 1.18.0 安装包与 PWA
+## 1.19.0 安装包与 PWA
 
 使用 `npm run audit:pwa:engines` 在 Firefox 和 WebKit 验证注册与断网回退。测试会短暂停止自己创建的 PHP 进程，保留数据库并在同一端口重启。结果见 `.work/audit/pwa-engines.json`。站点检查的身份、令牌、脱敏导出、临时文件变动和浏览器管理操作由 `npm run audit:pwa` 验证。
 
@@ -57,7 +57,13 @@ npm run audit
 
 按上文完成本机准备后执行 `npm run audit:pwa`。测试进程启用临时站的开发模式，用测试插件观察挂载点。先验证空配置，再在临时库切换模式。检查浏览器实际解析的清单，模拟安装事件，断网访问、重试、更新及注销。在临时主题副本中修改版本标记模拟新版，结束后恢复。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
 
-## 1.18.0 设置与升级审计
+## 1.19.0 查看器与后台融合
+
+`npm test` 和 `npm run test:engines` 记录三引擎滚轮焦点、图表归位与图片模式。Chromium 另测多点触控、全屏和图表下载。见[查看器专项](VIEWER-1.19.md)。交互弹层与后台单独检查，不将其计入同版 257 组组件像素对比。完整安装包内的 GLightbox 继续用于原版模式。性能用例在相同文章下对比增强、原版与关闭模式。
+
+[后台专项](ADMIN-1.19.md)使用独立站点和临时身份，保留 EMLOG 原始页头、页脚、侧栏、样式与脚本。测试路由只为受控管理员请求提供必要静态文件，复现原生工作目录。权限和导出边界见[安全与回归](SECURITY-1.19.md)。
+
+## 1.19.0 设置与升级审计
 
 使用独立测试库，勿指向现有站点。首次运行先完成上方准备。每一步成功后再执行下一步。
 
@@ -77,9 +83,9 @@ npm run audit:cdn
 npm run audit:settings:reports
 ```
 
-[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只为测试库开放对应静态资源和只读模板入口、指定插件表单。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 93 项核对，变更数量前先复核旧字段及其迁移方式。
+[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只为测试库开放对应静态资源和只读模板入口、指定插件表单。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本次按 97 项核对，变更数量前先复核旧字段及其迁移方式。
 
-[离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-1.18.0.html`、`dist/chirpy-settings-1.18.0.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-1.18.0.json`。自定义地址实测见[公共 CDN](CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
+[离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-1.19.0.html`、`dist/chirpy-settings-1.19.0.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-1.19.0.json`。自定义地址实测见[公共 CDN](CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
 
 ## 1.15.0 四份离线报告
 

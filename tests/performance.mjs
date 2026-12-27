@@ -14,7 +14,8 @@ export async function checkPerformance(open,host,root) {
   const pages={};
   for (const [name,query] of Object.entries({
     home:'',plain:'?post=1&plain=1',headings:'?post=2&headings=1',
-    photos:'?post=2&reading=1',diagram:'?post=9&justDiagram=1',complex:'?post=2&complex=1&zoom=1',
+    photos:'?post=2&reading=1',legacy:'?post=2&reading=1&viewer=legacy',off:'?post=2&reading=1&viewer=off',
+    diagram:'?post=9&justDiagram=1',complex:'?post=2&complex=1&zoom=1',
     cards:'?layoutCase=1',tags:'?chirpy=tags',empty:'?keyword=none',password:'?pw=1',
     eager:'?post=2&distant=1',deferred:'?post=2&distant=1&delayDiagram=1&delayMath=1'
   })) {
@@ -46,11 +47,12 @@ export async function checkPerformance(open,host,root) {
     const loaded=assets.map(([file])=>file).join(' ');
     const has=pattern=>assert.match(loaded,pattern,name+' missing '+pattern);
     const absent=pattern=>assert.doesNotMatch(loaded,pattern,name+' requested '+pattern);
-    if (name!=='complex') absent(/diagram\.(js|css)/);
+    if (!['photos','complex'].includes(name)) absent(/viewer\.(js|css)/);
     if (!['complex','eager'].includes(name)) absent(/lib\/mathjax|data\/mathjax/);
     if (!['complex','diagram','eager'].includes(name)) absent(/lib\/mermaid/);
-    if (!['photos','complex'].includes(name)) absent(/lib\/glightbox/);
-    if (!['photos','headings','complex','eager','deferred'].includes(name)) absent(/lib\/tocbot/);
+    if (name==='legacy') has(/lib\/glightbox/);
+    else absent(/lib\/glightbox/);
+    if (!['photos','legacy','off','headings','complex','eager','deferred'].includes(name)) absent(/lib\/tocbot/);
     if (['home','plain','headings','empty','password'].includes(name)) absent(/loading-attribute-polyfill/);
     if (name==='deferred') has(/deferred\.js/);
     else absent(/deferred\.js/);
@@ -59,11 +61,11 @@ export async function checkPerformance(open,host,root) {
     }
     absent(/lib\/prism|lib\/clipboard|lib\/qr\.js|playback\.(js|css)/);
     if (name==='headings') has(/tocbot\.min\.js/);
-    if (name==='photos') has(/glightbox\.min\.js/);
+    if (name==='photos') has(/viewer\.js/);
     if (name==='complex') {
       has(/mermaid\.min\.js/);
       has(/tex-chtml\.js/);
-      has(/diagram\.js/);
+      has(/viewer\.js/);
     }
     pages[name]={requests:assets.length,bytes:assets.reduce((n,[,size])=>n+size,0),...metrics};
     if (name==='deferred') {

@@ -80,32 +80,27 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
     if (ROLE==='admin' && function_exists('_g') && basename($chirpyAdmin)==='template.php') {
         addAction('adm_footer','chirpy_settings_editor');
     }
-    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_health')==='1') {
-        addAction('adm_menu_data','chirpy_health_link');
-        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_health')===1) {
-            LoginAuth::checkLogin();
-            User::checkRolePermission();
-            require View::getView('health_admin');
-            exit;
-        }
-    }
-    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_perf_panel')==='1'
-        && is_callable(['TplOptions','getInstance'])) {
-        addAction('adm_menu_data','chirpy_performance_link');
-        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_performance')===1) {
-            LoginAuth::checkLogin();
-            User::checkRolePermission();
-            require View::getView('performance_admin');
-            exit;
-        }
-    }
-    if (ROLE==='admin' && function_exists('_g') && (string)_g('ch_cache_panel')==='1') {
-        addAction('adm_menu_data', 'chirpy_cache_link');
-        if ($chirpyAdmin===str_replace('\\','/',EMLOG_ROOT.'/admin/index.php') && Input::getIntVar('chirpy_cache')===1) {
-            LoginAuth::checkLogin();
-            User::checkRolePermission();
-            require View::getView('cache_admin');
-            exit;
+    if (ROLE==='admin' && function_exists('_g') && dirname($chirpyAdmin)===str_replace('\\','/',EMLOG_ROOT.'/admin')) {
+        $chirpyPanels=chirpy_admin_panels();
+        if ($chirpyPanels) addAction('adm_menu_data','chirpy_panel_links');
+        if (basename($chirpyAdmin)==='index.php' && Input::getStrVar('action')==='') {
+            $chirpyRequested=[];
+            foreach (['cache','performance','health'] as $panelKey) {
+                if (Input::getIntVar('chirpy_'.$panelKey)===1) $chirpyRequested[]=$panelKey;
+            }
+            if ($chirpyRequested) {
+                if (count($chirpyRequested)!==1 || !isset($chirpyPanels[$chirpyRequested[0]])) {
+                    http_response_code(403);
+                    exit;
+                }
+                LoginAuth::checkLogin();
+                User::checkRolePermission();
+                require_once View::getView('admin_frame');
+                if ($chirpyRequested[0]==='health') require View::getView('health_admin');
+                elseif ($chirpyRequested[0]==='performance') require View::getView('performance_admin');
+                else require View::getView('cache_admin');
+                exit;
+            }
         }
     }
     // Do not evict on opening the editor, author lookup, or update checks.
@@ -121,19 +116,20 @@ if (ISLOGIN && defined('ROLE') && in_array(ROLE, ['admin','editor','writer'], tr
     }
 }
 
-function chirpy_health_link()
+function chirpy_admin_panels()
 {
-    echo '<a class="collapse-item" href="index.php?chirpy_health=1">Chirpy 站点检查</a>';
+    $items=[];
+    if ((string)_g('ch_cache_panel')==='1') $items['cache']='缓存';
+    if ((string)_g('ch_perf_panel')==='1' && is_callable(['TplOptions','getInstance'])) $items['performance']='性能优化';
+    if ((string)_g('ch_health')==='1') $items['health']='站点检查';
+    return $items;
 }
 
-function chirpy_cache_link()
+function chirpy_panel_links()
 {
-    echo '<a class="collapse-item" href="index.php?chirpy_cache=1">Chirpy 缓存</a>';
-}
-
-function chirpy_performance_link()
-{
-    echo '<a class="collapse-item" href="index.php?chirpy_performance=1">Chirpy 性能优化</a>';
+    foreach (chirpy_admin_panels() as $key=>$title) {
+        echo '<a class="collapse-item" id="menu_chirpy_'.$key.'" href="index.php?chirpy_'.$key.'=1">Chirpy '.$title.'</a>';
+    }
 }
 
 function chirpy_settings_editor()
@@ -147,7 +143,7 @@ function chirpy_settings_editor()
         $settings['defaults'][$key]=$spec['default'];
     }
     $base=htmlspecialchars(TEMPLATE_URL,ENT_QUOTES,'UTF-8').'assets/';
-    echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=118">',
+    echo '<link rel="stylesheet" href="'.$base.'css/settings.css?v=119">',
         '<script defer data-ch-settings="',htmlspecialchars(json_encode($settings),ENT_QUOTES,'UTF-8'),
-        '" src="'.$base.'js/settings.js?v=118"></script>';
+        '" src="'.$base.'js/settings.js?v=119"></script>';
 }

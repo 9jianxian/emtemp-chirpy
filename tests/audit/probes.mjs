@@ -154,7 +154,7 @@ export async function interact(page,id,mobile,engine) {
     });
   }
   if(id==='typography') await probe('lightbox',async()=>{
-    await click('header a.popup'); await visible('.glightbox-container .gslide-image img');
+    await click('header a.popup'); await visible('.glightbox-container .gslide-image img, #ch-gallery .ch-original.ch-loaded');
     await page.keyboard.press('Escape');
   });
   return result;

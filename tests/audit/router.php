@@ -44,6 +44,8 @@ if (getenv('AUDIT_SCALE')==='1' && $path==='/prime-options' && $_SERVER['REQUEST
 // Only in the private panel test. Exercise the native auth/session APIs with
 // three disposable identities, without serving any unrelated admin controllers.
 if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
+    if (preg_match('~^/admin/(?:views|editor\.md)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg)$~D',$path)
+        && strpos($path,'..')===false && is_file('.'.$path)) return false;
     if (getenv('AUDIT_SETTINGS')==='1' && strpos($path,'..')===false) {
         if (preg_match('~^/(?:admin/views|admin/editor\.md|content/plugins/tpl_options/assets|content/templates)/[a-zA-Z0-9_/.-]+\.(?:css|js|woff2?|ttf|svg|png|jpg)$~D',$path)
             && is_file('.'.$path)) return false;
@@ -70,7 +72,9 @@ if (getenv('AUDIT_CACHE')==='1' && getenv('AUDIT_EDIT_KEY')) {
     }
     if ($path==='/admin/index.php') {
         $_SERVER['SCRIPT_FILENAME']=getcwd().'/admin/index.php';
-        require getcwd().'/init.php';
+        $_SERVER['SCRIPT_NAME']=$path;
+        chdir(getcwd().'/admin');
+        require '../init.php';
         header('X-Fixture-Role: '.ROLE);
         if (Input::getIntVar('chirpy_cache')===1 || Input::getIntVar('chirpy_performance')===1 ||
             Input::getIntVar('chirpy_health')===1) { http_response_code(403); exit; }

@@ -107,7 +107,7 @@ export async function checkSpeed(open,host,root,engine) {
   write('customTemplate',{requests:seen.length,fallback:customPartial.fallback});
   await freshPage();
   policy='partial';
-  const partial=await visit('post=2&reading=1');
+  const partial=await visit('post=2&reading=1&viewer=legacy');
   assert.deepEqual(partial.fallback,['dayjs/plugin/relativeTime.js']);
   await page.waitForFunction(()=>window.tocbot && window.GLightbox);
   write('partial',partial);
@@ -198,8 +198,8 @@ export async function checkSpeed(open,host,root,engine) {
     assert.equal(await item.getAttribute('data-ch-thumb'),null);
     assert.match(await item.locator('..').getAttribute('href'),/\/lake\.jpg\?v=2$/);
     await item.click();
-    await mobile.locator('.gslide.current img').first().waitFor();
-    assert.match(await mobile.locator('.gslide.current img').first().getAttribute('src'),/\/lake\.jpg\?v=2$/);
+    await mobile.locator('#ch-gallery .ch-original').first().waitFor();
+    assert.match(await mobile.locator('#ch-gallery .ch-original').first().getAttribute('src'),/\/lake\.jpg\?v=2$/);
     await mobile.keyboard.press('Escape');
     write('lightbox','original');
     for(const scale of [1,2,3]) {

@@ -2,6 +2,13 @@
 
 [返回项目首页](../README.md) · [协作约束](../AGENTS.md) · [版本记录](../CHANGELOG.md)
 
+## 图片、图表与管理页
+
+- 以 [查看器测试](../tests/viewer.mjs) 复测三种图片模式。完成构建后可用 `node tests/browser.mjs dist/chirpy-emlog chromium viewer` 单测。输出为 `.work/viewer-chromium.json` 与 `.work/screenshots/viewer-*.png`。候选版遵循 CHIRPY_RESULTS。三引擎用例运行真实滚轮、鼠标和键盘输入，只有 Chromium 使用 CDP 模拟两个独立触点。
+- 图表只移动已生成的 SVG 和紧挨的隐藏源节点，关闭后按原顺序还原。校验工具按钮、触点取消、切图、原图重试、作者链接、暗色封面及受限页面。查重复请求时先核对 [编译开关](../scripts/compile.mjs)、[灯箱初始化](../scripts/reader.mjs) 与 [性能用例](../tests/performance.mjs)。正文准备和图片状态在两个构建入口，通过同意事件衔接。
+- [管理入口](../theme/plugins.php) 在初始化时执行。先验证角色、开关、唯一目标和请求令牌，操作或导出完成后才为需要展示的响应加载 [后台框架](../theme/admin_frame.php)。核对原生头尾的语言、令牌、菜单与快捷操作，前台和后台的样式不得串用。核心升级后检查浏览器 CSP 提示，逐项核对允许的初始化脚本。
+- 在临时站执行 `npm run audit:settings`、`npm run audit:cache`、`npm run audit:pwa` 和 `npm run audit:theme`。检查菜单展开和往返、禁用入口、权限降级、确认取消、令牌不匹配及脱敏导出。完整步骤见[审计手册](AUDIT.md)。
+
 ## 复现一次构建
 
 在仓库根目录执行。需要 Git、Node.js 22.14+、npm、PHP CLI 7.4+，并启用 mbstring、DOM、libxml、JSON。Windows PowerShell 如禁止执行 npm.ps1，请用 `npm.cmd` 和 `npx.cmd`。
@@ -102,7 +109,7 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 - [缓存实现](../theme/catalog.php)使用 `content/cache/chirpy12-站点标识/`。仅在已启用的请求中初始化。独立目录建议预先建在站点根目录外，在 EMLOG 配置定义 `CHIRPY_CACHE_DIR` 为规范绝对路径。PHP 进程须能创建文件、加锁、重命名和清理。父目录不能允许所有人写入，站点子目录权限为 0700，数据文件为 0600。Windows 上另核对 ACL。
 - 原生设置插件内先启用「显示缓存管理入口」，再从后台「数据」进入 [Chirpy 缓存](../theme/cache_admin.php)。面板不执行任意路径或回调。只允许管理员带当前会话的 POST 令牌执行预热、清理、读写自检与状态导出。自检会建私有目录并写入、核对、删除一份随机试写文件。导出仅列白名单字段。锁忙时稍后重试，出现待刷新提示时执行预热，并检查目录私有权限和文件锁。预热推荐只算最近三篇无密码公开文章的候选编号。空推荐最多缓存 60 秒。按类清理会轮换该类版本，清理无效项保留尚有效的文件。
 - 目录不可用、密钥太短、锁超时、记录签名或结构错误时按实时路径处理。检查磁盘配额、PHP 日志、站点密钥、路径规范化和 Web 访问限制。1.11 的 `chirpy11-*.php` 留给旧版本，回滚前刷新旧版缓存版本号。关闭期间修改文章后，重新启用前也要更新「手动刷新缓存」。
-- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-1.18.0.html` 的未测项目及包摘要。具体边界见[缓存审计](CACHE-SECURITY.md)。
+- 执行 `npm run audit:cache` 核对文件身份、并发失效、临时库角色和管理操作。检查 `dist/chirpy-cache-1.19.0.html` 的未测项目及包摘要。具体边界见[缓存审计](CACHE-SECURITY.md)。
 - [编辑钩子](../theme/plugins.php)监听保存、删除、审核及后台批量处理。缓存键还包含站点、表前缀、人工版本号和核心缓存文件状态。外部导入程序在成功提交且主题已加载的情况下可调用 `chirpy_expire_catalog()`。未触发钩子的直接写库不能保证立即生效。多节点部署须共享可锁定的缓存目录，或关闭缓存。只缓存公开标签统计和推荐编号。
 - [归档](../theme/timeline.php)按 PHP 当前时区计算起止时间，排序先日期后文章编号。`ch_year` 和 `ch_part` 仅在按年模式生效。空年份返回相邻年份和空状态。完整模式仍由上游时间线布局渲染。筛选脚本只出现在启用筛选的非空标签索引。
 - 执行 `npm test`，核对缓存过期、损坏、并发写入期间失效、目录不可用、保护文章、关闭功能时的资源及链接。再执行 `npm run audit:compare -- --browsing-only` 和 `npm run audit:compare -- --comments-only` 核对真实后台选项、翻页、原生审核、锚点和回复。压测入口与临时库说明见[审计手册](AUDIT.md)。

@@ -57,9 +57,9 @@ async function checkContent(page) {
   assert.equal(await cover.getAttribute('alt'),'日落 & 远山');
   assert.equal(await page.locator('main article > header figcaption').innerText(),'日落 & 远山');
   await cover.click();
-  await page.waitForSelector('.glightbox-container');
+  await page.waitForSelector('#ch-gallery');
   await page.keyboard.press('Escape');
-  await page.waitForSelector('.glightbox-container',{state:'detached'});
+  await page.waitForSelector('#ch-gallery',{state:'detached'});
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 }
 

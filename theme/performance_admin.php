@@ -6,12 +6,7 @@ if (!ISLOGIN || !defined('ROLE') || ROLE!=='admin' || !function_exists('_g')
     exit;
 }
 require_once View::getView('module');
-header('Cache-Control: private, no-store');
-header('Referrer-Policy: no-referrer');
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-$nonce=base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'nonce-$nonce'; script-src 'nonce-$nonce'; font-src 'self'; img-src 'self' data:", false);
+$nonce=ch_admin_headers();
 require_once View::getView('presets');
 $plan=ch_performance_plan();
 $labels=['0'=>'关闭','1'=>'开启','original'=>'原版','smart'=>'智能精简','minimal'=>'系统字体'];
@@ -128,48 +123,26 @@ elseif ($next['font_mode']==='smart') $warnings[]='精简字体从本站传输�
 if ($next['responsive']==='1' && ch_option('image_preview')==='1') $warnings[]='有合适缩略图时，响应式选图优先于低清预览。';
 if ((ch_option('click_math')==='1' && $next['lazy_math']==='1') || (ch_option('click_diagrams')==='1' && $next['lazy_diagrams']==='1'))
     $warnings[]='同一内容同时开启点击和延迟加载时，以点击为准。';
+ch_admin_start('performance','性能优化',$nonce);
 ?>
-<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>性能优化 · Chirpy</title>
-<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">
-<style nonce="<?= ch_e($nonce) ?>">
-body{background:var(--main-bg);color:var(--text-color);overflow-wrap:anywhere}
-main{max-width:54rem;margin:auto;padding:2rem 1rem 4rem}h1{margin:1.4rem 0 .6rem}
-section{padding:1rem 1.2rem;border:1px solid var(--main-border-color);border-radius:.85rem;background:var(--card-bg)}
-article{display:flex;flex-wrap:wrap;gap:.25rem .75rem;justify-content:space-between;padding:.82rem 0}
-article+article{border-top:1px solid var(--main-border-color)}
-small{flex-basis:100%}small,p,del{color:var(--text-muted-color)}b{color:var(--link-color)}
-button.post-tag{color:var(--link-color);background:transparent;margin-top:1rem;padding:.6rem 1rem}
-button:hover{background:var(--tag-hover)}:focus-visible{outline:2px solid var(--link-color);outline-offset:3px}
-[role=status]{border-left:3px solid var(--link-color);padding:.6rem 1rem}
-nav{display:flex;gap:.5rem;flex-wrap:wrap;margin:1.25rem 0}
-nav a{color:var(--link-color);border:1px solid var(--main-border-color);padding:.35rem .8rem;border-radius:2rem}
-nav [aria-current]{background:var(--tag-hover);border-color:var(--link-color);font-weight:600}
-aside{padding:.2rem 1rem;border-left:3px solid var(--link-color);margin:1rem 0}
-aside p{margin:.3rem 0}textarea{background:var(--main-bg);color:inherit;border:1px solid var(--main-border-color);width:100%}
-details{margin-top:1.5rem}summary{color:var(--link-color)}details p{margin-top:.6rem}
-</style></head><body><main>
-<a href="index.php">← 返回 EMLOG 后台</a>
-<h1>性能优化</h1>
-<?php if ($notice): ?><div role="status"><?= ch_e($notice) ?></div><?php endif; ?>
+<?php if ($notice): ?><div class="alert alert-info" role="status"><?= ch_e($notice) ?></div><?php endif; ?>
 <p>当前方案 · <strong><?= ch_e($active) ?></strong>（按八项配置识别）</p>
 <p><a href="template.php?setting=1#ch-cdn">匿名公开页面资源</a> · <?= ch_e($sourceLabel) ?></p>
 <?php if ($backup): ?><a href="index.php?chirpy_performance=1">查看恢复预览</a><?php endif; ?>
 <p>选择方案后先预览，确认后才会保存。所有方案保留资源来源。</p>
 <nav aria-label="选择性能方案">
 <?php foreach ($profiles as $id=>$info): ?>
-<a href="index.php?chirpy_performance=1&amp;profile=<?= $id ?>"<?= $profile===$id?' aria-current="page"':'' ?>><?= $info[0] ?></a>
+<a class="btn btn-sm <?= $profile===$id?'btn-primary':'btn-outline-primary' ?>" href="index.php?chirpy_performance=1&amp;profile=<?= $id ?>"<?= $profile===$id?' aria-current="page"':'' ?>><?= $info[0] ?></a>
 <?php endforeach; ?>
 </nav>
-<h2>预览 · <?= ch_e($label) ?></h2>
+<div class="card shadow-sm card-body"><h2 class="h6 text-primary font-weight-bold">预览 · <?= ch_e($label) ?></h2>
 <p><?= ch_e($tip) ?></p>
-<aside>
+<aside class="alert alert-light">
 <p>当前 · <?= ch_e(ch_plan_estimate($current,$source)) ?></p>
 <p>变更后 · <?= ch_e(ch_plan_estimate($next,$source)) ?></p>
 <small>基于 390 px 首页样本冷访问的估算，已启用 gzip，不含自定义图片及插件。实际流量随内容和缓存变化。</small>
 </aside>
-<?php foreach ($warnings as $warning): ?><p><?= ch_e($warning) ?></p><?php endforeach; ?>
+<?php foreach ($warnings as $warning): ?><p class="alert alert-warning"><?= ch_e($warning) ?></p><?php endforeach; ?>
 <section aria-label="配置预览">
 <?php foreach ($plan as $key=>$row): ?>
 <article><strong><?= $row[0] ?></strong><span><?= $labels[$current[$key]] ?>
@@ -183,27 +156,27 @@ details{margin-top:1.5rem}summary{color:var(--link-color)}details p{margin-top:.
 <input type="hidden" name="version" value="<?= $version ?>">
 <input type="hidden" name="profile" value="<?= $profile ?>">
 <?php if ($input!==''): ?><input type="hidden" name="settings" value="<?= ch_e($input) ?>"><?php endif; ?>
-<button class="post-tag" name="operation" value="<?= $operation ?>"><?= $operation==='restore'?'恢复原配置':($operation==='switch'?'切换到'.$label:($profile==='visitor'?'一键应用低带宽配置':'应用'.$label)) ?></button>
-<button class="post-tag" name="operation" value="export">导出当前配置</button>
-</form>
-<?php if (!$backup): ?>
+<button class="btn btn-sm btn-primary" name="operation" data-confirm="确认按当前预览<?= $operation==='restore'?'恢复':'应用' ?>配置？" value="<?= $operation ?>"><?= $operation==='restore'?'恢复原配置':($operation==='switch'?'切换到'.$label:($profile==='visitor'?'一键应用低带宽配置':'应用'.$label)) ?></button>
+<button class="btn btn-sm btn-outline-primary" name="operation" value="export">导出当前配置</button>
+</form></div>
+<div class="card shadow-sm card-body"><?php if (!$backup): ?>
 <details><summary>导入配置</summary>
 <p>选择文件或粘贴导出的 JSON，先预览再应用。仅导入上面的八项设置，文件最大 4096 字节。</p>
 <input type="file" id="ch-import" aria-label="选择配置文件" accept=".json,application/json">
 <output id="ch-file-result" aria-live="polite"></output>
 <form method="post" action="index.php?chirpy_performance=1">
 <input type="hidden" name="token" value="<?= ch_e($token) ?>">
-<textarea aria-label="配置 JSON" name="settings" rows="6" maxlength="4096" required></textarea>
-<button class="post-tag" name="operation" value="preview">预览导入</button>
+<textarea class="form-control" aria-label="配置 JSON" name="settings" rows="6" maxlength="4096" required></textarea>
+<button class="btn btn-sm btn-outline-primary" name="operation" value="preview">预览导入</button>
 </form></details>
 <?php endif; ?>
 <details><summary>本次会话记录</summary>
 <p id="delivery">仅在此标签页查看最近的加速故障。</p>
 <?php foreach ($_SESSION['chirpy_performance_history'] ?? [] as $line): ?><p><?= ch_e($line) ?></p><?php endforeach; ?>
 </details>
-<script nonce="<?= ch_e($nonce) ?>">
+</div><script nonce="<?= ch_e($nonce) ?>">
 document.getElementById('ch-import')?.addEventListener('change',async e=>{
-  const file=e.target.files[0], out=document.getElementById('ch-file-result'), input=document.querySelector('textarea');
+  const file=e.target.files[0], out=document.getElementById('ch-file-result'), input=document.querySelector('.ch-admin textarea[name=settings]');
   if (!file) return;
   input.value='';
   if(file.size>4096){out.textContent='文件过大';return;}
@@ -219,4 +192,4 @@ try {
     recent.length?'五分钟内遇到过资源回退。':'此标签页近五分钟没有加速故障记录。';
 } catch {}
 </script>
-</main></body></html>
+<?php ch_admin_end($nonce); ?>

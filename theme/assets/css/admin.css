@@ -1,0 +1,23 @@
+.ch-admin { overflow-wrap:anywhere; min-width:0 }
+.ch-admin .ch-links,.ch-admin .controls,.ch-admin form,.ch-admin nav { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem }
+.ch-admin .ch-links { font-size:.875rem }
+.ch-admin .groups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1rem }
+.ch-admin .card { margin-bottom:1rem; min-width:0 }
+.ch-admin article { padding:.85rem 0 }
+.ch-admin article+article { border-top:1px solid #e3e6f0 }
+.ch-admin article p { margin:.25rem 0 0 }
+.ch-admin article small { display:block }
+.ch-admin article span,.ch-admin article strong[data-state] { float:right }
+.ch-admin summary { cursor:pointer }
+.ch-admin details { padding:.65rem 0; max-width:100% }
+.ch-admin details[open] summary { margin-bottom:.65rem }
+.ch-admin input,.ch-admin textarea,.ch-admin .btn,.ch-admin details { max-width:100% }
+.ch-admin .btn { white-space:normal }
+.ch-admin textarea { width:100% }
+.ch-admin nav { margin-bottom:1.25rem }
+.ch-admin #delivery { margin-bottom:0 }
+@media(max-width:575px) {
+  .ch-admin .ch-links { margin-top:.6rem }
+  .ch-admin article span,.ch-admin article strong[data-state] { float:none; display:block; width:max-content; max-width:100%; margin-bottom:.35rem }
+  .ch-admin .card-body { padding:.85rem }
+}

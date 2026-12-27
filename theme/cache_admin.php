@@ -6,12 +6,7 @@ if (!ISLOGIN || !defined('ROLE') || ROLE!=='admin' || !function_exists('_g') || 
 }
 require_once View::getView('catalog');
 require_once View::getView('module');
-header('Cache-Control: private, no-store');
-header('Referrer-Policy: no-referrer');
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-$nonce=base64_encode(random_bytes(18));
-header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'nonce-$nonce'; font-src 'self'; img-src 'self' data:", false);
+$nonce=ch_admin_headers();
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
 $advice = [
     'ok'=>'目录、独占锁、写入、读取校验与清理均通过。',
@@ -93,51 +88,30 @@ function chirpy_cache_buttons($kind,$token)
         <input type="hidden" name="token" value="<?= ch_e($token) ?>">
         <input type="hidden" name="kind" value="<?= ch_e($kind) ?>">
         <?php if ($kind==='all'): ?>
-            <button class="post-tag" name="operation" value="diagnose">读写自检</button>
+            <button class="btn btn-sm btn-outline-primary" name="operation" value="diagnose">读写自检</button>
             <?php if (ChirpyCatalog::enabled('tags') || ChirpyCatalog::enabled('related')): ?>
-            <button class="post-tag" name="operation" value="refresh">刷新缓存</button>
+            <button class="btn btn-sm btn-outline-primary" name="operation" value="refresh">刷新缓存</button>
             <?php endif; ?>
-            <button class="post-tag" name="operation" value="export">导出状态 JSON</button>
-            <button class="post-tag" name="operation" value="expired">清理过期和无效数据</button>
+            <button class="btn btn-sm btn-outline-primary" name="operation" value="export">导出状态 JSON</button>
+            <button class="btn btn-sm btn-outline-primary" name="operation" value="expired">清理过期和无效数据</button>
             <details><summary>清空全部缓存</summary>
                 <p>下次访问会重新计算已开启的缓存。文章和设置保持不变。</p>
-                <button class="post-tag" name="operation" value="clear">确认清空</button>
+                <button class="btn btn-sm btn-outline-danger" name="operation" value="clear" data-confirm="确认清理所选缓存？不会删除文章和配置。">确认清空</button>
             </details>
         <?php else: ?>
             <?php if (ChirpyCatalog::enabled($kind)): ?>
-                <button class="post-tag" name="operation" value="warm">预热</button>
+                <button class="btn btn-sm btn-primary" name="operation" value="warm">预热</button>
             <?php endif; ?>
-            <button class="post-tag" name="operation" value="clear">清理此类</button>
+            <button class="btn btn-sm btn-outline-danger" name="operation" value="clear" data-confirm="确认清理所选缓存？不会删除文章和配置。">清理此类</button>
         <?php endif; ?>
     </form>
     <?php
 }
+ch_admin_start('cache','缓存管理',$nonce);
 ?>
-<!doctype html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>缓存管理 · Chirpy</title>
-<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">
-<style nonce="<?= ch_e($nonce) ?>">
-body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabular-nums}
-#cache{width:min(94%,58rem);margin:3rem auto;padding:0 .5rem 2rem}
-#cache h1{margin:2rem 0 .5rem}#cache h2{font-size:1.25rem;margin:0 0 1rem}
-#cache .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem;margin:1.5rem 0}
-#cache section{padding:1.3rem;border:1px solid var(--main-border-color);border-radius:.8rem;background:var(--card-bg)}
-#cache form{display:flex;align-items:baseline;flex-wrap:wrap;gap:.8rem}
-#cache small,#cache p{color:var(--text-muted-color)}#cache button{background:transparent;color:var(--link-color);padding:.35rem .85rem}
-#cache button:hover{background:var(--tag-hover)}#cache :focus-visible{outline:2px solid var(--link-color);outline-offset:3px}
-#cache summary{color:var(--link-color)}#cache [role=status]{padding:.8rem;border-left:3px solid var(--link-color)}
-</style>
-</head>
-<body><main id="cache">
-<a href="index.php">← 返回 EMLOG 后台</a>
-<h1>缓存管理</h1>
 <p><a href="template.php?setting=1#ch-scale">缓存与归档设置</a> · 有效期 <?= ChirpyCatalog::minutes() ?> 分钟</p>
 <p>刷新后下次访问时重新计算。清理仅影响当前站点的主题缓存。</p>
-<?php if ($notice): ?><div role="status"><?= ch_e($notice) ?></div><?php endif; ?>
+<?php if ($notice): ?><div class="alert alert-info" role="status"><?= ch_e($notice) ?></div><?php endif; ?>
 <?php if (!ChirpyCatalog::enabled('tags') && !ChirpyCatalog::enabled('related')): ?><p>缓存均已关闭，当前访问实时计算。</p>
 <?php elseif (!$status): ?><p>尚未生成缓存或目录不可用。若预热失败，请检查站点密钥、目录权限和文件锁。</p>
 <?php elseif ($status['failed']): ?><p>部分文件无法安全访问，已跳过。</p><?php endif; ?>
@@ -146,8 +120,8 @@ body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabu
 <?php foreach (ChirpyCatalog::KINDS as $kind=>$label):
     $summary = $status['counts'][$kind] ?? [];
 ?>
-<section aria-label="<?= $label ?>">
-    <h2><?= $label ?> <small>· <?= ChirpyCatalog::enabled($kind)?'已开启':'已关闭' ?></small></h2>
+<section class="card shadow-sm card-body" aria-label="<?= $label ?>">
+    <h2 class="h6 text-primary font-weight-bold"><?= $label ?> <small>· <?= ChirpyCatalog::enabled($kind)?'已开启':'已关闭' ?></small></h2>
     <strong><?= $summary['live'] ?? 0 ?> / <?= ChirpyCatalog::slots($kind) ?> 有效</strong>
     · <?= $summary['stale'] ?? 0 ?> 待清理 · <?= number_format(($summary['bytes'] ?? 0)/1024,1) ?> KiB
     <p>最近生成 <?= empty($summary['last'])?'—':date('m-d H:i:s',$summary['last']) ?><br>
@@ -157,7 +131,7 @@ body{background:var(--main-bg);color:var(--text-color);font-variant-numeric:tabu
 </section>
 <?php endforeach; ?>
 </div>
-<p>自检将创建并移除一份临时文件。导出仅包含开关、容量、数量、字节数与时间，不含目录和文章内容。</p>
+<div class="card shadow-sm card-body"><p>自检将创建并移除一份临时文件。导出仅包含开关、容量、数量、字节数与时间，不含目录和文章内容。</p>
 <p>面板只核对当前文件。不保存访问日志、正文或历史命中次数。</p>
 <?php chirpy_cache_buttons('all',$token); ?>
-</main></body></html>
+</div><?php ch_admin_end($nonce); ?>

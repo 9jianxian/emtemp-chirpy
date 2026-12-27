@@ -93,7 +93,7 @@ export async function checkHosting(open,host,root,engine) {
       for(const pattern of [/mermaid.min/,/tex-chtml/,/emlog.js/,/\.css$/,/\.woff2$/,/body.js/])
         assert(requests.some(s=>pattern.test(s)),pattern+' '+requests);
       await page.locator('.popup img').click();
-      await page.waitForSelector('.glightbox-container');
+      await page.waitForSelector('#ch-gallery');
       await page.evaluate(()=>document.fonts.ready);
       assert.deepEqual((await state()).fallback,[]);
     } else {

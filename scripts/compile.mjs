@@ -235,9 +235,13 @@ export function compile(src, out, version) {
       }
       if (name !== 'home') gate(origin.clipboard.js, '$clipboard');
       const bundle = '<script defer src="'+path+'assets/js/emlog.js"></script>';
-      const extras = [['$zoom','diagram'],['$playback','playback']].map(([condition,file])=>
+      if (name !== 'home') html=once(html,'<body>',`<body<?php if ($lightbox): ?> data-ch-legacy<?php endif; ?>>`);
+      const extras = [['$playback','playback']].map(([condition,file])=>
         '\n    <?php if (' + condition + '): ?><link rel="stylesheet" href="' + path +
         'assets/css/'+file+'.css"><script defer src="' + path + 'assets/js/'+file+'.js"></script><?php endif; ?>');
+      if (name !== 'home') extras.unshift(`
+    <?php if ($viewer): ?><link rel="stylesheet" href="${path}assets/css/viewer.css">
+    <script defer data-limit="<?= $viewLimit ?>"<?php if ($gallery): ?> data-gallery<?php endif; ?><?php if ($zoom): ?> data-diagram<?php endif; ?><?php if ($viewCaption): ?> data-caption<?php endif; ?><?php if ($viewDownload): ?> data-download<?php endif; ?> src="${path}assets/js/viewer.js"></script><?php endif; ?>`);
       html = once(html,bundle,bundle + extras.join(''));
     }
     writeView(name, html);

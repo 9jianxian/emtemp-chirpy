@@ -11,7 +11,7 @@ export async function verifySettings(origin,key,seed,app,version) {
   const groups=schema.TplOptionsNavi.values;
   delete schema.TplOptionsNavi;
   const keys=Object.keys(schema);
-  assert.equal(keys.length,93);
+  assert.equal(keys.length,97);
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
   const checks=[], errors=[];
@@ -57,7 +57,7 @@ export async function verifySettings(origin,key,seed,app,version) {
         text:spec.multi?'textarea':'input[type=text]',image:'.tpl-block-upload input[type=file]'}[spec.type];
       assert(await form.locator('#'+k+' '+selector).count(),k+' '+selector);
     }
-    check('12 组 93 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===12 &&
+    check('12 组 97 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===12 &&
       (await html()).includes('?chirpy=about') && initial.ch_image_retry==='1');
     check('旧配置默认关闭 PWA，隐藏短名称',initial.ch_pwa==='0' && await form.locator('#ch_pwa_short').isHidden());
     await tab('pwa');
@@ -98,6 +98,26 @@ export async function verifySettings(origin,key,seed,app,version) {
     await choose('cc','0');
     check('关闭后前台无声明且保留文本',!(await article()).includes('作者保留权利') && (await values()).ch_notice_footer==='作者保留权利');
     await tab('media');
+    check('旧配置使用增强查看器，默认图注、八倍上限、下载关闭，保留旧图表放大',
+      initial.ch_viewer==='enhanced' && initial.ch_viewer_caption==='1' && initial.ch_viewer_max==='8' &&
+      initial.ch_viewer_download==='0' && initial.ch_diagram_zoom==='1');
+    await choose('viewer_max','4');
+    await choose('viewer','legacy');
+    check('仅图表放大时仍可设置缩放上限',await form.locator('#ch_viewer_max').isVisible() &&
+      await form.locator('#ch_viewer_caption').isHidden());
+    const toggleDiagram=()=>change(()=>form.locator('#ch_diagram_zoom [role=switch]').evaluate(el=>el.click()));
+    await toggleDiagram();
+    for (const mode of ['off','legacy']) {
+      await choose('viewer',mode);
+      const output=await html('?post=301');
+      check(mode+' 前台按设置载入图片资源',output.includes('第一张图') && !output.includes('/viewer.js') &&
+        output.includes('data-ch-legacy')===(mode==='legacy') && output.includes('/glightbox.min.css')===(mode==='legacy'));
+      check(mode+' 隐藏增强选项，保留已选上限',await form.locator('#ch_viewer_caption').isHidden() &&
+        await form.locator('#ch_viewer_max').isHidden() && (await values()).ch_viewer_max==='4');
+    }
+    await toggleDiagram();
+    await choose('viewer','enhanced');
+    await choose('viewer_max','8');
     await change(()=>form.locator('#ch_lazy_math select').selectOption('2'));
     await tab('cdn');
     await text('mirror','https://cdn.example.org/lib@{commit}/');
@@ -161,6 +181,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     // Set each original storage key through the real form. Exercise both 1.15 flags
     // together for the two merged selectors, including the historical click priority.
     const sample={ch_about:'320',ch_cc:'custom',ch_assets:'hosted',ch_toc_depth:'6',
+      ch_viewer:'legacy',ch_viewer_max:'12',
       ch_pwa_theme:'#123abc',ch_pwa_bg:'#ddeeff',
       ch_archive_mode:'year',ch_font_mode:'smart',ch_since:'2019',ch_related_slots:'258',
       ch_cache_ttl:'77',ch_mirror:'https://cdn.example.org/lib/',ch_static_host:'https://static.example.org/v1/',
@@ -184,7 +205,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     await load();
     const written=await values();
     for (const k of keys) assert.equal(written[k],sample[k],k+' after save');
-    check('93 项非默认输入全部保存及重载，旧双开关以点击为准',
+    check('97 项非默认输入全部保存及重载，旧双开关以点击为准',
       await form.locator('#ch_lazy_math select').inputValue()==='2' && await form.locator('#ch_lazy_diagrams select').inputValue()==='2');
     check('隐私模式临时禁用完整托管',!(await article()).includes('data-host='));
     const headers=(await guest.request.get(origin+'/?post=302')).headers();
