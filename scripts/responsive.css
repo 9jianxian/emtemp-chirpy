@@ -6,6 +6,8 @@
 #post-list .post-meta > :first-child, footer > p { min-width: 0; }
 #post-list .post-meta, #related-posts .card-title { overflow-wrap: anywhere; }
 #tail-wrapper > .ch-site-notes { margin-top: 0; text-align: center; color: var(--text-muted-color); padding-inline: 1rem; }
+/* Restore HTML height hints under Chirpy's img { height: auto } without overriding custom CSS. */
+img:where(.ch-site-notes [height]) { height: revert-layer; }
 .ch-site-notes a { color: var(--text-muted-color); }
 .ch-site-notes a:hover { color: var(--link-color); }
 @media (max-width: 991.98px) {

@@ -173,6 +173,11 @@ $options = array_replace($options, [
     'nonce_templet'=>'chirpy-emlog', 'language'=>'zh_CN', 'index_lognum'=>$config['paginate'],
     'active_plugins'=>'', 'widget_title'=>'', 'widgets1'=>'', 'apikey'=>'', 'footer_info'=>''
 ]);
+if (!empty($site['settingsOnly'])) {
+    $options['footer_info']=<<<'HTML'
+<span>备案信息 | </span><img src="/content/templates/chirpy-emlog/assets/img/favicons/favicon-96x96.png" alt="备案图标" height='5px' width=auto/>
+HTML;
+}
 if (!empty($site['browsingOnly'])) {
     $options['active_plugins'] = serialize(['tpl_options/tpl_options.php']);
     if (!empty($site['pwaOnly'])) {

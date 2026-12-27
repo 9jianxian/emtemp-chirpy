@@ -46,6 +46,17 @@ class Option {
             'search'=>'搜索','custom_text'=>'自定义组件'];
     }
     public static function get($key) {
+        if ($key === 'footer_info' && isset($GLOBALS['query']['footerIcons'])) {
+            return <<<'HTML'
+<a href="/blog/">备案信息</a> <span> | </span>
+<img src="/blog/samples/icon.svg" alt="备案图标" height='5px' width=auto/>
+<a href="/blog/"><img src="/blog/samples/portrait.svg" height="28" alt="竖图"></a>
+<img src="/blog/samples/icon.svg" width="22" height="14" alt="指定宽高">
+<img src="/blog/samples/icon.svg" height="5" style="height: 12px" alt="自定义样式">
+<img src="/blog/samples/landscape.svg" width="40" alt="仅宽度">
+<img src="/blog/samples/icon.svg" alt="自然尺寸">
+HTML;
+        }
         $discussion = Input::getStrVar('discussion');
         if ($key === 'login_comment') return $discussion === 'login' ? 'y' : 'n';
         if ($key === 'ischkcomment') return $discussion === 'thread' ? 'y' : 'n';

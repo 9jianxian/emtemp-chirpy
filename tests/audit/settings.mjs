@@ -24,6 +24,8 @@ async function inspectAdminPages(admin,origin,key,check) {
     const url=origin+'/admin/'+name.replace(/^(\w+)/,'$1.php');
     const result=await page.goto(url);
     await page.waitForTimeout(250);
+    if (name==='setting') check('基础信息保留页脚 HTML 高度属性',
+      (await page.locator('textarea[name="footer_info"]').inputValue()).includes("height='5px'"));
     const state=await page.evaluate(()=>({
       shell:!!document.querySelector('#main-container'),
       leaked:!!document.querySelector('[data-ch-settings],.ch-admin,script[src*="chirpy-emlog/assets/js/"]'),
@@ -85,6 +87,11 @@ export async function verifySettings(origin,key,seed,app,version) {
     check('匿名请求无法访问测试后台',(await guest.request.get(editor)).status()===403);
     assert.equal((await admin.request.post(origin+'/sample-user',{headers:{'X-Audit-Key':key},form:{sample:0}})).status(),204);
     await inspectAdminPages(admin,origin,key,check);
+    await admin.goto(origin+'/?post=303');
+    const badge=admin.locator('.ch-site-notes img[alt="备案图标"]');
+    await badge.evaluate(img=>img.decode());
+    check('页脚使用 EMLOG 保存的 HTML，96 像素图标显示为 5 像素',
+      await badge.evaluate(img=>img.naturalHeight===96 && img.height===5 && img.width===5));
     const templateList=origin+'/admin/template.php';
     const preloaded=admin.waitForResponse(r=>r.request().method()==='GET' &&
       new URL(r.url()).searchParams.get('template')==='chirpy-emlog');

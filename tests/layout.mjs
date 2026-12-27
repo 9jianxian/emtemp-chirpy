@@ -73,6 +73,15 @@ export async function checkLayout(open,host,compare,ref,delivery=false) {
 export async function checkViewport(open,host) {
   const page=await open({width:320,height:640},2,true);
   await page.emulateMedia({reducedMotion:'reduce'});
+  for (const query of ['?footerIcons=1','?post=2&plain=1&footerIcons=1']) {
+    await page.goto(host+query);
+    const icons=page.locator('.ch-site-notes img');
+    await icons.evaluateAll(list=>Promise.all(list.map(img=>img.decode())));
+    const sizes=await icons.evaluateAll(list=>list.map(img=>[img.width,img.height]));
+    assert.deepEqual(sizes,[[5,5],[18,28],[22,14],[12,12],[40,21],[54,54]],'EMLOG footer image sizes');
+    await fits(page);
+  }
+  console.log('Custom footer HTML image sizes passed on home and post pages.');
   for (const query of ['?stress=1','?stress=1&post=2&plain=1&longTitle=1&banner='+('Test'.repeat(36))]) {
     await page.goto(host+query);
     await settle(page);
