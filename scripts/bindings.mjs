@@ -47,9 +47,9 @@ export function home(text) {
   text = once(text, /{% for category in post.categories %}[\s\S]*?{% endfor %}/,
     "<?= ch_e(implode(', ', array_column($item['categories'], 'title'))) ?>");
   text = once(text, /<img src="{{ src }}"[^>]+>/,
-    '<div class="preview-img shimmer"><img src="{{ src }}" alt="<?= ch_e($item[\'alt\']) ?>" loading="lazy"<?= $item[\'image_attrs\'] ?>></div>');
+    '<div class="preview-img shimmer"><img src="{{ src }}" alt="<?= ch_e($item[\'alt\']) ?>" <?php if ($position === 0): ?>loading="eager" fetchpriority="high"<?php else: ?>loading="lazy"<?php endif; ?><?= $item[\'image_attrs\'] ?>></div>');
   return bind(text, {
-    'for post in posts': "$posts as $item", 'if post.image': "$item['image']",
+    'for post in posts': "$posts as $position => $item", 'if post.image': "$item['image']",
     'if post.categories.size > 0': "$item['categories']", 'if post.pin': "$item['pin']",
     'if paginator.total_pages > 1': '$pages > 1'
   });
@@ -59,7 +59,7 @@ export function post(text) {
   text = once(text, '{{ page.image.alt | xml_escape | default: "Preview Image" }}',
     "<?= ch_e($caption !== '' ? $caption : $title) ?>");
   text = once(text, /<img {{ src }}[\s\S]*?{{ lqip }}>/,
-    '<a href="{{ page.image.path }}" class="popup img-link preview-img shimmer"><img {{ src }} {{ alt }} width="1200" height="630" loading="lazy"<?= $imageAttrs ?>></a>');
+    '<a href="{{ page.image.path }}" class="popup img-link preview-img shimmer"><img {{ src }} {{ alt }} width="1200" height="630" loading="eager" fetchpriority="high"<?= $imageAttrs ?>></a>');
   text = once(text, /{{ site.baseurl }}\/categories\/.*?\//, "{{ category.url }}");
   text = once(text, /{{ site.baseurl }}\/tags\/.*?\//, "{{ tag.url }}");
   text = once(text, '{{ category }}', '{{ category.title }}');
@@ -70,7 +70,7 @@ export function post(text) {
     <?php if ($progress): ?> data-ch-progress<?php endif; ?><?php if ($resume): ?> data-ch-resume="<?= $logid ?>"<?php endif; ?>`);
   text = once(text, /<em id="pageviews">[\s\S]*?<\/em>/, '<em id="pageviews"><?= (int)$views ?></em>');
   return bind(text, {
-    'if page.description': '$description', 'if page.image': '$image',
+    'if page.description': "$description !== ''", 'if page.image': '$image',
     'if page.image.alt': "$caption !== ''",
     'if page.last_modified_at and page.last_modified_at != page.date': '$modified && $modified !== $date',
     'if site.pageviews.provider and site.analytics[site.pageviews.provider].id': '$showViews',

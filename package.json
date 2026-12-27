@@ -1,7 +1,7 @@
 {
   "name": "chirpy-emlog",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "type": "module",
   "engines": {
     "node": ">=22.14"
@@ -11,6 +11,10 @@
     "sync": "node scripts/build.mjs --sync",
     "watch": "node scripts/watch.mjs",
     "check": "node scripts/build.mjs --check",
+    "candidate": "node scripts/build.mjs --candidate",
+    "candidate:check": "node scripts/build.mjs --candidate-if-changed",
+    "candidate:watch": "node scripts/watch.mjs --candidate",
+    "test:upstream": "node tests/upstream.mjs",
     "test": "node tests/browser.mjs",
     "test:engines": "node tests/engines.mjs",
     "test:perf": "node tests/browser.mjs dist/chirpy-emlog chromium perf",

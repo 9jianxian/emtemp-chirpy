@@ -1,5 +1,3 @@
-#sidebar .profile-wrapper .site-title { max-width: 100%; overflow-wrap: anywhere; }
-#sidebar .profile-wrapper .site-subtitle { min-height: 3rem; height: auto; overflow-wrap: anywhere; }
 /* Keep the same nav-link, active and hover styles as upstream. */
 #sidebar .ch-menu a.nav-link span { min-width: 0; overflow-wrap: anywhere; }
 .ch-menu-row { display: flex; align-items: center; }

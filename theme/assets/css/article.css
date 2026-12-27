@@ -1,4 +1,8 @@
 /* Reading controls use upstream surfaces and inline link colors. */
+main article > header :is(h1,.post-desc,.post-meta,figcaption) { overflow-wrap: anywhere; }
+main article > header .post-meta > .d-flex > span { min-width: 0; }
+main article > header .post-meta > .d-flex > div { flex-shrink: 0; max-width: 55%; }
+main article > header .post-meta > .d-flex { column-gap: .5rem; }
 main article > .content :is(p,li,blockquote,summary,figcaption,dd,a:not(.img-link),kbd,mark) {
   overflow-wrap: anywhere;
 }

@@ -32,6 +32,7 @@ summary{cursor:pointer;font-weight:600}pre{font:13px/1.55 monospace;overflow:aut
 const {report:r,images}=/*DATA*/;
 const $=id=>document.getElementById(id);
 const names={home:'首页',page2:'首页 · 第二页',baseline:'中文排版与交互',typography:'Text and Typography',categories:'分类索引',category:'子分类',parent:'父分类',archives:'归档',tags:'标签索引',tag:'标签详情',about:'关于',missing:'404',
+headline:'文章标题',summary:'文章描述',author:'署名与阅读时间',panel:'右侧面板',second:'第二张卡片',bar:'顶部导航',profile:'站点资料',footer:'页脚',
 guide:'组件手册 · 独立页面',tip:'技巧',info:'信息',warning:'警告',danger:'危险',quote:'嵌套引用',details:'折叠',expanded:'展开',keyboard:'键盘与行内样式',definitions:'定义列表',video:'视频',audio:'音频',frame:'嵌入窗口',
 'write-a-new-post':'Writing a New Post','getting-started':'Getting Started','customize-the-favicon':'Customize the Favicon',
 desktop:'桌面浅色',mobile:'手机浅色',dark:'桌面深色','mobile-dark':'手机深色',tablet:'平板浅色',
@@ -60,6 +61,7 @@ function render(mode){
  $('canvas').replaceChildren();
  buttons.forEach((b,i)=>{b.disabled=i>0&&!s.diff;b.setAttribute('aria-pressed',i===mode)});
  $('metrics').textContent=s.diff?s.size[0]+'　·　'+s.pixels.toLocaleString('zh-CN')+' 像素不同　·　'+s.percent.toFixed(4)+'%':(s.size||['缺少对应区域']).join('　/　');
+ if (s.diff && s.pixels && s.oneLevel!==undefined) $('metrics').textContent+='　·　最大通道差为 1 的像素 '+s.oneLevel+'　·　彩色转灰度 '+s.colorToGray+'　·　灰度转彩色 '+s.grayToColor;
  if(mode===0){figure('Jekyll 原版',s.a);figure('EMLOG',s.b)}
  if(mode===1){
    const f=figure('左侧为 Jekyll，右侧为 EMLOG。拖动滑块查看细节',s.a);

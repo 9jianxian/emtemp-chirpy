@@ -109,6 +109,9 @@ export async function checkBrowsing(open,host,screenshot,compare,reference) {
     if (mobile) await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().left===0);
     await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator('#tail-wrapper footer + div').evaluate(el=>getComputedStyle(el).marginTop),'0px');
+    const footer=page.locator('#tail-wrapper footer + .ch-site-notes');
+    assert.equal(await footer.evaluate(el=>getComputedStyle(el).textAlign),'center');
+    assert.equal(await footer.locator('a[href*="beian.mps.gov.cn"]').count(),1);
     await page.mouse.move(width-1,1);
     await screenshot(page,'menu-'+name);
     const toggle=menu.locator('button').first();

@@ -22,11 +22,25 @@ for (const [query,checks] of [
   }
   assert(!/Warning:|Fatal error|<\?|{{|{%|legacy-render|legacy-excerpt|legacy-summary|unused-body/.test(html));
   for (const [,asset] of html.matchAll(/(?:src|href)="\/blog\/content\/templates\/chirpy-emlog\/([^"]+)"/g)) {
-    assert(fs.existsSync(root+'/'+asset), 'Missing asset ' + asset);
+    assert(fs.existsSync(root+'/'+asset.split('?')[0]), 'Missing asset ' + asset);
   }
 }
 const tagPage=page('chirpy=tags&tagcase=1');
 const readPage=page('post=2&reading=1');
+assert.match(readPage,/<img [^>]*loading="lazy" decoding="async"/);
+assert.match(page('post=2&zero=1'),/class="post-desc[^"]*">0<\/p>/);
+assert.match(page('post=2&banner=1'),/width="1200" height="630" loading="eager" fetchpriority="high"/);
+assert.doesNotMatch(page('post=2&distant=1'),/data-ch-defer|deferred\.js/);
+assert.doesNotMatch(page('post=2&plain=1&delayDiagram=1&delayMath=1'),/deferred\.js|loading-attribute-polyfill/);
+for (const [key,delayed,immediate] of [['delayMath','tex-chtml','mermaid.min'],['delayDiagram','mermaid.min','tex-chtml']]) {
+  const html=page('post=2&distant=1&'+key+'=1');
+  assert(html.includes('data-ch-defer'));
+  const scripts=Array.from(html.matchAll(/<script [^>]*?src="([^"]+)"/g),m=>m[1]);
+  assert(scripts.some(s=>s.includes(immediate+'.js')));
+  assert(!scripts.some(s=>s.includes(delayed+'.js')));
+}
+assert.equal((readPage.match(/as="font" type="font\/woff2" crossorigin/g)||[]).length,2);
+assert.match(readPage,/jekyll-theme-chirpy\.css\?v=[a-f0-9]{12}"/);
 assert.doesNotMatch(readPage,/data-ch-(depth|progress|resume|share)|qr\.js/);
 assert.match(readPage,/data-toc="true"/);
 assert.match(page('post=2&toc=off'),/data-toc="false"/);

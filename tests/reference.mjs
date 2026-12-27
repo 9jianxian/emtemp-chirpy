@@ -26,6 +26,7 @@ export function reference(root, source) {
   const home = engine.parseAndRenderSync(read('_layouts/home.html').replace(/^---[\s\S]*?---/,''),
     {site,page:{},paginator:{page:1,per_page:5,total_pages:1,posts}});
   const reader = readingReference(engine,read,site,posts);
+  const layout = layoutReference(engine,read,site,posts);
   const header = engine.parseAndRenderSync(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
     {site,lang:site.lang,page:{...posts[1],description:'代码、表格与公式的排版示例。'},content:logs[1].excerpt});
   // Match the Kramdown GFM checkbox boundary from the production Jekyll fixture.
@@ -72,7 +73,31 @@ export function reference(root, source) {
     {site,include:{lang:site.lang}}).replace('{title}',posts[0].title).replace('{content}',posts[0].description)
     .replace('{url}',posts[0].url).replace('{categories}','<div class="me-sm-4"><i class="far fa-folder fa-fw"></i>技术笔记, 开发</div>')
     .replace('{tags}','<div><i class="fa fa-tag fa-fw"></i>写作, Markdown</div>');
-  return {home,header,tasks,notes,code,nav,pagination,archives,tagIndex,search,reader};
+  return {home,header,tasks,notes,code,nav,pagination,archives,tagIndex,search,reader,layout};
+}
+
+// Share raw text with PHP. Generate the reference exclusively from locked Liquid.
+function layoutReference(engine,read,site,posts) {
+  const s=JSON.parse(fs.readFileSync('tests/layout.json'));
+  const lang=site.lang;
+  const items=posts.map(p=>({...p}));
+  for (const [i,k] of ['title','second','short','empty'].entries()) {
+    items[i].title=s[k];
+    items[i].description=['短摘要',''][i-2] ?? s.description;
+  }
+  items[0].image={path:'/blog/samples/landscape.svg'};
+  const context={lang,include:{lang},site:{...site,title:s.site,tagline:s.tagline,
+    posts:items,social:{...site.social,name:s.author}}};
+  const render=(template,extra={})=>engine.parseAndRenderSync(template,{...context,...extra});
+  const wrap=(input,layout)=>render(read('_includes/refactor-content.html'),{page:{layout},include:{lang,content:input}});
+  const cards=wrap(render(read('_layouts/home.html').replace(/^---[\s\S]*?---/,''),{
+    page:{layout:'home'},paginator:{page:1,per_page:5,total_pages:1,posts:items}}),'home');
+  const profile=render(read('_includes/sidebar.html').match(/<header [\s\S]*?<\/header>/)[0]);
+  const year=new Intl.DateTimeFormat('en-US',{year:'numeric',timeZone:'Asia/Shanghai'}).format(new Date());
+  const footer=render(read('_includes/footer.html').replace("{{ 'now' | date: '%Y' }}",year).replace('>Jekyll<','>EMLOG<'));
+  const makeHeader=image=>wrap(render(read('_layouts/post.html').match(/<header>[\s\S]*?<\/header>/)[0],
+    {page:{...items[1],title:s.title,image},content:'一段文字'}),'post');
+  return {cards,profile,footer,plain:makeHeader(null),cover:makeHeader({path:'/blog/samples/landscape.svg',alt:s.caption})};
 }
 
 function readingReference(engine,read,site,posts) {

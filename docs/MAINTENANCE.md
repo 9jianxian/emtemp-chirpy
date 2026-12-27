@@ -35,6 +35,13 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 3. 用 `git diff -- upstream.lock.json` 查看变更。核对布局、资源版本、许可证和屏幕截图。将必须的适配变更与锁文件一起提交，避免协作者只能在已有缓存上构建。
 4. 持续跟踪可用 `npm run watch -- 10`。它每十分钟检查一次。上游未变化且已有 ZIP 时会跳过构建，本地代码修改后需另行运行测试。避免多个进程同时更新同一份安装包。
 
+### 先检查候选版本
+
+1. 运行 `npm run candidate:check`。它比较上游 master 与稳定提交。已验证的相同候选仅在适配源码、测试、清单和锁文件一致，且 ZIP 校验通过时复用。没有新提交时可用 `npm run candidate -- <完整提交号>` 指定版本演练。
+2. 在 [候选报告](../scripts/upstream.mjs) 输出的独立目录中核对 `report.json` 和 `report.md`。文件分类来自两个 Git 树的实际路径差异，删除与新增均计入。静态资源子模块记录新旧提交。分类仅提示优先检查的位置，不能证明运行时兼容性。
+3. 验证失败时查看报告中的阶段与命令行日志。失败目录不作为已验证缓存，`latest.json` 仅索引上次通过的候选。成功时核对 ZIP 的 SHA-256、候选锁文件、`screenshots/` 和 `performance.json`。需要应用时固定到报告中的完整提交，运行 `npm run sync -- <提交号>` 后再进行双站审计。
+4. 开发机轮询用 `npm run candidate:watch -- 10`。定时环境可直接调用 `npm run candidate:check`，工作目录设为仓库根目录，避免定时任务重叠。与原 `watch` 命令分开使用。推送到移植分支还会触发 [只读检查](../.github/workflows/upstream.yml)，有更新时在 GitHub Actions 的 `upstream-review` 中查看候选结果。工作流中预留的每日 UTC 03:17 计划和手动触发受默认分支限制，当前不在 `main` 安装工作流。
+
 ### 同步失败时
 
 | 报错或症状 | 排查位置 | 处理方法 |
@@ -121,6 +128,10 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 [性能脚本](../tests/performance.mjs) 逐页启动新浏览器上下文，把模板资源的请求数、响应体字节数、加载时间和主栏元素数写入 `.work/performance.json`。范围限本机测试页面，排除外站媒体。断言解析次数和必需或不应出现的资源，耗时只用于观察。缺少目录、灯箱或复制功能时，依次核对 `ch_render()` 中的内容判断、[视图编译](../scripts/compile.mjs) 和浏览器实际请求。测试真实模板选项、搜索和媒体开关用 `npm run audit:compare -- --browsing-only`。
 
+延迟渲染的开关和资源路径由模板编译与 `ch_render()` 共同决定。[加载器](../theme/assets/js/deferred.js) 按正文块观察距离。Mermaid 沿用上游的源码备份与主题重绘，MathJax 遇到标记、宏及跨块定界符时尽量按文档顺序排版。首次加载失败时保留原文并标记 `data-ch-render-error`。检查网络面板应只有本地资源。若正在排查首屏渲染，先关闭两个选项，再单独开启各项。
+
+性能样本增加长标题卡片、标签、空搜索、密码页和同一长文的立即与延迟两种模式，共 12 类。核对两种普通字体各请求一次、图表和公式库首次滚动前零请求、滚过两段后各加载一次。PHP 用例分别传入 20 和 200 条列表记录，统计卡片和实时检索标签路径的查询次数。该计数不含 EMLOG 控制器与第三方插件。
+
 ### 代码高亮和正文组件
 
 1. [语言打包脚本](../scripts/prism.mjs)从 Prism 的 `components.json` 读取别名和必需依赖，通过锁定的 `_includes/language-alias.html` 生成标题。扩展包分为 `web`、`shell`、`data` 和 `languages`。新增语言时确保依赖在基础包或同包前面，不能假设另一扩展包一定加载。
@@ -163,8 +174,8 @@ npm run audit:compare -- --browsing-only
 ## 验收与回滚
 
 - 原版整站对照按 [审计复现](AUDIT.md) 运行 `npm run audit`。将复测结果和差异编号写入 [差异清单](COMPATIBILITY.md)。普通构建和推送工作流只执行组件回归，未运行双站审计时不要将两者混为一项。
-- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 86 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
+- `npm run build` 运行 PHP 语法检查和页面用例。`npm test` 还会在 Chromium 检查交互及 122 组截图。参考片段与待测页面使用相同浏览器和样式，尺寸必须一致，差异比例小于 0.1%。这项结果只覆盖被比较的区域。
 - 运行 `php tests/fixture.php dist/chirpy-emlog "keyword=summaries&chirpy_results=1"` 查看搜索 JSON。应依次得到手写摘要、正文回退、密码提示、字符串 `0` 和带省略号的长摘要。检查结果中没有 `legacy-summary`、私有正文或 HTML 标签。
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。
-- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`、`screenshots`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
+- 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载同一个安装包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。

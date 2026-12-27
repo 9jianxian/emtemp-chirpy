@@ -69,6 +69,7 @@ if (!empty($site['browsingOnly'])) {
     foreach (['ch_navigation'=>'1','ch_updates'=>'1','ch_about'=>'320','ch_since'=>'2021',
         'ch_progress'=>'1','ch_resume'=>'1','ch_first_image'=>'1','ch_share_wechat'=>'1','ch_toc_depth'=>'3',
         'ch_playback'=>'1','ch_diagram_zoom'=>'1',
+        'ch_lazy_diagrams'=>'1','ch_lazy_math'=>'1',
         'ch_icons'=>'文集|fas fa-book','ch_gitlab'=>'https://gitlab.example.org/demo'] as $name=>$value) {
         $setting = serialize($value);
         $stmt->bind_param('ss',$name,$setting);

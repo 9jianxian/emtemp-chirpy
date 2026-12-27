@@ -11,6 +11,7 @@ import { checkBrowsing } from './browsing.mjs';
 import { checkReading, checkEngine } from './reading.mjs';
 import { checkComplex, checkEmbeds } from './complex.mjs';
 import { checkPerformance } from './performance.mjs';
+import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 
 if (!process.argv[2]) {
   execFileSync(process.execPath, ['scripts/build.mjs'], {stdio:'inherit',env:{...process.env,CHIRPY_BROWSER:'1'}});
@@ -18,7 +19,7 @@ if (!process.argv[2]) {
 }
 const root = path.resolve(process.argv[2]);
 const src = process.argv[3] ? path.resolve('.work/upstream') : path.resolve(root, '../source');
-const shots = path.resolve('.work/screenshots');
+const shots = path.resolve(process.env.CHIRPY_RESULTS || '.work','screenshots');
 fs.mkdirSync(shots,{recursive:true});
 const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const executablePath = process.env.CHIRPY_CHROME || (fs.existsSync(chrome) ? chrome : undefined);
@@ -116,12 +117,17 @@ try {
   if (engine!=='chromium') {
     await checkEngine(open,host,engine);
     await checkEmbeds(open,host);
+    await checkViewport(open,host);
+    await checkDeferred(open,host);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='perf') {
     await checkPerformance(open,host,root);
     assert.deepEqual(errors,[]);
   } else {
     const original = reference(root,src);
+    await checkLayout(open,host,compare,original.layout);
+    await checkViewport(open,host);
+    await checkDeferred(open,host);
     await checkComplex(open,host,screenshot,compare,src);
     await checkReading(open,host,screenshot,compare,original);
     if (!process.argv[3]) await checkPerformance(open,host,root);

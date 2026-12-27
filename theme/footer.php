@@ -3,7 +3,7 @@
 $police = trim(ch_option('police'));
 $footerText = trim(ch_option('footnote'));
 if (Option::get('icp') || Option::get('footer_info') || $police || $footerText): ?>
-<div class="text-center text-muted small mb-3" style="overflow-wrap:anywhere;margin-top:0">
+<div class="ch-site-notes small mb-3">
     <?php if (Option::get('icp')): ?>
         <a href="https://beian.miit.gov.cn/" rel="noopener"><?= ch_e(Option::get('icp')) ?></a>
     <?php endif; ?>

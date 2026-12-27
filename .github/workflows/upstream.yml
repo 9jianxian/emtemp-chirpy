@@ -1,0 +1,56 @@
+name: Check Chirpy upstream
+on:
+  push:
+    branches: [feat/chirpy-upstream-sync]
+  # GitHub runs cron and manual dispatch only when this file is on the default branch.
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/chirpy-upstream-sync
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare the upstream revision
+        id: revision
+        run: |
+          set -euo pipefail
+          revision=$(git ls-remote --exit-code https://github.com/cotes2020/jekyll-theme-chirpy.git refs/heads/master | cut -f1)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          locked=$(node -p "require('./upstream.lock.json').commit")
+          echo "Locked $locked, upstream $revision"
+          if [[ "$revision" != "$locked" ]]; then
+            echo "commit=$revision" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: shivammathur/setup-php@v2
+        if: steps.revision.outputs.commit
+        with:
+          php-version: '8.1'
+          extensions: mbstring, dom, libxml
+          coverage: none
+      - name: Build isolated candidate
+        if: steps.revision.outputs.commit
+        env:
+          REVISION: ${{ steps.revision.outputs.commit }}
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+          npm run candidate -- "$REVISION"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.revision.outputs.commit
+        with:
+          name: upstream-review
+          path: .work/candidates/run-*/
+          if-no-files-found: warn

@@ -3,6 +3,35 @@ import {once} from './bindings.mjs';
 // Apply checked edits only to the disposable Rollup source tree.
 export function adaptReader(src,read,put) {
   const base=src+'/_javascript/modules/components/';
+  // Keep the locked theme's SVG source backup and mode-switch behavior.
+  const diagram=base+'mermaid.js';
+  put(diagram,once(read(diagram),'export function loadMermaid() {',`export function loadMermaid() {
+  if (document.querySelector('script[data-diagrams][data-ch-defer]')) {
+    let listening=false;
+    document.addEventListener('chirpy-render-diagrams', async ({detail})=>{
+      const nodes=[];
+      try {
+        for (const code of detail.codes) {
+          setNode(code);
+          nodes.push(code.parentElement.nextElementSibling);
+        }
+        mermaid.initialize({theme:themeMap[Theme.resolvedTheme],startOnLoad:false});
+        await mermaid.run({nodes});
+        if (!listening && Theme.isToggleable) {
+          window.addEventListener('message',refreshTheme);
+          listening=true;
+        }
+        detail.done(true);
+      } catch {
+        nodes.forEach(pre=>{
+          pre.previousSibling.classList.remove('d-none');
+          pre.remove();
+        });
+        detail.done(false);
+      }
+    });
+    return;
+  }`));
   for (const kind of ['desktop','mobile']) {
     const path=base+'toc/toc-'+kind+'.js';
     let js=once(read(path),"contentSelector: '.content'", "contentSelector: 'main > article > .content'");

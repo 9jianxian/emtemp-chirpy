@@ -423,6 +423,8 @@ function ch_render($kind, $data)
         $math = strpos($prose, '$$') !== false || preg_match('/(?<!\\\\)\$[^$\r\n]+\$/u', $prose)
             || strpos($prose, '\\(') !== false || strpos($prose, '\\[') !== false;
     }
+    $lazyDiagrams = $mermaid && ch_option('lazy_diagrams') === '1';
+    $lazyMath = $math && ch_option('lazy_math') === '1';
     $tabs = $config['tabs'];
     foreach ($tabs as &$tab) {
         $key = $tab['key'];
@@ -451,6 +453,12 @@ function ch_render($kind, $data)
     unset($catalog);
     $lightbox = ($kind === 'post' && $image !== '') || stripos($body, '<img') !== false
         || strpos($body, 'popup') !== false || strpos($widgetHtml, 'popup') !== false;
+    $hasMedia = $lightbox || stripos($body, '<iframe') !== false || stripos($widgetHtml, '<img') !== false;
+    if (!$hasMedia && !empty($posts)) {
+        foreach ($posts as $card) {
+            if (!empty($card['image'])) { $hasMedia = true; break; }
+        }
+    }
     $clipboard = $prismPacks || strpos($body, 'code-header') !== false || strpos($widgetHtml, 'code-header') !== false;
     require View::getView('views/' . $view);
 }

@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+
+async function settle(page) {
+  await page.evaluate(async()=>{
+    await Promise.all([...document.querySelectorAll('main img')].map(img=>img.decode()));
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations===1)
+      .map(a=>a.finished.catch(()=>{})));
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+}
+async function fits(page) {
+  const size=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);
+  assert(size[0]<=size[1],page.url()+' '+size);
+}
+
+export async function checkLayout(open,host,compare,ref) {
+  for (const [mode,width,height,colorScheme] of [['desktop',1440,960,'light'],['dark',1440,960,'dark'],
+    ['tablet',820,1180,'light'],['mobile',390,844,'dark']]) {
+    const page=await open({width,height});
+    await page.emulateMedia({colorScheme});
+    const base=host+'?layoutCase=1';
+    await page.goto(base);
+    const capture=async(name,selector,html)=>{
+      const place=async p=>{
+        await p.locator(selector).evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await settle(p);
+      };
+      await place(page);
+      await compare(page,html,'layout-'+mode+'-'+name,selector,async p=>{
+        // Newly inserted Liquid fragments missed Chirpy's one-time loadImg() pass.
+        await p.locator(selector+' img').evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+          await img.decode();
+          img.parentElement.classList.remove('shimmer');
+        })));
+        await place(p);
+      });
+    };
+    assert.equal(await page.locator('#post-list img[fetchpriority=high]').count(),1);
+    await fits(page);
+    for (let n=1;n<=4;n++) await capture('card'+n,'#post-list > article:nth-child('+n+')',ref.cards);
+    await capture('footer','footer',ref.footer);
+    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+    if (width<992) {
+      await page.locator('#sidebar-trigger').click();
+      await page.waitForSelector('body[sidebar-display]');
+    }
+    await settle(page);
+    await capture('name','.site-title',ref.profile);
+    await capture('subtitle','.site-subtitle',ref.profile);
+    for (const variant of ['plain','cover']) {
+      await page.goto(base+'&post=2&plain=1'+(variant==='cover'?'&banner=1':''));
+      await settle(page);
+      await fits(page);
+      assert.equal(await page.locator('main header img[fetchpriority=high]').count(),variant==='cover'?1:0);
+      await capture(variant,'main article > header',ref[variant]);
+    }
+    await page.close();
+  }
+}
+
+export async function checkViewport(open,host) {
+  const page=await open({width:320,height:640},2,true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for (const query of ['?stress=1','?stress=1&post=2&plain=1&longTitle=1&banner='+('Test'.repeat(36))]) {
+    await page.goto(host+query);
+    await settle(page);
+    await fits(page);
+    assert.equal(await page.locator('.ch-site-notes').count(),1);
+    await page.evaluate(()=>document.documentElement.style.fontSize='150%');
+    await fits(page);
+    await page.setViewportSize({width:844,height:390});
+    await fits(page);
+    await page.setViewportSize({width:320,height:640});
+  }
+  for (const [url,selector] of [['?pw=1','#ch-logpwd'],['?post=2&plain=1','#commentform textarea']]) {
+    await page.goto(host+url);
+    await page.locator(selector).focus();
+    await page.setViewportSize({width:320,height:320});
+    await page.waitForFunction(s=>{
+      const field=document.querySelector(s);
+      const r=field.getBoundingClientRect();
+      return document.activeElement===field && r.top>=48 && r.top<innerHeight-20 &&
+        parseFloat(getComputedStyle(field).fontSize)>=16;
+    },selector,{timeout:4000});
+    await fits(page);
+    await page.setViewportSize({width:320,height:640});
+  }
+  await page.close();
+}
+
+export async function checkDeferred(open,host) {
+  const page=await open({width:390,height:844},1,true);
+  const url=host+'?post=2&distant=1&delayDiagram=1&delayMath=1&zoom=1&reader=1';
+  await page.goto(url+'#'+encodeURIComponent('第二节'));
+  const ready=async count=>page.waitForFunction(n=>document.querySelectorAll('main .mermaid > svg').length===n &&
+    document.querySelectorAll('main mjx-container').length===n && document.querySelectorAll('.ch-diagram-trigger').length===n,
+    count,{timeout:15000});
+  await ready(1);
+  assert.equal(await page.locator('main .mermaid').innerText().then(t=>t.includes('B')),true);
+  assert.equal(await page.locator('main .content h2').nth(2).evaluate(h=>{
+    const y=h.getBoundingClientRect().top;return y>=0 && y<innerHeight;
+  }),true);
+  const last=await page.locator('main .mermaid > svg').first().getAttribute('id');
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.waitForFunction(id=>document.querySelector('main .mermaid > svg') &&
+    document.querySelector('main .mermaid > svg').id!==id,last,{timeout:7000});
+  await page.locator('main .content h2').nth(1).evaluate(h=>h.scrollIntoView({behavior:'instant'}));
+  await ready(2);
+  await page.locator('.ch-diagram-trigger').first().click();
+  await page.waitForSelector('#ch-diagram[open] svg');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#ch-diagram',{state:'detached'});
+  await fits(page);
+  await page.route('**/lib/mermaid/mermaid.min.js*',r=>r.abort());
+  await page.goto(host+'?post=9&justDiagram=1&delayDiagram=1');
+  await page.waitForSelector('pre[data-ch-render-error] code.language-mermaid',{timeout:5000});
+  assert.match(await page.locator('main pre code').innerText(),/A-->B/);
+  await page.close();
+}

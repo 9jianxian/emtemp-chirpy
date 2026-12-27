@@ -20,6 +20,16 @@ final class Renderer extends ParsedownExtended
         ]);
     }
 
+    // Native lazy loading must be present before the HTML preload scanner runs.
+    protected function inlineImage($Excerpt)
+    {
+        $image = parent::inlineImage($Excerpt);
+        if (isset($image['element']['attributes']['src'])) {
+            $image['element']['attributes'] += ['loading'=>'lazy', 'decoding'=>'async'];
+        }
+        return $image;
+    }
+
     protected function blockQuote($line)
     {
         $block = parent::blockQuote($line);

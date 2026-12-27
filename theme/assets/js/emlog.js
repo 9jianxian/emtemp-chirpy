@@ -170,7 +170,7 @@
         link.append(img);
       }
       if (!img.hasAttribute('loading')) img.loading = 'lazy';
-      img.decoding = 'async';
+      if (!img.hasAttribute('decoding')) img.decoding = 'async';
       link.classList.add('img-link','shimmer');
       // Parsedown inserts a line break before an italic caption. Chirpy
       // styles an adjacent <em> as the caption of a standalone image.
@@ -291,6 +291,26 @@
   const results = $('#search-results');
   const cancel = $('#search-cancel');
   const trigger = $('#search-trigger');
+  // On small screens the virtual keyboard may shrink only the visual viewport.
+  // Scroll only while editing a field that has actually become obscured.
+  if (window.visualViewport && (form || $('#ch-logpwd'))) {
+    let frame;
+    const fitEditor=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const field=document.activeElement;
+        if (!field?.matches('#ch-logpwd,#commentform textarea,#commentform input') ||
+            !matchMedia('(max-width: 991.98px)').matches || visualViewport.scale>1) return;
+        const box=field.getBoundingClientRect();
+        const top=visualViewport.offsetTop+56, bottom=visualViewport.offsetTop+visualViewport.height-12;
+        if (bottom<=top || (box.top>=top && box.bottom<=bottom)) return;
+        const offset=box.height>bottom-top || box.top<top ? box.top-top : box.bottom-bottom;
+        scrollBy({top:offset,behavior:'instant'});
+      });
+    };
+    visualViewport.addEventListener('resize',fitEditor);
+    document.addEventListener('focusin',fitEditor);
+  }
   if (window.visualViewport) {
     const sizeSearch = () => {
       if (!cancel.classList.contains('d-block')) {

@@ -105,12 +105,15 @@ export function compile(src, out, version) {
   js = once(js, '{% include jsdelivr-combine.html urls=urls %}', "{% assign urls = urls | remove_first: ',' %}{% include jsdelivr-combine.html urls=urls %}");
   js = once(js, /{% if page.mermaid %}[\s\S]*?{% endif %}/,'');
   js = once(js, '<script defer src="{{ script | relative_url }}"></script>', `
-    <?php if ($mermaid): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
+    <?php if ($mermaid && !$lazyDiagrams): ?><script defer src="${path}${origin.mermaid.js.slice(1)}"></script><?php endif; ?>
+    <?php if ($lazyDiagrams || $lazyMath): ?><script defer data-ch-defer src="${path}assets/js/deferred.js"
+      <?php if ($lazyDiagrams): ?>data-diagrams="${path}${origin.mermaid.js.slice(1)}"<?php endif; ?>
+      <?php if ($lazyMath): ?>data-config="${path}assets/js/data/mathjax.js" data-math="${path}${origin.mathjax.js.slice(1)}"<?php endif; ?>></script><?php endif; ?>
     <?php foreach ($prismPacks as $pack): ?><script defer src="${path}assets/lib/prism/<?= ch_e($pack) ?>.js"></script><?php endforeach; ?>
     <script defer src="${path}assets/js/emlog.js"></script>
     <?php if ($kind === 'post'): ?><script defer src="${path}assets/js/reader.js"></script><?php endif; ?>
     <script defer src="{{ script | relative_url }}"></script>`);
-  write('js-selector', js);
+  write('js-selector',once(js,'<?php if ($math): ?>','<?php if ($math && !$lazyMath): ?>'));
   let side = once(include('sidebar'), /{% capture tab_name %}[\s\S]*?{% endcapture %}/,'');
   side = once(side,'<ul class="nav">','<?php if ($navigation): require View::getView("menu"); else: ?><ul class="nav">');
   side = once(side,'</nav>','<?php endif; ?></nav>');
@@ -194,7 +197,7 @@ export function compile(src, out, version) {
         (area === 'tail' && (isPost || name === 'page') ? "<?php require View::getView('comments'); ?>" : '');
     });
     let html = render(shell, {page,layout:{layout:'default'}, content:body});
-    if (isPost || name === 'page') {
+    if (isPost || name === 'page' || name === 'home') {
       // Keep the original asset paths and ordering. A new upstream tag must be reviewed.
       const gate = (file, condition) => {
         const url = path + file.slice(1);
@@ -204,9 +207,10 @@ export function compile(src, out, version) {
       };
       for (const type of ['css','js']) {
         if (isPost) gate(origin.toc[type], '$toc');
-        gate(origin.glightbox[type], '$lightbox');
+        gate(origin['lazy-polyfill'][type], '$hasMedia');
+        if (name !== 'home') gate(origin.glightbox[type], '$lightbox');
       }
-      gate(origin.clipboard.js, '$clipboard');
+      if (name !== 'home') gate(origin.clipboard.js, '$clipboard');
       const bundle = '<script defer src="'+path+'assets/js/emlog.js"></script>';
       const extras = [['$zoom','diagram'],['$playback','playback']].map(([condition,file])=>
         '\n    <?php if (' + condition + '): ?><link rel="stylesheet" href="' + path +

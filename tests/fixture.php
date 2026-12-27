@@ -12,6 +12,7 @@ set_error_handler(static function ($level, $message, $file, $line) {
     throw new ErrorException($message, 0, $level, $file, $line);
 });
 parse_str($argv[2] ?? '', $query);
+$layoutCase = isset($query['layoutCase']) ? json_decode(file_get_contents(__DIR__.'/layout.json'),true) : [];
 define('ISLOGIN', isset($query['preview']));
 class User {
     public static function haveEditPermission() { return ISLOGIN && isset($GLOBALS['query']['editor']); }
@@ -86,8 +87,15 @@ class Url {
 }
 function _g($key) {
     $q = $GLOBALS['query'];
+    if (isset($q['layoutCase'])) {
+        $keyMap=['ch_title'=>'site','ch_subtitle'=>'tagline','ch_owner'=>'author'];
+        if (isset($keyMap[$key])) return $GLOBALS['layoutCase'][$keyMap[$key]];
+    }
+    if (isset($q['stress']) && in_array($key,['ch_title','ch_subtitle','ch_footnote','ch_owner'],true)) return str_repeat('Unbroken',10);
     if ($key === 'ch_diagram_zoom') return isset($q['zoom']) ? '1' : '0';
     if ($key === 'ch_playback') return isset($q['speed']) ? '1' : '0';
+    if ($key === 'ch_lazy_diagrams') return isset($q['delayDiagram']) ? '1' : '0';
+    if ($key === 'ch_lazy_math') return isset($q['delayMath']) ? '1' : '0';
     if ($key === 'ch_toc_depth') return $q['depth'] ?? '';
     if ($key === 'ch_cc' && isset($q['noCC'])) return '0';
     if (isset($q['reader']) && in_array($key,['ch_resume','ch_progress','ch_first_image'],true)) return '1';
@@ -162,7 +170,7 @@ class Cache {
             ];
         }
         return [
-            'user'=>[1=>['name'=>'Chirpy', 'des_orig'=>'一本关于技术与生活的笔记。']],
+            'user'=>[1=>['name'=>isset($GLOBALS['query']['stress']) ? str_repeat('Editor',15) : ($GLOBALS['layoutCase']['author'] ?? 'Chirpy'), 'des_orig'=>'一本关于技术与生活的笔记。']],
             'tags'=>[['tagname'=>'过期缓存标签', 'usenum'=>999]],
             'link'=>[
                 ['link'=>'技术手记','url'=>'https://example.org/?a=2&amp;b=3','des'=>'开发者博客','icon'=>''],
@@ -197,8 +205,10 @@ class Twitter_Model {
     }
 }
 class Database {
+    public static $queries = 0;
     public static function getInstance() { return new self; }
     public function query($statement) {
+        self::$queries++;
         if (strpos($statement, 'SELECT date FROM test_blog ') === 0) {
             static $read = false;
             if ($read || Input::getStrVar('widgets') !== 'all') throw new Exception('Unexpected date query');
@@ -287,6 +297,13 @@ if (isset($query['benchmark'])) {
         sort($times);
         $stats[$name]=['ms'=>round($times[3],2),'rendererLoads'=>View::$markdownLoads,'images'=>count(array_filter(array_column($cards,'image')))];
     }
+    foreach ([20,200] as $count) {
+        Database::$queries=0;
+        $items=ch_cards(array_fill(0,$count,$logs[0]),[],false);
+        $stats['queries'][$count]=['cards'=>Database::$queries];
+        ch_tag_catalog($items);
+        $stats['queries'][$count]['tags']=Database::$queries;
+    }
     exit(json_encode($stats));
 }
 if (isset($query['cover'])) $logs[0]['log_cover'] = TEMPLATE_URL . 'assets/img/favicons/web-app-manifest-512x512.png';
@@ -336,6 +353,14 @@ if (isset($query['sources'])) {
     $logs[1]['excerpt_raw'] = '';
     $logs[1]['content_raw'] = '==原始正文==';
     unset($logs[2]['excerpt'], $logs[2]['content']);
+}
+if ($layoutCase) {
+    foreach (['title','second','short','empty'] as $i=>$field) {
+        $logs[$i]['log_title']=$logs[$i]['title']=$layoutCase[$field];
+        $logs[$i]['excerpt']=$i===3 ? '' : ($i===2 ? '短摘要' : $layoutCase['description']);
+        $logs[$i]['content']='';
+    }
+    $logs[0]['log_cover']=BLOG_URL.'samples/landscape.svg';
 }
 $lognum = 47;
 $page = (int)($query['page'] ?? 1);
@@ -495,6 +520,18 @@ if (isset($query['media'])) {
     $fields=$logs[0]['fields'];
 }
 if (isset($query['broken'])) $log_cover=BLOG_URL.'samples/broken.svg';
+if ($layoutCase) {
+    $log_title=$layoutCase['title'];
+    $excerpt_raw=$layoutCase['description'];
+    if (isset($query['banner'])) $fields['chirpy_cover_caption']=$layoutCase['caption'];
+}
+if (isset($query['zero'])) $excerpt_raw='0';
+if (isset($query['stress'])) $excerpt_raw=str_repeat('Unbroken',25);
+if (isset($query['distant'])) {
+    $gap=str_repeat("排版与阅读。\n\n",100);
+    $content_raw="## 开始\n\n".$gap."## 第一节\n\n```mermaid\ngraph LR\nA-->B\n```\n\n".'$$x^2+y^2=z^2$$'."\n\n"
+        .$gap."## 第二节\n\n```mermaid\ngraph LR\nB-->C\n```\n\n".'行内 $x+1$ 公式。'."\n\n".$gap;
+}
 if (isset($query['toc'])) $fields['chirpy_toc']=$query['toc'];
 if (isset($query['bare'])) { $tags=''; $sortid=-1; $neighborLog=[]; }
 if (isset($query['protected'])) $password='x';

@@ -10,12 +10,14 @@ import { bundleMarkdown } from './markdown.mjs';
 import { bundlePrism } from './prism.mjs';
 import { once } from './bindings.mjs';
 import { adaptReader } from './reader.mjs';
+import {adapterKey, classify, startCandidate, verified} from './upstream.mjs';
 
 const root = process.cwd();
 const read = file => fs.readFileSync(file, 'utf8');
 const json = file => JSON.parse(read(file));
 const [mode = '--build', ref = 'master'] = process.argv.slice(2);
-if (!['--sync', '--check', '--build', '--if-changed'].includes(mode) || !/^[\w][\w./-]*$/.test(ref) || ref.includes('..')) {
+const preview = ['--candidate','--candidate-if-changed'].includes(mode);
+if ((!preview && !['--sync', '--check', '--build', '--if-changed'].includes(mode)) || !/^[\w][\w./-]*$/.test(ref) || ref.includes('..')) {
   throw Error('Use npm run sync -- <branch|tag|commit>');
 }
 const lock = json('upstream.lock.json');
@@ -34,6 +36,17 @@ if (mode !== '--build') {
   if (mode === '--check' || (mode === '--if-changed' && lock.commit === commit && fs.existsSync('dist/chirpy-emlog.zip'))) process.exit(0);
 }
 fs.mkdirSync('.work', { recursive: true });
+let candidate;
+if (preview) {
+  const dir='.work/candidates';
+  const key=adapterKey();
+  if (mode==='--candidate-if-changed' && (commit===lock.commit || verified(dir,commit,key))) {
+    console.log('No pending candidate.');
+    process.exit(0);
+  }
+  candidate=startCandidate(dir,lock,commit,key);
+  process.on('exit',code=>{if(code!==0) candidate.fail();});
+}
 const stage = fs.mkdtempSync(path.resolve('.work/build-'));
 process.on('exit', () => fs.rmSync(stage, {recursive:true, force:true}));
 const src = stage + '/source';
@@ -49,6 +62,7 @@ function checkout(name, url, id, target) {
   if (!git(dir, 'rev-parse', '--git-dir').length) throw Error('Invalid cache');
   const found = execFileSync('git', ['-C', dir, 'cat-file', '--batch-check=%(objecttype)'], {input:id+'\n'}).toString().trim();
   if (found !== 'commit') git(dir, 'fetch', '-q', '--no-tags', '--depth=1', url, id);
+  if (!target) return dir;
   const archive = unzipSync(git(dir, '-c', 'core.autocrlf=false', 'archive', '--format=zip', id));
   for (const [file, data] of Object.entries(archive)) {
     if (file.endsWith('/')) continue;
@@ -59,10 +73,16 @@ function checkout(name, url, id, target) {
 }
 const repo = checkout('upstream', upstream, commit, src);
 const assets = git(repo, 'ls-tree', commit, 'assets/lib').toString().split(/\s+/)[2];
+if (candidate) {
+  checkout('upstream',upstream,lock.commit);
+  const files=git(repo,'diff','--no-renames','--name-only','-z',lock.commit,commit,'--').toString().split('\0').filter(Boolean);
+  candidate.update('静态资源与依赖',{assets,changes:classify(files)});
+}
 if (mode === '--build' && assets !== lock.assets) throw Error('Asset lock mismatch');
 checkout('lib', library, assets, stage + '/lib');
 const pkg = json(src + '/package.json');
 const next = { version: pkg.version, commit, assets };
+candidate?.update('检查构建入口',{version:pkg.version});
 console.log('Chirpy ' + pkg.version + ' @ ' + commit.slice(0, 10) + ' / assets @ ' + assets.slice(0, 10));
 
 // Never execute a changed build program silently. Only the two reviewed entry points run.
@@ -81,6 +101,7 @@ for (const [dep, range] of Object.entries({...pkg.dependencies, ...pkg.devDepend
   }
 }
 fs.cpSync('theme', out, {recursive:true});
+candidate?.update('编译资源与视图');
 bundleMarkdown(checkout, stage, out);
 const run = (args, cwd = src) => execFileSync(process.execPath, args, {cwd, stdio:'inherit'});
 const bootstrap = '/node_modules/bootstrap/dist/css/bootstrap.min.css';
@@ -127,13 +148,44 @@ put(lib + '/bootstrap.LICENSE', read('node_modules/bootstrap/LICENSE'));
 put(lib + '/popper.LICENSE', read('node_modules/@popperjs/core/LICENSE.md'));
 put(lib + '/sources.md', read(stage + '/lib/README.md'));
 put(out + '/upstream.json', JSON.stringify(next,null,2));
+// Preload only the two regular faces, using the same URLs as the locked CSS.
+const fontPreloads = ['Source Sans Pro','Lato'].map(family=>{
+  const faces=read(fonts).match(/@font-face\{[^}]*\}/g).filter(rule=>
+    rule.includes('font-weight:400;') && rule.replaceAll('"','').includes('font-family:'+family+';'));
+  const file=faces[0]?.match(/url\("([\w/-]+\.woff2)"\)/)?.[1];
+  if (faces.length!==1 || !file || !fs.existsSync(lib+'/fonts/'+file)) throw Error('Review local font '+family);
+  return '<link rel="preload" as="font" type="font/woff2" crossorigin href="<?= ch_e(TEMPLATE_URL) ?>assets/lib/fonts/'+file+'">';
+}).join('\n  ');
+// Only compiled static URLs receive a cache key. Leave author and plugin HTML alone.
+const keys=new Map();
+for (const name of fs.readdirSync(out+'/views').filter(f=>f.endsWith('.php'))) {
+  const file=out+'/views/'+name;
+  let html=read(file);
+  if (name!=='missing.php') {
+    const style='<link rel="stylesheet" href="<?= ch_e(TEMPLATE_URL) ?>assets/css/jekyll-theme-chirpy.css">';
+    html=once(html,style,fontPreloads+'\n  '+style);
+  }
+  put(file,html.replace(/<\?= ch_e\(TEMPLATE_URL\) \?>(assets\/[\w./-]+\.(?:js|css))(?=")/g,(url,asset)=>{
+    if (!keys.has(asset)) keys.set(asset,createHash('sha256').update(fs.readFileSync(out+'/'+asset)).digest('hex').slice(0,12));
+    return url+'?v='+keys.get(asset);
+  }));
+}
 const files = fs.readdirSync(out, {recursive:true}).filter(f => fs.statSync(path.join(out,f)).isFile()).sort();
+candidate?.update('PHP 与同步回归');
+run(['tests/upstream.mjs'],root);
 for (const file of files.filter(f=>f.endsWith('.php'))) execFileSync('php',['-l',path.join(out,file)]);
 run(['tests/smoke.mjs', out], root);
+candidate?.update('浏览器交互、截图与性能');
+if (candidate) process.env.CHIRPY_RESULTS=path.resolve(candidate.folder);
 if (mode !== '--build' || process.env.CHIRPY_BROWSER === '1') run(['tests/browser.mjs', out], root);
 const zip = {};
 for (const f of files) zip['chirpy-emlog/' + f.replaceAll('\\','/')] = fs.readFileSync(path.join(out,f));
 const data = zipSync(zip, {level: 7, mtime: new Date(2020,0,1)});
+if (candidate) {
+  candidate.pass(next,data);
+  console.log('Verified candidate: '+candidate.folder+'/chirpy-emlog.zip');
+  process.exit(0);
+}
 put(stage + '/chirpy-emlog.zip', data);
 fs.mkdirSync('dist', {recursive:true});
 for (const file of ['chirpy-emlog','chirpy-emlog.zip']) {

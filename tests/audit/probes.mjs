@@ -63,7 +63,7 @@ export function inspect() {
   return {...page,article:{
     header:box('main article > header'),byline:first('header .post-meta'),
     cover:box('main header .preview-img'),captionText:first('main header figcaption'),
-    headerLayout:Object.fromEntries(['h1','.preview-img','figcaption','.post-meta']
+    headerLayout:Object.fromEntries(['h1','.post-desc','.preview-img','figcaption','.post-meta','.post-meta > .d-flex']
       .map(selector=>[selector,metrics(selector,'main article > header')])),
     tocPanel:box('#toc-wrapper'),mobileToc:n('#toc-popup a.toc-link'),
     shareButtons:all('.share-icons [aria-label]').map(b=>b.getAttribute('aria-label')),

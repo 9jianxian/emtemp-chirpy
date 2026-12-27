@@ -10,20 +10,40 @@ const views=[
   ['dark',1440,960,'dark'],['mobile-dark',390,844,'dark'],['tablet',820,1180,'light'],
   ['compact',320,640,'light'],['landscape',844,390,'dark'],['wide',1920,1080,'light']
 ];
-const filters=new Set(['home','baseline','typography','guide']);
+const filters=new Set(['home','baseline','typography','guide','categories','tags','archives']);
 const regions={
   guide:{tip:'.prompt-tip',info:'.prompt-info',warning:'.prompt-warning',danger:'.prompt-danger',
     quote:'main .content > blockquote:nth-of-type(5)',details:'main details',keyboard:'main p:has(kbd)',
     definitions:'main dl',video:'main video',audio:'main audio',frame:'main iframe'},
-  home:{cards:'#post-list',pinned:'#post-list article:first-child'},
+  home:{cards:'#post-list',pinned:'#post-list article:first-child',second:'#post-list article:nth-child(2)',
+    bar:'#topbar',profile:'#sidebar .profile-wrapper',panel:'#panel-wrapper .access'},
   categories:{list:'main .content'},tags:{list:'#tags'},archives:{list:'#archives'},
   baseline:{tasks:'.content .task-list',code:'.content .highlighter-rouge:has(.code-header)',table:'.content .table-wrapper',
     tail:'.post-tail-wrapper',sharing:'.share-wrapper',adjacent:'.post-navigation',toc:'#toc-wrapper'},
   typography:{prompts:'main .content blockquote:nth-of-type(2)',header:'main article > header',related:'#related-posts',
+    headline:'main header h1',summary:'main header .post-desc',author:'main header .post-meta > .d-flex',
     todo:'main .content .task-list',filename:'main .content div.language-sass',notes:'main .content .footnotes',
     cover:'main article > header .preview-img',caption:'main article > header figcaption',toc:'#toc-wrapper'}
 };
 const engines=['jekyll','emlog'];
+// Record actual glyph providers, including platform fallback, separately from font-family.
+async function glyphs(page) {
+  const session=await page.context().newCDPSession(page);
+  try {
+    await session.send('DOM.enable');
+    await session.send('CSS.enable');
+    const {root}=await session.send('DOM.getDocument',{depth:0});
+    const fonts={};
+    for(const selector of ['main header h1','main header .post-desc','main header figcaption','main header .post-meta > .d-flex']) {
+      const {nodeId}=await session.send('DOM.querySelector',{nodeId:root.nodeId,selector});
+      if (nodeId) {
+        const result=await session.send('CSS.getPlatformFontsForNode',{nodeId});
+        fonts[selector]=result.fonts.sort((a,b)=>a.familyName.localeCompare(b.familyName));
+      }
+    }
+    return fonts;
+  } finally {await session.detach();}
+}
 function routes(posts) {
   return [
     ['home','/','/'],['page2','/page2/','/?page=2'],
@@ -89,6 +109,7 @@ async function load(browser,url,view,id,name,result) {
   });
   await page.waitForTimeout(320);
   const values=await page.evaluate(inspect);
+  if(values.article) values.glyphs=await glyphs(page);
   values.worker=await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()));
   const prefix=mode+'-'+id;
   const shots={};
@@ -110,22 +131,27 @@ async function load(browser,url,view,id,name,result) {
     if (first.data.readUInt32LE(i)!==repeat.data.readUInt32LE(i)) values.repeatPixels++;
   if(mode==='desktop'||mode==='mobile') {
     if(['baseline','typography','guide'].includes(id)) {
-      // A hidden dark-mode alternative may never be requested by native lazy loading.
-      const visible=page.locator('main img:visible');
-      for(const img of await visible.all()) {
-        await img.scrollIntoViewIfNeeded();
-        await img.evaluate(el=>new Promise(resolve=>{
-          if(el.complete) return resolve();
-          el.addEventListener('load',resolve,{once:true});
-          setTimeout(resolve,1500);
-        }));
-      }
+      // An unloaded image without intrinsic dimensions has a zero-sized box.
+      // Include it in the scroll pass, excluding only actual hidden alternatives.
+      values.imagePass=await page.evaluate(async()=>{
+        const list=[...document.querySelectorAll('main img')].filter(el=>
+          el.getClientRects().length && getComputedStyle(el).visibility!=='hidden');
+        const pending=list.filter(el=>!el.naturalWidth).length;
+        for(const img of list) {
+          img.scrollIntoView({block:'center',behavior:'instant'});
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          await Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2500))]);
+        }
+        return {count:list.length,pending,failed:list.filter(el=>!el.naturalWidth || !el.offsetWidth).length};
+      });
       await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
       await page.waitForTimeout(350);
-      values.missingImages=await visible.evaluateAll(list=>list.filter(img=>!img.naturalWidth).length);
+      values.missingImages=values.imagePass.failed;
+      values.settledHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
       await snap('full');
     }
     for(const [part,selector] of Object.entries(regions[id]||{})) {
+      if(mode==='mobile' && ['profile','panel'].includes(part)) continue;
       const el=page.locator(selector).first();
       if (id==='guide') assert(await el.isVisible(),name+' guide: '+part);
       if(await el.isVisible()) await snap(part,el);
@@ -134,6 +160,9 @@ async function load(browser,url,view,id,name,result) {
       await page.locator('main details summary').click();
       await snap('expanded',page.locator('main details[open]'));
     }
+  }
+  if (mode==='desktop'||mode==='mobile') {
+    await snap('footer',page.locator('footer').first());
   }
   if (mode==='mobile' && ['baseline','typography'].includes(id)) {
     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
@@ -156,15 +185,23 @@ function difference(dir,a,b) {
   const size=[width+'×'+height,right.width+'×'+right.height];
   if(width!==right.width||height!==right.height) return {size};
   const mask=new PNG({width,height});
-  let pixels=0;
+  let pixels=0,colorToGray=0,grayToColor=0,oneLevel=0;
   for(let i=0;i<left.data.length;i+=4) {
     const changed=left.data.readUInt32LE(i)!==right.data.readUInt32LE(i);
-    if(changed) pixels++;
+    if(changed) {
+      pixels++;
+      const a=left.data,b=right.data;
+      const l=a[i]===a[i+1]&&a[i]===a[i+2],r=b[i]===b[i+1]&&b[i]===b[i+2];
+      if (!l && r) colorToGray++;
+      if (l && !r) grayToColor++;
+      if (Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),
+        Math.abs(a[i+2]-b[i+2]),Math.abs(a[i+3]-b[i+3]))===1) oneLevel++;
+    }
     mask.data.writeUInt32BE(changed?0xdc4b2dff:0xf1f4f7ff,i);
   }
   const diff=a.replace('-jekyll.png','-diff.png');
   fs.writeFileSync(dir+'/'+diff,PNG.sync.write(mask));
-  return {size,pixels,percent:+(pixels*100/(width*height)).toFixed(4),diff};
+  return {size,pixels,percent:+(pixels*100/(width*height)).toFixed(4),diff,colorToGray,grayToColor,oneLevel};
 }
 export async function compare({urls,site,core,version,result}) {
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -222,6 +259,8 @@ function review({jekyll:a,emlog:b,shots}) {
   if (differs(a.descriptions,b.descriptions)||a.body!==b.body||differs(a.article?.related,b.article?.related))
     notes.push('内容 · 两站可见文字、摘要或推荐条目有差别');
   if (a.article && b.article) {
+    if (differs(a.glyphs,b.glyphs)) notes.push('字体 · 实际字形来源或数量不同，请先核对文案与字体回退');
+    else if (shots.header?.pixels) notes.push('字体 · 页头实际字形来源和数量相同，彩色到灰度的差异占 '+(100*shots.header.colorToGray/shots.header.pixels).toFixed(2)+'%');
     if (a.article.skipped!==b.article.skipped)
       notes.push('目录 · 标题跳过标记数量不同，请核对原文语法与收录标题');
     if (shots.header?.pixels && !differs(a.article.headerLayout,b.article.headerLayout))

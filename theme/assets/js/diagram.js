@@ -74,6 +74,9 @@
       pre.after(trigger);
     }
   }
-  new MutationObserver(enhance).observe(body,{childList:true,subtree:true});
+  new MutationObserver(records=>{
+    if (records.some(r=>r.target.matches?.('pre.mermaid') || [...r.addedNodes].some(n=>n.matches?.('pre.mermaid'))))
+      enhance();
+  }).observe(body,{childList:true,subtree:true});
   enhance();
 })();

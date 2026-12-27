@@ -65,6 +65,7 @@ export async function verifyBrowsing(origin,key) {
     assert.equal(await page.locator('#post-list h1').innerText(),'搜索演示 一');
     assert.equal(await page.locator('#post-list .card-text p').innerText(),'正文独有词');
     await visit('?post=302');
+    assert.equal(await page.locator('script[data-diagrams][data-ch-defer]').count(),1);
     await page.locator('.ch-diagram-trigger').click();
     await page.locator('#ch-diagram[open] svg').first().waitFor();
     await page.keyboard.press('Escape');
