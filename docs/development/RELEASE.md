@@ -10,16 +10,20 @@
 
 ## 发布步骤
 
-先按[构建指南](BUILD.md)安装依赖、三种浏览器和[独立审计环境](../AUDIT.md)。以下用未来版本 1.21.0 举例，只有计划发布新版本时才执行。
+先按[构建指南](BUILD.md)安装依赖、三种浏览器和[独立审计环境](../AUDIT.md)。以下用未来版本 1.22.0 举例，只有计划发布新版本时才执行。
 
-1. 在 `main` 完成改动，执行 `npm run version:set -- 1.21.0`。该命令更新根包、锁文件根记录、主题头及自动维护的文档区块，不会同步上游或创建标签。
-2. 在 [CHANGELOG](../../CHANGELOG.md) 首条新增 `## 1.21.0 · YYYY-MM-DD` 和变更条目。记录升级方法、兼容范围和必要的限制。更新截图和[验证记录](../reports/README.md)后审阅 `npm run docs:build` 与 `npm run release:check` 的结果。
-3. 运行 `npm test` 和相关专项，检查暂存差异，提交并执行 `git push origin main`。核对 GitHub 常规构建。可用 `npm run verify` 在本机完整预演，或用 `npm run release:prepare` 单独检查已有构建并整理 `dist/release/v<版本>/` 与说明文件。
-4. 确认对外发布时，在干净的 `main` 执行 `npm run release -- 1.21.0`。命令在全套验证前后检查仓库、工作区、本地与远端提交及标签是否冲突，只向远端推送新轻量标签 `v1.21.0`。若远端已前移，请重新检出并验证目标提交。发布完成前保持 `main` 指向该提交。
+1. 在 `main` 完成改动，执行 `npm run version:set -- 1.22.0`。该命令更新根包、锁文件根记录、主题头及自动维护的文档区块，不会同步上游或创建标签。
+2. 在 [CHANGELOG](../../CHANGELOG.md) 首条新增 `## 1.22.0 · YYYY-MM-DD` 和变更条目。记录升级方法、兼容范围和必要的限制。更新截图和[验证记录](../reports/README.md)后审阅 `npm run docs:build` 与 `npm run release:check` 的结果。
+3. 完成改动相关的本地测试，检查暂存差异，提交并执行 `git push origin main`。核对 [Build EMLOG theme](../../.github/workflows/build.yml) 的构建和安装矩阵。只需独立预演时可运行 `npm run verify`，正式发布命令已包含这一步。
+4. 确认对外发布时，在干净的 `main` 执行 `npm run release -- 1.22.0`。命令在本地完整验证前后检查仓库、工作区、本地与远端提交及标签冲突。核对同一提交在 GitHub 的构建、安装矩阵和产物可用性后，只向远端推送新轻量标签 `v1.22.0`。发布完成前保持 `main` 指向该提交。
 5. 在 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 确认标签工作流成功。打开 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases) 核对版本、提交和五个附件。在下载目录执行 `sha256sum -c SHA256SUMS.txt` 或用 PowerShell 的 `Get-FileHash` 对照每一项。
 
 ## 验证与失败处理
 
-[构建流程](../../.github/workflows/build.yml)只对来自本仓库的版本标签启用发布任务。构建和发布前分别核对标签与 `main` 指向同一提交。构建和安装验证只读。两个安装 ZIP 在 PHP 7.4、8.2 和 8.3 下解压验证。发布任务只下载已验证产物，核对摘要后使用 GitHub CLI 创建正式 Release，不再编译或覆盖已有版本。上游候选包、浏览器截图和测试日志不随 Release 发布。
+[主分支构建](../../.github/workflows/build.yml)在 Linux 运行 Chromium 回归和文件系统检查。PHP 7.4、8.2 和 8.3 对同一批完整包、轻量包做解压验证。两个安装包、静态 ZIP、资源清单、摘要和发布说明一起保存在 `chirpy-emlog` 产物中。
+
+[标签流程](../../.github/workflows/release.yml)只处理本仓库的正式标签。[来源检查](../../scripts/release-source.mjs)要求标签版本与根包一致，按提交查找最新一次 `main` 推送构建，检查仓库、任务结论和产物归属。发布作业按唯一编号下载，解压前校验整个归档的 SHA-256，再核对四个文件的名称和摘要。发布前再次确认分支与标签指向同一提交。标签流程不执行编译或安装矩阵。截图、候选上游包和测试日志不随 Release 发布。
+
+本机读取公开 Actions 记录默认无需令牌。遇到 API 限流可等配额恢复，或通过 `GH_TOKEN` 或 `GITHUB_TOKEN` 提供仅有该仓库 Actions 读取权限的令牌。切勿把令牌写进仓库。产物缺失、过期或损坏时，先在同一提交重新运行主分支的所有构建任务，核对安装矩阵。若已推送标签且尚未创建 Release，重新运行该标签的全部发布任务以选取新产物。若 `main` 已前移，重新核对新提交和版本，禁止移动旧标签。
 
 构建失败时先检查工作流和上一个正式 Release。网络类失败可在同一提交上重跑失败任务，核对是否已有同名草稿或正式版。代码问题应修正并发布新版本，保留原标签和下载记录。站点回滚见[安装说明](../INSTALL.md)。

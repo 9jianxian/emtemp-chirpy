@@ -135,6 +135,10 @@ assert.match(read('catalog.php'),/hash_hmac\(/);
 assert.match(read('catalog.php'),/hash_equals\(/);
 assert.match(read('module.php'),/Output::ok\(\$results\)/);
 const sw=read('views/worker.js');
+const revision=sw.match(/const current = "([a-f0-9]{24})";/)[1];
+assert.equal(revision,hash(sw.replace('"'+revision+'"','__REVISION__')).slice(0,24));
+assert.doesNotMatch(sw,/SKIP_WAITING/);
+assert.doesNotMatch(read('assets/js/pwa.js'),/SKIP_WAITING|controllerchange|notification|\.reload\(/);
 const allowed=JSON.parse(sw.match(/const files = (.+);/)[1]);
 assert.equal(Object.keys(allowed).length,7);
 for (const [name,digest] of Object.entries(allowed)) {

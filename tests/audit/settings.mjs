@@ -47,7 +47,7 @@ export async function verifySettings(origin,key,seed,app,version) {
   const groups=schema.TplOptionsNavi.values;
   delete schema.TplOptionsNavi;
   const keys=Object.keys(schema);
-  assert.equal(keys.length,97);
+  assert.equal(keys.length,98);
   const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe';
   const browser=await chromium.launch({executablePath:process.env.CHIRPY_CHROME||(fs.existsSync(chrome)?chrome:undefined)});
   const checks=[], errors=[];
@@ -118,9 +118,26 @@ export async function verifySettings(origin,key,seed,app,version) {
         text:spec.multi?'textarea':'input[type=text]',image:'.tpl-block-upload input[type=file]'}[spec.type];
       assert(await form.locator('#'+k+' '+selector).count(),k+' '+selector);
     }
-    check('12 组 97 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===12 &&
+    check('12 组 98 项均有对应控件，未绑定关于页不误选',initial.ch_about==='0' && Object.keys(groups).length===12 &&
       (await html()).includes('?chirpy=about') && initial.ch_image_retry==='1');
     check('旧配置默认关闭 PWA，隐藏短名称',initial.ch_pwa==='0' && await form.locator('#ch_pwa_short').isHidden());
+    await tab('read');
+    const alertToggle=form.locator('#ch_github_alerts [role=switch]');
+    const toggleAlerts=()=>change(()=>alertToggle.evaluate(el=>el.click()));
+    const original=await article();
+    check('旧配置保留 Chirpy 提示块',initial.ch_github_alerts==='0' &&
+      original.includes('class="prompt-tip"') && !original.includes('alerts.css'));
+    await toggleAlerts();
+    await load();
+    await tab('read');
+    const github=await article();
+    check('阅读体验开关保存回显，已发布文章使用 GitHub 提示块',await alertToggle.isChecked() &&
+      github.includes('class="markdown-alert markdown-alert-tip"') && github.includes('alerts.css') &&
+      !github.includes('class="prompt-tip"') && !(await html()).includes('alerts.css'));
+    await toggleAlerts();
+    const restored=await article();
+    check('关闭后恢复原样并停用额外样式',restored.includes('class="prompt-tip"') &&
+      !restored.includes('markdown-alert') && !restored.includes('alerts.css'));
     await tab('pwa');
     await choose('pwa','offline');
     await text('pwa_theme','#123abc');
@@ -270,7 +287,7 @@ export async function verifySettings(origin,key,seed,app,version) {
     await load();
     const written=await values();
     for (const k of keys) assert.equal(written[k],sample[k],k+' after save');
-    check('97 项非默认输入全部保存及重载，旧双开关以点击为准',
+    check('98 项非默认输入全部保存及重载，旧双开关以点击为准',
       await form.locator('#ch_lazy_math select').inputValue()==='2' && await form.locator('#ch_lazy_diagrams select').inputValue()==='2');
     check('隐私模式临时禁用完整托管',!(await article()).includes('data-host='));
     const headers=(await guest.request.get(origin+'/?post=302')).headers();

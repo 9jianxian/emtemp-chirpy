@@ -170,15 +170,33 @@
         if (back.textContent === '↩') back.textContent = '↩\uFE0E';
       }
     }
+    // Allocate both sequences before changing the DOM. Old links must never
+    // take a name reserved by an explicit ID or a later GitHub-style heading.
+    const current = new Map(), legacy = new Map(), headings = [];
+    function uniqueId(slug, used) {
+      const base = slug || 'section';
+      let next = used.get(base) || 0;
+      let id;
+      do {
+        id = next ? base + '-' + next : base;
+        next++;
+      } while (used.has(id) || document.getElementById(id));
+      used.set(id, 1);
+      used.set(base, next);
+      return id;
+    }
     for (const h of content.querySelectorAll('h2,h3,h4,h5,h6')) {
       if ($('.anchor', h)) continue;
-      const slug = h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,'') || 'section';
-      if (!h.id) {
-        let id = slug;
-        for (let i = 1; document.getElementById(id); i++) id = slug + '-' + i;
-        h.id = id;
-      }
+      const text = h.textContent.trim().toLowerCase();
+      // Strip punctuation without collapsing the spaces on either side.
+      const id = h.id || uniqueId(text.replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu,'').replace(/ /g,'-'), current);
+      const alias = !h.id && uniqueId(text.replace(/[^\p{L}\p{N}_-]+/gu,'-').replace(/^-|-$/g,''), legacy);
+      headings.push({h,id,alias});
+    }
+    for (const {h,id,alias} of headings) {
+      if (!h.id) h.id = id;
       const span = element('span','me-2');
+      if (alias && !current.has(alias)) span.id = alias;
       span.append(...h.childNodes);
       const anchor = element('a','anchor text-muted');
       anchor.href = '#' + encodeURIComponent(h.id);

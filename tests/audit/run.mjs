@@ -181,7 +181,7 @@ try {
     await scaleTest({urls,version,tmp,seed,core,stress,workers});
   } else if (pwaOnly) {
     const {verifyPwa,verifyPwaEngines}=await import('./pwa.mjs');
-    if (process.argv.includes('--pwa-engines')) await verifyPwaEngines(urls.emlog,seed,version,temporarySite,editKey);
+    if (process.argv.includes('--pwa-engines')) await verifyPwaEngines(urls.emlog,seed,version,temporarySite,editKey,app);
     else await verifyPwa(urls.emlog,editKey,seed,app,version);
   } else if (settingsOnly) {
     const {verifySettings}=await import('./settings.mjs');

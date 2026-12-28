@@ -51,6 +51,65 @@ function expected(src) {
   ];
 }
 
+export async function checkAlerts(open,host,engine) {
+  const page=await open({width:1440,height:1200});
+  const styles=[];
+  page.on('request',r=>{if(r.url().includes('/css/alerts.css')) styles.push(r.url());});
+  const top=page.locator(body+' > .markdown-alert');
+  const titles=top.locator(':scope > .markdown-alert-title');
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  await page.goto(host+'?post=2&alerts=1');
+  assert.equal(await page.locator(body+' > blockquote.prompt-info').count(),2);
+  await page.goto(host+'?post=2&plain=1&github_alerts=1');
+  assert.deepEqual(styles,[]);
+  await page.goto(host+'?post=2&alerts=1&github_alerts=1');
+  assert.equal(styles.length,1);
+  assert.deepEqual(await titles.allTextContents(),['Note','Tip','Important','Warning','Caution']);
+  assert.equal(await page.locator(body+' blockquote .markdown-alert-note').count(),1);
+  assert.equal(await page.locator(body+' .markdown-alert-tip li').count(),2);
+  assert.equal(await page.locator(body+' .markdown-alert-warning tbody tr').count(),2);
+  assert.equal(await page.locator(body+' .markdown-alert-important .code-header button').count(),1);
+  assert.equal(await page.locator(body+' .markdown-alert-note code').first().innerText(),'阅读体验');
+  assert.equal(await page.locator(body+' .markdown-alert-caution strong').innerText(),'保存');
+  async function verify(mode) {
+    await page.waitForFunction(mode=>document.documentElement.dataset.bsTheme===mode,mode);
+    await page.evaluate(()=>document.fonts.ready);
+    await fit(page);
+    const blocks=await top.evaluateAll(nodes=>nodes.map(el=>{
+      const box=getComputedStyle(el), title=el.firstElementChild;
+      return {line:box.borderLeftWidth,edge:box.borderLeftColor,title:getComputedStyle(title).color,
+        clear:box.backgroundColor==='rgba(0, 0, 0, 0)',icon:title.querySelector('svg[aria-hidden=true] path')?.getTotalLength()>0,
+        fits:el.scrollWidth<=el.clientWidth+1};
+    }));
+    assert.equal(new Set(blocks.map(b=>b.edge)).size,5);
+    assert.equal(new Set(blocks.map(b=>b.title)).size,5);
+    assert(blocks.every(b=>b.line==='4px' && b.clear && b.icon && b.fits),JSON.stringify(blocks));
+    if (engine==='chromium') {
+      const clip=await top.evaluateAll(nodes=>{
+        const first=nodes[0].getBoundingClientRect(),last=nodes[nodes.length-1].getBoundingClientRect();
+        return {x:first.left+scrollX-6,y:first.top+scrollY-6,width:first.width+12,height:last.bottom-first.top+12};
+      });
+      await page.screenshot({clip,fullPage:true,animations:'disabled',path:(process.env.CHIRPY_RESULTS||'.work')+
+        '/screenshots/alerts-'+mode+'-'+page.viewportSize().width+'.png'});
+    }
+    return blocks.map(b=>b.title);
+  }
+  const light=await verify('light');
+  await page.locator('#mode-toggle').click();
+  await page.locator('.dropdown-item[data-theme-mode=dark]').click();
+  const dark=await verify('dark');
+  assert(dark.every((color,i)=>color!==light[i]));
+  await page.setViewportSize({width:320,height:720});
+  await page.goto(host+'?post=9&alerts=1&github_alerts=1&safe_content=1');
+  assert.deepEqual(await verify('dark'),dark);
+  await page.goto(host+'?post=9&complex=1&github_alerts=1');
+  await loaded(page);
+  await fit(page);
+  assert.equal(await page.locator(body+' .markdown-alert-important > ul li').count(),2);
+  await page.close();
+  console.log(engine+' GitHub alerts: five types, theme toggle, narrow page, safe mode and lazy CSS passed.');
+}
+
 export async function checkEmbeds(open,host) {
   const page=await open({width:390,height:844},1,true);
   await page.goto(host+about+'&zoom=1&speed=1');

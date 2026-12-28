@@ -4,7 +4,7 @@
 
 ## 选择验证方式
 
-按下方说明准备独立环境。[当前报告和历史记录](reports/README.md)按版保存。完整发布前执行 `npm run verify`，单项排查按表格选择。输出名中的 `<主题版本>` 从 package.json 读取。[对照版本](../tests/audit/baselines.mjs)取 docs/audit 中较早的最近一份正式 TSV，专项基准包单独固定。
+按下方说明准备独立环境。[当前报告和历史记录](reports/README.md)按版保存。用 `npm run verify` 单独预演全套验证，[正式发布命令](development/RELEASE.md)已包含这一步。单项排查按表格选择。输出名中的 `<主题版本>` 从 package.json 读取。[对照版本](../tests/audit/baselines.mjs)取 docs/audit 中较早的最近一份正式 TSV，专项基准包单独固定。
 
 | 目的 | 命令 | 得到什么 |
 | --- | --- | --- |
@@ -57,7 +57,9 @@ npm run audit
 
 构建后运行 `npm run audit:theme`。需要 PHP CLI 的 tokenizer 扩展。脚本解压检查全部 PHP 文件并比对完整包、轻量包和静态包的资源，汇总和逐文件摘要写入 `.work/audit/theme.json`。CI 打包任务也运行此项。
 
-按上文完成本机准备后执行 `npm run audit:pwa`。使用临时 EMLOG 开发模式和全新 Chrome 普通配置。核对登录与退出后的清单及安装条件、管理员手动注册、不同角色自动注册、草稿与密码保护。检查登录响应头和缓存文件摘要，模拟安装事件并复测断网、重试、更新和注销。测试仅在临时主题副本中模拟版本更新，结束后恢复。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
+按上文完成本机准备后执行 `npm run audit:pwa`。使用临时 EMLOG 开发模式和全新 Chrome 普通配置。核对登录与退出后的清单及安装条件、管理员手动注册、不同角色自动注册、草稿与密码保护。检查登录响应头和缓存文件摘要，模拟安装事件并复测断网、重试和注销。结果见 `.work/audit/pwa.json` 和 `.work/audit/offline-mobile.png`。这项测试不执行操作系统安装。再分别执行 `npm run audit:settings`、`npm run audit:cache` 检查设置和后台权限。
+
+Chrome 专项和 `npm run audit:pwa:engines` 的 Firefox、WebKit 专项都在两个标签页中模拟升级和回滚。只修改临时站点的 Worker 副本并在结束时恢复。测试调用 `registration.update()` 触发浏览器检查，不向 Worker 发送激活消息。检查两个标签页的控制器都切换、旧缓存退出、没有更新弹窗或页面重载、未提交的评论仍在原输入框中。
 
 ## 查看器与后台融合
 
@@ -85,7 +87,7 @@ npm run audit:cdn
 npm run audit:settings:reports
 ```
 
-[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只在临时库启用核心离线模式。除模板入口和指定插件表单外，携带测试标识的管理员可用 GET 巡检 15 个固定页面，覆盖控制台错误、资源状态和主题面板资源隔离。模板页分别测试直接进入、预加载后进入、关闭后重开。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本版按 97 项核对，变更数量前先复核旧字段及其迁移方式。
+[设置专项](../tests/audit/settings.mjs)登录隔离站点的临时管理员，使用原生模板页与 tpl_options 表单。只在临时库启用核心离线模式。除模板入口和指定插件表单外，携带测试标识的管理员可用 GET 巡检 15 个固定页面，覆盖控制台错误、资源状态和主题面板资源隔离。模板页分别测试直接进入、预加载后进入、关闭后重开。测试库提供显式旧设置、可绑定页面和空值。自动保存后重载核对。截图和去除站点信息的检查记录在 `.work/audit/`。本版按 98 项核对，包括 GitHub 风格提示块在旧配置、开启、重载与关闭后的正文样式。
 
 [离线汇总](../tests/audit/settings-reports.mjs)交叉核对安装包、缓存和设置检查的版本与摘要，读取三引擎回退结果和双站记录，生成 `dist/chirpy-theme-audit-<主题版本>.html`、`dist/chirpy-settings-<主题版本>.html` 及同目录 `settings-ui`、`settings-cdn`、`settings-regression` 报告。使用同一次构建的记录。公网抽测可单独省略，此时移走旧的 `.work/cdn-<主题版本>.json`。自定义地址实测见[公共 CDN](reports/history/1.16.0/CDN-SETTINGS.md)。双站像素截图保留在完整报告中。
 

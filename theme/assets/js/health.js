@@ -111,7 +111,7 @@
         size+=(await item.arrayBuffer()).byteLength;
       }
     }
-    const state=!reg?'未注册':reg.waiting?'有可用更新':reg.installing?(reg.active?'正在更新':'正在注册'):'已注册';
+    const state=!reg?'未注册':(reg.waiting || reg.installing)?(reg.active?'正在更新':'正在注册'):'已注册';
     return (clear?'已清理。':op==='update'?'已检查更新。':'')+state+'。缓存版本 '+(versions.join('、')||'无')+
       '，共 '+count+' 项，内容约 '+(size/1024).toFixed(1)+' KiB。';
   }

@@ -10,14 +10,25 @@ export async function checkWorker(page,root) {
   for (const key of ['start_url','id','scope']) assert.equal(manifest[key],'/blog/');
   assert(manifest.icons.every(icon=>icon.src.startsWith('/blog/content/templates/chirpy-emlog/')));
   const origin='https://example.test', scope=origin+'/blog/';
-  function load(mode,base=scope,environment={}) {
+  function load(mode,base=scope,environment={},previous=null) {
     const events={};
-    const self={location:new URL('?chirpy_pwa=worker',scope),registration:{scope:base},
+    const self={location:new URL('?chirpy_pwa=worker',scope),registration:{scope:base,active:previous},
+      skipWaiting:async()=>'activated without a message',
       addEventListener:(type,cb)=>{events[type]=cb;}};
     vm.runInNewContext(page('pwa='+mode+'&chirpy_pwa=worker'),{self,URL,fetch:()=>Promise.resolve(null),...environment},{timeout:1000});
     return events;
   }
   assert.throws(()=>load('offline',origin+'/'),/Invalid PWA scope/);
+  for (const mode of ['offline','0','1']) {
+    for (const previous of [null,{scriptURL:scope+'?chirpy_pwa=worker'},{scriptURL:scope+'other.js'}]) {
+      const events=load(mode,scope,{},previous);
+      assert.equal(events.message,undefined);
+      let activation;
+      events.install({waitUntil:task=>{activation=task;}});
+      if (previous?.scriptURL.endsWith('other.js')) await assert.rejects(activation,/scope already in use/);
+      else assert.equal(await activation,'activated without a message');
+    }
+  }
   for (const mode of ['0','1','unknown']) assert.equal(load(mode).fetch,undefined);
   const active=load('offline');
   const routed=(path,options={})=>{

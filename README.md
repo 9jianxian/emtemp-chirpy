@@ -10,7 +10,7 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 源码版本 1.20.2** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 97 个设置字段
+**Chirpy for EMLOG 源码版本 1.21.0** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 98 个设置字段
 
 [下载正式版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包与校验文件](https://github.com/9jianxian/emtemp-chirpy/releases/latest)
 <!-- /release -->
@@ -36,9 +36,15 @@
 
 前台保留 EMLOG 的页头、页脚、文章列表和正文插件挂载点。默认导航和 EMLOG 导航都支持 `index_navi_ext`。侧栏插件随 EMLOG 边栏启用。[挂载位置与验证](docs/MAINTENANCE.md#前台插件挂载点)
 
-在「PWA 应用」启用安装后，访客和已登录用户均可打开公开首页，通过浏览器地址栏或菜单安装。「安装与离线提示」会自动注册离线服务，只缓存指定的主题样式和脚本。管理员也可在「数据 → Chirpy 站点检查 → 本机 PWA」手动注册。[安装与代理排查](docs/PWA.md)
+在「PWA 应用」启用安装后，访客和已登录用户均可打开公开首页，通过浏览器地址栏或菜单安装。「安装与离线提示」会自动注册并在后台更新离线服务，只缓存指定的主题样式和脚本。更新时不弹窗，也不强制刷新当前页面。管理员也可在「数据 → Chirpy 站点检查 → 本机 PWA」手动注册。[安装与代理排查](docs/PWA.md)
 
 ## 阅读与管理
+
+正文标题锚点按 GitHub 风格生成，移除标点，每个空格转为一个连字符。标题旁的链接和目录指向同一位置。已有自定义 ID 保持不变。
+
+数学公式使用 MathJax。行内写 `$...$`，独立公式使用 `$$` 包围。命令前写一个反斜杠，矩阵换行写两个。[查看 20 个可复制的公式](tests/math.md)
+
+喜欢 GitHub 提示块的配色，可以在「阅读体验」开启「GitHub 风格提示块」。已有文章和独立页面沿用原来的 Markdown 标记，关闭后恢复 Chirpy 样式。[查看五种提示的写法](docs/FEATURES.md#提示框摘要和多媒体)
 
 | 场景 | 可用功能 |
 | --- | --- |
@@ -55,7 +61,7 @@
 - [兼容范围与已知限制](docs/COMPATIBILITY.md) · [验证报告](docs/reports/README.md) · [版本记录](CHANGELOG.md)
 - [构建](docs/development/BUILD.md) · [上游同步](docs/development/UPSTREAM.md) · [测试](docs/AUDIT.md) · [正式发布](docs/development/RELEASE.md) · [维护](docs/MAINTENANCE.md)
 
-`main` 是唯一日常维护分支，可能包含尚未发布的改动。普通推送会构建并测试安装包。正式版本以 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases) 和版本标签为准。早期手动移植版保存在 [archive 分支](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。
+`main` 是唯一日常维护分支，可能包含尚未发布的改动。GitHub 在推送到 `main` 时构建并测试安装包，人工确认发布后，标签工作流核对并直接发布同一提交已通过测试的文件。正式版本以 [Releases](https://github.com/9jianxian/emtemp-chirpy/releases) 和版本标签为准。早期手动移植版保存在 [archive 分支](https://github.com/9jianxian/emtemp-chirpy/tree/archive)。
 
 [上游检查](https://github.com/9jianxian/emtemp-chirpy/actions/workflows/upstream.yml)每天对照 `main` 的锁文件。正式版与普通提交在 [Issues](https://github.com/9jianxian/emtemp-chirpy/issues) 分开提示。预演通过后生成指向 `main` 的草稿 PR，合并和发布分别由维护者确认。详见[订阅与审核方法](docs/development/UPSTREAM.md)。
 

@@ -49,7 +49,7 @@ Windows 上如果资源管理器占用 `dist/chirpy-emlog` 导致重命名返回
 
 涉及正文尺寸或媒体加载时检查 [PHP 适配](../theme/content.php)和[慢图测试](../tests/stability.mjs)。运行 `npm test`、`npm run test:engines`，逐引擎核对 `.work/late-*.json` 与 `.work/stability-*.json`。手动滚动优先，统一占位不能覆盖作者尺寸。
 
-运行 `npm test` 后使用 `npm run audit:theme` 审查本次交付包。不要直接修改生成的视图。清单和 Worker 请求经 [plugins.php](../theme/plugins.php) 分派到 [pwa.php](../theme/pwa.php)。更新提示保留上游模板，安装由浏览器处理。验证两种启用模式均不拦截 `beforeinstallprompt`，普通页面页脚无安装按钮或占位。白名单由 [构建脚本](../scripts/build.mjs) 逐一核对页面版本参数。修改 [Worker](../scripts/worker.js) 时同时检查停用脚本，保持注册地址稳定，避免遗留旧注册。
+运行 `npm test` 后使用 `npm run audit:theme` 审查本次交付包。不要直接修改生成的视图。清单和 Worker 请求经 [plugins.php](../theme/plugins.php) 分派到 [pwa.php](../theme/pwa.php)。编译时移除上游更新提示，Worker 安装时检查归属并调用 `skipWaiting()`。前台不监听控制器变化来刷新页面。两种启用模式均不拦截 `beforeinstallprompt`，普通页面页脚无安装按钮或占位。[构建脚本](../scripts/build.mjs)用内含断网页和白名单摘要的 Worker 源码计算缓存版本。修改 [Worker](../scripts/worker.js) 时同时检查停用脚本，保持注册地址稳定，避免遗留旧注册。
 
 [专项复测](AUDIT.md)使用 `npm run audit:pwa`，出现更新问题时先比对浏览器控制器地址和作用域，确认服务器响应 MIME、禁止缓存头和真实构建版本。移除或回滚前按[停用流程](PWA.md)处理。不要注销其他应用的 Worker 或执行全域清理。
 
@@ -201,7 +201,12 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 ### 正文与性能回归
 
-提示框由 `Renderer::blockQuote()` 识别首行标记。先检查 PHP 生成的 `blockquote` 类和子元素，再检查主题样式。用 [混排样例](../tests/complex.md) 检查提示中的行内代码、列表、嵌套引用，以及代码围栏里的反例。使用 [浏览器检查](../tests/complex.mjs) 复现窄屏、键盘、原生播放器控件、主题切换和图表对话框。双站正文页的两份输入见[审计指南](AUDIT.md)。
+公式检查用 `node tests/browser.mjs dist/chirpy-emlog chromium math`。对照[标准 TeX 输入](../tests/math.md)，检查 [MathJax 收到的原文](../tests/math.mjs)、分数、矩阵行数、错误节点和窄屏横向滚动。仅检查容器数量会漏掉命令被排成字母的错误。执行 `npm run audit:compare -- --browsing-only` 验证临时数据库的实际渲染。
+
+行内公式由 [Renderer](../theme/markdown.php) 在 Markdown 强调解析之前识别。保留原文中的 TeX 命令、换行、代码示例和转义的任务、提示标记。[PHP 回归](../tests/smoke.mjs)另用重复转义样本检查反斜杠是否原样输出，不要求错误写法排版成功。
+提示框由 `Renderer::blockQuote()` 识别首行标记。默认保留 Chirpy 的 `blockquote.prompt-*`。在「阅读体验」开启 `ch_github_alerts` 后，正文解析器区分五种标记，输出 `div.markdown-alert`。标题和图标来自固定映射，正文仍由 Parsedown 解析。只有包含此类提示块的文章和独立页面加载[独立样式](../theme/assets/css/alerts.css)。摘要使用默认解析器，阅读字数排除新增标题。
+
+运行 `npm test` 和 `npm run audit:settings`，核对[五种提示样例](../tests/alerts.md)与[混排样例](../tests/complex.md)。对已构建安装目录，可执行 `node tests/browser.mjs dist/chirpy-emlog chromium alerts` 单独复查。检查普通引用、代码围栏、窄屏表格、主题切换、后端开关保存与还原。使用[浏览器检查](../tests/complex.mjs)复现键盘、原生播放器控件和图表对话框。双站正文页的两份输入见[审计指南](AUDIT.md)。
 
 构建后运行 `npm run test:perf`。也可直接运行 `php tests/fixture.php dist/chirpy-emlog "benchmark=1&reader=1"`。基准使用 20 张无手写摘要、无自定义封面的测试卡片，预热后取七轮中位数。标题列表、普通摘要、摘要加首图三种路径的渲染器加载次数应为 0、20、20。多于预期时先检查 `ch_cards()` 传给 `ch_cover()` 的正文解析结果。手写摘要与首图取自两份不同原文时需各自解析。
 
@@ -232,6 +237,8 @@ git -C .work/upstream diff <旧提交> <新提交> -- _layouts _includes _sass _
 
 ## 阅读交互与图片排查
 
+标题 ID 由[正文适配脚本](../theme/assets/js/emlog.js)在目录初始化前按可见文本生成。新旧规则分别计算重复序号，旧 ID 仅在可用时放到标题内已有的 `span` 上。[阅读脚本](../theme/assets/js/reader.js)把旧链接和旧阅读记录定位到同一个标题。构建后可用 `node tests/browser.mjs dist/chirpy-emlog chromium anchors` 单测中英文标点、连续空格、重名、指定 ID、目录跳转和独立页面。
+
 先用[阅读样本](../tests/reading.md)和[浏览器用例](../tests/reading.mjs)复现。执行 `npm test`，查看 `.work/screenshots/reader-*`。跨引擎检查在构建完成后单独运行。
 
 ```sh
@@ -261,6 +268,7 @@ npm run audit:compare -- --browsing-only
 - 将安装包解压到空的测试目录，运行 `node tests/smoke.mjs <解压目录>/chirpy-emlog`。可切换 PATH 中的 PHP 版本后重复测试。确认 `header.php`、`plugins.php`、`views/`、`assets/` 和 `lib/markdown/` 同处于主题目录。
 - 在测试站点验证普通访客和登录用户、带密码文章、插件以及子目录路径。自动化页面用例使用模拟控制器，无法覆盖每个真实站点的配置。
 - 推送后检查 [Actions](https://github.com/9jianxian/emtemp-chirpy/actions) 中对应提交的 `package` 作业和两个产物 `chirpy-emlog`（发布候选、静态资源、说明及摘要）、`screenshots`。随后核对 [安装包工作流](../.github/workflows/build.yml) 的 `installer` 作业。PHP 7.4、8.2、8.3 各自下载并核对同一批完整包和轻量包，解压后逐文件检查语法并运行 `tests/smoke.mjs`。发布前保留上个可用 ZIP。需要回滚时恢复旧安装包并清理站点缓存。只回退上游提交不会回退本地 PHP 适配与解析器版本。
+- 按[发布手册](development/RELEASE.md)确认发布。[标签工作流](../.github/workflows/release.yml)的 `source` 作业应指向该次 `main` 构建，`publish` 按编号下载并核验压缩包和四个文件。产物失效时重新运行同一提交的完整主分支构建。禁止在标签任务临时编译替代包。
 
 ## 性能优化与恢复
 

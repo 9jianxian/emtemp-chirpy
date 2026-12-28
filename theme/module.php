@@ -479,6 +479,7 @@ function ch_render($kind, $data, ?Closure $contentHook = null)
     $body = '';
     $lastYear = '';
     $isArticle = in_array($kind, ['post','page'], true);
+    $githubAlerts = false;
     $image = $kind === 'page' ? ch_link_url($data['log_cover'] ?? '', true) : '';
     $caption = $imageAttrs = '';
     $progress = $resume = false;
@@ -573,7 +574,12 @@ function ch_render($kind, $data, ?Closure $contentHook = null)
         $author = (int)$data['author'];
         $authorName = $users[$author]['name'] ?? $owner;
         $authorUrl = Url::author($author);
-        $words = preg_match_all('/[\p{Han}\p{Hiragana}\p{Katakana}]|[\p{Latin}\p{N}_]+/u', strip_tags($body));
+        $githubAlerts = strpos($body, '<div class="markdown-alert markdown-alert-') !== false
+            && ch_option('github_alerts') === '1';
+        // Exclude the generated labels from the reading time.
+        $prose = $githubAlerts ? preg_replace('~<p class="markdown-alert-title">.*?</p>~s', '', $body) : $body;
+        $words = preg_match_all('/[\p{Han}\p{Hiragana}\p{Katakana}]|[\p{Latin}\p{N}_]+/u', strip_tags($prose ?? $body));
+        unset($prose);
         $minutes = max(1, (int)floor($words / 180));
         if ($kind === 'post') {
             $categories = ch_categories($sorts, $data['sortid'] ?? -1);

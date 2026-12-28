@@ -52,6 +52,7 @@ $group='read';
 $add('toc_depth', '目录层级', 'radio', '4', '单篇文章自定义字段 chirpy_toc 可填 2 至 6 或 off。', ['values'=>['2'=>'仅 H2','3'=>'H2–H3','4'=>'Chirpy 默认 H2–H4','5'=>'H2–H5','6'=>'H2–H6','off'=>'关闭']]);
 $add('progress', '正文阅读进度条', 'checkon', '0');
 $add('resume', '记住阅读位置', 'checkon', '0', '仅保存在当前浏览器。打开带锚点的链接时优先定位锚点。加密文章不记录。');
+$add('github_alerts', 'GitHub 风格提示块', 'checkon', '0', '文章和独立页面中的 NOTE、TIP、IMPORTANT、WARNING、CAUTION 使用彩色左边线、图标和英文标题。关闭后恢复 Chirpy 原版样式。');
 
 $group='media';
 $add('viewer', '图片查看器', 'radio', 'enhanced', '增强模式支持滚轮、双指缩放、拖动和切图。关闭后保留原图链接。', ['values'=>['enhanced'=>'增强查看器','legacy'=>'原版 GLightbox','off'=>'关闭']]);

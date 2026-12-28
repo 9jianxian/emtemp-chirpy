@@ -20,7 +20,7 @@ export function publishTag(tag,git,verify) {
     assert.equal(git('tag','--list',tag),'','Local tag already exists');
   }
   check();
-  verify();
+  verify(head);
   check();
   git('push','--no-follow-tags','origin',head+':'+ref);
 }

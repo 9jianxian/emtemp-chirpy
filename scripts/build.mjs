@@ -210,12 +210,13 @@ for (const asset of ['css/jekyll-theme-chirpy.css','js/emlog.js','js/pwa.js','js
   allow[asset]=digest;
 }
 const worker=read('scripts/worker.js').replaceAll('\r\n','\n');
-const retire=once(worker,/} else \{\n  const files = __ASSETS__;[\s\S]*$/, '}\n');
+const retire=once(worker,/if \(current\) \{\n  const files = __ASSETS__;[\s\S]*$/, '');
 put(out+'/views/retire.js',once(retire,'__REVISION__',"''"));
 const active=once(once(worker,'__ASSETS__',JSON.stringify(allow)), '__OFFLINE__',
   JSON.stringify(read('scripts/offline.html').replaceAll('\r\n','\n')));
-const revision=createHash('sha256').update(hosted.manifest.version).update(hosted.manifest.id)
-  .update(active).digest('hex').slice(0,24);
+// The worker embeds the offline page and the digests of all seven cacheable
+// files. Changes to unrelated assets or release metadata need no cache reset.
+const revision=createHash('sha256').update(active).digest('hex').slice(0,24);
 put(out+'/views/worker.js',once(active,'__REVISION__',JSON.stringify(revision)));
 const files = fs.readdirSync(out, {recursive:true}).filter(f => fs.statSync(path.join(out,f)).isFile()).sort();
 const integrity={};

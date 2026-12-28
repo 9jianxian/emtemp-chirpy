@@ -52,6 +52,7 @@ for (const route of ['','post=2','post=9','chirpy=tags',...indexes]) {
   const html=page(signed+'&'+route);
   assert.match(html,/href="\/blog\/\?chirpy_pwa=manifest"/,route);
   assert.match(html,/data-ch-pwa="offline"/,route);
+  assert.doesNotMatch(html,/id="notification"|aria-label="Update"/,route);
   assert.doesNotMatch(html,customInstall,route);
   assert.doesNotMatch(html,/data-host=|data-libs=|theme-cdn\.min\.js/,route);
 }
@@ -68,7 +69,7 @@ assert.doesNotMatch(install,/id="notification"/);
 const offline=page(hosted+'&pwa=offline');
 for (const html of [install,signedInstall,offline,page('pwa=1&pwa_ios=1')]) assert.doesNotMatch(html,customInstall);
 assert.match(offline,/data-ch-pwa="offline" data-scope="\/blog\/" src="\/blog\/content\/templates\/chirpy-emlog\/assets\/js\/pwa.js\?v=/);
-assert.match(offline,/id="notification"/);
+assert.doesNotMatch(offline,/id="notification"|aria-label="Update"/);
 assert.doesNotMatch(offline.replace(/<template data-ch-assets>[\s\S]*?<\/template>/g,''),/href="https:\/\/static\.example\.org\/b\/.*manifest/);
 assert(!fs.existsSync(root+'/assets/img/favicons/site.webmanifest'));
 await checkWorker(page,root);
@@ -289,12 +290,51 @@ const search = query => {
 assert.deepEqual(search('summaries'), summaries);
 const mixed=['排版与 [!TIP] 示例。','记得备份。','正文内容。','表格说明。',''];
 assert.deepEqual(search('x&complexCards=1'), mixed);
+assert.deepEqual(search('x&complexCards=1&github_alerts=1'), mixed);
+for (const q of ['complexCards=1','keyword=x&complexCards=1','post=1&complexCards=1&plain=1']) {
+  assert.equal(page(q+'&github_alerts=1'),page(q),q+' summaries and resources unchanged');
+}
+for (const route of ['post=2','post=9']) {
+  const q=route+'&alerts=1';
+  const original=page(q);
+  assert.doesNotMatch(original,/markdown-alert|alerts\.css/);
+  for (const state of ['0','invalid']) assert.equal(page(q+'&github_alerts='+state),original);
+  for (const extra of ['','&safe_content=1']) {
+    const html=page(q+'&github_alerts=1'+extra);
+    assert.equal(html.split('/css/alerts.css?v=').length-1,1);
+    if (route==='post=2') assert.equal(html.match(/title="\d+ 字"/)[0],original.match(/title="\d+ 字"/)[0]);
+    assert.deepEqual([...html.matchAll(/<div class="markdown-alert markdown-alert-(\w+)">\s*<p class="markdown-alert-title"><svg [^>]+aria-hidden="true"[^>]*><path [^>]+><\/svg>(\w+)<\/p>/g)]
+      .map(m=>m.slice(1)),['Note','Tip','Important','Warning','Caution','Note'].map(t=>[t.toLowerCase(),t]));
+    assert.match(html,/<blockquote>\s*<p>普通引用里的 \[!TIP\] 保留原样。<\/p>\s*<div class="markdown-alert markdown-alert-note">/);
+    assert.match(html,/<p>\[!TIP\] 转义<\/p>/);
+    assert.match(html,/<p>\[!NOTEBOOK\] 未知标记<\/p>/);
+    assert.match(html,/<code class="language-md">&gt; \[!WARNING\]/);
+    assert.doesNotMatch(html,/<blockquote class="prompt-/);
+  }
+}
+assert.match(page(hosted+'&post=2&alerts=1&github_alerts=1'),/\/css\/alerts\.css\?v=/);
 for (const q of ['complexCards=1','keyword=x&complexCards=1','post=1&complexCards=1']) {
   const html=page(q);
   for (const line of mixed.slice(1,4)) assert(html.includes('<p>'+line+'</p>'),q+' '+line);
   assert.doesNotMatch(html,/graph LR|单元|const x=42|unused-body/);
 }
 assert.match(page('complexCards=1&reader=1'),/samples\/portrait\.svg/);
+for (const route of ['post=2','post=9&safe_content=1']) {
+  const html=page(route+'&formulas=standard');
+  assert(html.includes('\\nabla \\cdot \\mathbf{B} &amp;= 0 \\\\'));
+  assert(html.includes('\\sum_{\\sigma \\in S_n} \\operatorname{sgn}(\\sigma) \\prod_{i=1}'));
+  const mixed=page(route+'&formulas=mixed');
+  assert(mixed.includes('\\\\nabla \\\\cdot \\\\mathbf{B} &amp;= 0 \\\\\\\\'));
+  assert(mixed.includes('\\\\sum_{\\\\sigma \\\\in S_n} \\\\operatorname{sgn}(\\\\sigma) \\\\prod_{i=1}'));
+  assert(mixed.includes('a_{11} &amp; a_{12} &amp; a_{13} \\\\'));
+}
+const mathEdges=page('post=2&mathEdges');
+assert(mathEdges.includes('\\(a_i + b_j = \\frac{1}{2}\\)'));
+assert(mathEdges.includes('x &amp;= 1 \\\\[3pt]'));
+assert(mathEdges.includes('$$a \\\\ b$$'));
+assert(mathEdges.includes('<code>$\\\\frac{3}{4}$</code>'));
+assert(mathEdges.includes('<code class="language-tex">$$\\\\frac{5}{6}$$</code>'));
+assert(mathEdges.includes('[x] 和 [!NOTE] 是转义标记。'));
 for (const q of ['post=9&complex=1','post=2&complex=1']) {
   const html=page(q);
   assert.match(html,/<blockquote class="prompt-tip">\s*<p>试试 <code>Tab/);

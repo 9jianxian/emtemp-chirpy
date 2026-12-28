@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
+import {verifyFormulas} from '../math.mjs';
 
 export async function verifyBrowsing(origin,key,seed) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
@@ -136,6 +137,10 @@ export async function verifyBrowsing(origin,key,seed) {
     assert.match(await tags.innerText(),/最后的标签/);
     await visit('?post=302');
     assert.equal(await page.locator('main .post-tags a').first().innerText(),'最后的标签');
+    seed('formulas');
+    await visit('?post=303');
+    await verifyFormulas(page);
+    console.log('EMLOG stored article: 20 MathJax expressions and their TeX input passed.');
     await visit('?post=800');
     assert.equal(await page.locator('.ch-comment-fold').count(),1);
     seed('batch');

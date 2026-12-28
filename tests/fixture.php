@@ -117,6 +117,7 @@ function _g($key) {
     if ($key==='ch_mirror') return $q['mirror'] ?? '';
     if ($key==='ch_static_host') return $q['hosted'] ?? '';
     if ($key==='ch_pwa') return $q['pwa'] ?? '0';
+    if ($key==='ch_github_alerts') return $q['github_alerts'] ?? '';
     if (in_array($key,['ch_viewer','ch_viewer_caption','ch_viewer_download','ch_viewer_max'],true)) return $q[substr($key,3)] ?? '';
     if (in_array($key,['ch_steady','ch_click_media','ch_safe_content','ch_privacy','ch_pwa_ios','ch_pwa_follow'],true))
         return isset($q[substr($key,3)])?'1':'0';
@@ -587,6 +588,61 @@ MD;
 if (isset($query['components'])) $content_raw = file_get_contents(__DIR__ . '/article.md');
 if (isset($query['farCode'])) $content_raw="## 代码\n\n".str_repeat("一行测试\n\n",140)."\n\n```python\nprint(42)\n```";
 if (isset($query['complex'])) $content_raw = file_get_contents(__DIR__.'/complex.md');
+if (isset($query['alerts'])) $content_raw = file_get_contents(__DIR__.'/alerts.md');
+if (isset($query['formulas'])) {
+    $content_raw = file_get_contents(__DIR__.'/math.md');
+    // Negative test: even incorrectly doubled commands must reach MathJax intact.
+    if ($query['formulas']==='mixed') {
+        $start=strpos($content_raw, '### 12.3');
+        $content_raw=substr($content_raw,0,$start).str_replace('\\','\\\\',substr($content_raw,$start));
+    }
+}
+if (isset($query['mathEdges'])) $content_raw = <<<'MD'
+中文：\(a_i + b_j = \frac{1}{2}\)，**强调**和 $x_i y_j$。
+
+\[
+\begin{aligned}
+x &= 1 \\[3pt]
+y &= 2
+\end{aligned}
+\]
+
+> [!NOTE]
+> 提示内：$\frac{1}{2}$ 和 $\sqrt{x}$。
+
+$$\frac{1}{3}$$
+
+$$a \\ b$$
+
+`$\\frac{3}{4}$`
+
+```tex
+$$\\frac{5}{6}$$
+```
+
+\[x] 和 \[!NOTE] 是转义标记。
+MD;
+if (isset($query['anchors'])) {
+    $content_raw = "## 开始\n\n".str_repeat("导言。\n\n",24).<<<'MD'
+## 16. GitHub 提示块（Alerts / Callouts）
+
+### 16. **GitHub** 提示块（Alerts / `Callouts`）
+
+### A/B
+
+### A-B
+
+### C++  与 Foo_Bar
+
+### !!!
+
+<h2 id="ab-1">作者指定的锚点</h2>
+
+## AB
+
+MD;
+    $content_raw .= "\n".str_repeat("结尾。\n\n",24);
+}
 if (isset($query['guide'])) $content_raw = file_get_contents(__DIR__.'/audit/guide-emlog.md');
 if (isset($query['justDiagram'])) $content_raw = "```mermaid\ngraph LR\nA-->B\n```";
 if (isset($query['literalMath'])) $content_raw = '`$$x$$`';

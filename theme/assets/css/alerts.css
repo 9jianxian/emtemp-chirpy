@@ -1,0 +1,51 @@
+/* Loaded only for articles and pages with GitHub-style Markdown alerts. */
+main article > .content .markdown-alert {
+  --alert-grid: #d1d9e0;
+  --alert-stripe: #f6f8fa;
+  padding: .5rem 1rem;
+  margin: 0 0 1rem;
+  border-left: .25rem solid var(--alert-border);
+  color: #1f2328;
+  overflow-wrap: anywhere;
+}
+html[data-bs-theme="dark"] main article > .content .markdown-alert {
+  --alert-grid: #3d444d;
+  --alert-stripe: #151b23;
+  color: #e6edf3;
+}
+
+main .content .markdown-alert-note { --alert-border: #0969da; --alert-title: #0969da; }
+main .content .markdown-alert-tip { --alert-border: #1a7f37; --alert-title: #1a7f37; }
+main .content .markdown-alert-important { --alert-border: #8250df; --alert-title: #8250df; }
+main .content .markdown-alert-warning { --alert-border: #bf8700; --alert-title: #9a6700; }
+main .content .markdown-alert-caution { --alert-border: #d1242f; --alert-title: #d1242f; }
+
+html[data-bs-theme="dark"] main .content .markdown-alert-note { --alert-border: #1f6feb; --alert-title: #4493f8; }
+html[data-bs-theme="dark"] main .content .markdown-alert-tip { --alert-border: #238636; --alert-title: #3fb950; }
+html[data-bs-theme="dark"] main .content .markdown-alert-important { --alert-border: #8957e5; --alert-title: #ab7df8; }
+html[data-bs-theme="dark"] main .content .markdown-alert-warning { --alert-border: #9e6a03; --alert-title: #d29922; }
+html[data-bs-theme="dark"] main .content .markdown-alert-caution { --alert-border: #da3633; --alert-title: #f85149; }
+
+main article > .content .markdown-alert > .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--alert-title);
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 0 0 1rem;
+}
+main .content .markdown-alert-title > svg { flex: none; width: 1em; height: 1em; }
+main article > .content .markdown-alert > :last-child { margin-bottom: 0; }
+main .content .markdown-alert > .markdown-alert-title:only-child { margin-bottom: 0; }
+main article > .content .markdown-alert :is(.table-wrapper, div.highlighter-rouge) {
+  max-width: 100%;
+  margin-inline: 0;
+}
+main .content .markdown-alert .table-wrapper > table { min-width: 0; border-collapse: collapse; }
+main .content .markdown-alert .table-wrapper > table :is(thead, tr) { border: 0; background: transparent; }
+main .content .markdown-alert .table-wrapper > table tbody tr:nth-child(even) { background: var(--alert-stripe); }
+main .content .markdown-alert .table-wrapper > table :is(th, td) {
+  padding: .375rem .8125rem;
+  border: 1px solid var(--alert-grid);
+}

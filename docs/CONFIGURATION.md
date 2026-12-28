@@ -1,6 +1,6 @@
 # 模板设置手册
 
-Chirpy for EMLOG 1.20.2 · 12 组 · 97 个存储字段。来自[设置定义](../theme/options.php)和[表单联动](../theme/assets/js/settings.js)。更新定义后运行 `npm run docs:build`。
+Chirpy for EMLOG 1.21.0 · 12 组 · 98 个存储字段。来自[设置定义](../theme/options.php)和[表单联动](../theme/assets/js/settings.js)。更新定义后运行 `npm run docs:build`。
 
 在「外观 → 模板」启用 Chirpy 和 tpl_options 后进入设置。更改自动保存。可恢复单项、当前分组或全部配置。暂时隐藏的值仍保留。
 
@@ -50,6 +50,7 @@ Chirpy for EMLOG 1.20.2 · 12 组 · 97 个存储字段。来自[设置定义](.
 | 目录层级<br>`ch_toc_depth` | 下拉 | Chirpy 默认 H2–H4 | 仅 H2 / H2–H3 / Chirpy 默认 H2–H4 / H2–H5 / H2–H6 / 关闭。单篇文章自定义字段 chirpy_toc 可填 2 至 6 或 off。 |
 | 正文阅读进度条<br>`ch_progress` | 开关 | 关闭 |  |
 | 记住阅读位置<br>`ch_resume` | 开关 | 关闭 | 仅保存在当前浏览器。打开带锚点的链接时优先定位锚点。加密文章不记录。 |
+| GitHub 风格提示块<br>`ch_github_alerts` | 开关 | 关闭 | 文章和独立页面中的 NOTE、TIP、IMPORTANT、WARNING、CAUTION 使用彩色左边线、图标和英文标题。关闭后恢复 Chirpy 原版样式。 |
 
 ## 图片与媒体
 

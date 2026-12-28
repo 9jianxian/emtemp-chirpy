@@ -45,31 +45,8 @@
     // Do not take over another PWA's scope or silently shadow a parent worker.
     const existing = await workers.getRegistration(scope.href);
     if (existing && !owned(existing)) return;
-    const reg = await workers.register(url, {scope:scope.href,updateViaCache:'none'});
-    if (!owned(reg)) return;
-    const toast = document.getElementById('notification');
-    if (!toast) return;
-    const update = toast.querySelector('[aria-label="Update"]');
-    const close = toast.querySelector('[data-bs-dismiss="toast"]');
-    const hide = () => toast.classList.remove('show');
-    let dismissed;
-    const show = () => {
-      if (reg.active && reg.waiting && reg.waiting !== dismissed && owned(reg)) toast.classList.add('show');
-      else hide();
-    };
-    close.addEventListener('click', () => { dismissed = reg.waiting; hide(); });
-    update.addEventListener('click', () => {
-      if (reg.waiting && owned(reg)) reg.waiting.postMessage('SKIP_WAITING');
-      hide();
-    });
-    // Activating an update must not reload another tab or discard a draft.
-    workers.addEventListener('controllerchange', hide);
-    const watch = () => {
-      reg.installing?.addEventListener('statechange', show);
-      show();
-    };
-    reg.addEventListener('updatefound', watch);
-    watch();
+    // The worker activates itself. Never reload a page on controller changes.
+    await workers.register(url, {scope:scope.href,updateViaCache:'none'});
   }
   start().catch(() => {}); // Restricted browsing or CSP still permits normal reading.
 })();

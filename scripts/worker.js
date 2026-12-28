@@ -24,20 +24,16 @@ async function activate() {
   if (!current && owned()) await self.registration.unregister();
 }
 
+// Activate updates and rollbacks without waiting for an open tab to close.
+// Only versioned assets are intercepted. Existing pages keep their own DOM.
+self.addEventListener('install', event => {
+  event.waitUntil(owned() ? self.skipWaiting() : Promise.reject(new Error('PWA scope already in use')));
+});
 self.addEventListener('activate', event => event.waitUntil(activate()));
-if (!current) {
-  self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-} else {
+if (current) {
   const files = __ASSETS__;
   const assets = new Map(Object.entries(files).map(([path, digest]) =>
     [new URL(assetPath + path + '?v=' + digest.slice(0,12), scope).href, digest]));
-
-  self.addEventListener('message', event => {
-    if (event.data === 'SKIP_WAITING' && event.origin === scope.origin &&
-        event.source?.type === 'window' && event.source.url.startsWith(scope.href) && owned()) {
-      event.waitUntil(self.skipWaiting());
-    }
-  });
 
   // Use the browser's normal cache on a miss. Only keep byte-identical, public
   // files. Verify hits as well: Cache Storage is shared by all same-origin apps.

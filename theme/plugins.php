@@ -16,7 +16,8 @@ function chirpy_render_markdown($article, &$result)
     }
     if (!isset($article['content_raw'])) return;
     require_once View::getView('markdown');
-    $renderer = new \Chirpy\Markdown\Renderer();
+    $githubAlerts = function_exists('_g') && (string)_g('ch_github_alerts') === '1';
+    $renderer = new \Chirpy\Markdown\Renderer($githubAlerts);
     $safe = function_exists('_g') && (string)_g('ch_safe_content') === '1';
     if ($safe) $renderer->setSafeMode(true);
     $public = (string)($article['password'] ?? '') === '' && function_exists('_g');

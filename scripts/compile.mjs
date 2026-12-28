@@ -86,7 +86,6 @@ export function compile(src, out, theme) {
   write('toc-status','');
   write('toc', bind(include('toc'), {'if enable_toc':'$toc'}));
   write('refactor-content','{{ include.content }}');
-  write('notification',include('notification'));
   write('metadata-hook', `<link rel="alternate" type="application/rss+xml" href="${blog}rss.php">
     <?php if ($pwa): ?><link rel="manifest" href="${blog}?chirpy_pwa=manifest">
     <script defer data-ch-pwa="<?= ch_e($pwa) ?>" data-scope="${blog}" src="${path}assets/js/pwa.js"<?php if (ch_option('pwa_ios')==='1'): ?> data-ios<?php endif; ?><?php if (ch_option('pwa_follow')==='1'): ?> data-follow<?php endif; ?>></script><?php endif; ?>
@@ -100,7 +99,8 @@ export function compile(src, out, theme) {
     <?php if ($navigation || $qr): ?><script defer src="${path}assets/js/navigation.js"></script><?php endif; ?>
     <?php if ($section !== '' || $kind === 'password' || $empty): ?><link rel="stylesheet" href="${path}assets/css/listing.css"><?php endif; ?>` +
     '<?php if ($isArticle): ?><link rel="stylesheet" href="' + path +
-    'assets/css/article.css"><?php endif; ?><?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
+    'assets/css/article.css"><?php endif; ?><?php if ($githubAlerts): ?><link rel="stylesheet" href="' + path +
+    'assets/css/alerts.css"><?php endif; ?><?php if ($widgetHtml !== ""): ?><link rel="stylesheet" href="' + path +
     'assets/css/widgets.css"><script defer src="' + path + 'assets/js/widgets.js"></script><?php endif; ?></head>');
   write('head',head);
   let js = bind(include('js-selector'), {'if page.math':'$math'});
@@ -208,8 +208,8 @@ export function compile(src, out, theme) {
     if (name !== 'page' && !isPost) body += '<?php if ($empty): require View::getView("empty"); endif; ?>';
     if (!['home','post','page'].includes(name)) body = render(strip(layout('page')), {...vars,content:body});
     let shell = strip(layout('default'));
-    shell = once(shell, /{% if site\.pwa\.enabled %}\s*{% include_cached notification\.html lang=lang %}\s*{% endif %}/,
-      '<?php if ($pwa === "offline"): ?>{% include notification.html lang=lang %}<?php endif; ?>');
+    // The local service worker activates silently; omit the upstream update UI.
+    shell = once(shell, /{% if site\.pwa\.enabled %}\s*{% include_cached notification\.html lang=lang %}\s*{% endif %}/, '');
     const access = /<div class="access">\s*{% include_cached update-list\.html lang=lang %}\s*{% include_cached trending-tags\.html lang=lang %}\s*<\/div>/;
     const originalPanel = shell.match(access);
     if (!originalPanel) throw Error('Review upstream panel layout');

@@ -22,7 +22,48 @@ async function signIn(client,origin,key,sample) {
     {headers:{'X-Audit-Key':key},form:{sample}})).status(),204);
 }
 
-export async function verifyPwaEngines(origin,seed,version,temporarySite,key) {
+// Only the disposable installation changes. Force the browser's update check
+// for deterministic timing, but leave activation entirely to the worker.
+async function silentUpdates(page,origin,file) {
+  const original=fs.readFileSync(file,'utf8');
+  const revision=original.match(/const current = "([a-f0-9]{24})"/)[1];
+  const next='3'.repeat(24);
+  assert.notEqual(revision,next);
+  const article=await page.context().newPage();
+  const tabs=[page,article];
+  try {
+    await article.goto(origin+'/?post=303');
+    await article.locator('#comment').fill('未提交的评论',{timeout:6000});
+    for (const tab of tabs) {
+      assert.equal(await tab.locator('#notification,[aria-label="Update"]').count(),0);
+      await tab.evaluate(()=>{
+        window.swChanges=0;
+        navigator.serviceWorker.addEventListener('controllerchange',()=>window.swChanges++);
+      });
+    }
+    for (const [id,count] of [[next,1],[revision,2]]) {
+      fs.writeFileSync(file,original.replace(revision,id));
+      await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update();});
+      await page.waitForFunction(async id=>{
+        const prefix='chirpy-emlog:%2F:';
+        const names=(await caches.keys()).filter(name=>name.startsWith(prefix));
+        return names.length===1 && names[0]===prefix+id;
+      },id,{polling:100,timeout:15000});
+      for (const tab of tabs) {
+        await tab.waitForFunction(n=>window.swChanges===n &&
+          navigator.serviceWorker.controller?.state==='activated',count,{polling:100,timeout:10000});
+        assert.equal(await tab.locator('#notification,[aria-label="Update"]').count(),0);
+        assert(await tab.evaluate(async()=>!(await navigator.serviceWorker.ready).waiting));
+      }
+      assert.equal(await article.locator('#comment').inputValue(),'未提交的评论');
+    }
+  } finally {
+    fs.writeFileSync(file,original);
+    await article.close();
+  }
+}
+
+export async function verifyPwaEngines(origin,seed,version,temporarySite,key,app) {
   assert.equal(new URL(origin).hostname,'127.0.0.1');
   const engines=[];
   seed('pwa-install');
@@ -30,7 +71,8 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite,key) {
   for (const type of [firefox,webkit]) {
     const browser=await type.launch();
     try {
-      const page=await browser.newPage({viewport:{width:390,height:844}});
+      const context=await browser.newContext({viewport:{width:390,height:844}});
+      const page=await context.newPage();
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message));
       const member=await browser.newPage();
@@ -61,6 +103,8 @@ export async function verifyPwaEngines(origin,seed,version,temporarySite,key) {
         return (await (await caches.open(name)).keys()).map(r=>r.url);
       });
       assert(stored.length>0 && stored.length<=7 && stored.every(url=>url.startsWith(origin+'/content/templates/chirpy-emlog/assets/')));
+      await silentUpdates(page,origin,app+'/content/templates/chirpy-emlog/views/worker.js');
+      console.log(type.name()+' silent update and rollback preserved both tabs and comment draft.');
       await temporarySite(false);
       const offline=await page.goto(origin+'/');
       assert.equal(offline.status(),503);
@@ -465,25 +509,10 @@ export async function verifyPwa(origin,key,seed,app,version) {
     await page.context().clearCookies();
     await page.reload();
     await until('清理后再次写入',async()=> (await paths()).length>0);
-    const next=active.replace(/const current = "[a-f0-9]{24}"/,'const current = "333333333333333333333333"');
-    assert.notEqual(next,active);
-    fs.writeFileSync(file,next);
-    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update();});
-    const toast=page.locator('#notification');
-    await toast.waitFor({state:'visible'});
-    await toast.locator('.btn-close').click();
-    check('可暂缓更新',await toast.isHidden());
-    await page.reload();
-    await page.evaluate(()=>{window.keepDraft='unfinished';});
-    await toast.locator('[aria-label="Update"]').click();
-    await until('更新激活',async()=> (await keys()).includes('chirpy-emlog:%2F:'+'3'.repeat(24)) &&
-      !(await keys()).some(k=>k.startsWith('chirpy-emlog:%2F:')&&!k.endsWith('33333333')));
-    check('确认更新后不重载当前页面',await page.evaluate(()=>window.keepDraft==='unfinished'));
-    fs.writeFileSync(file,active);
-    await page.evaluate(async()=>{await (await navigator.serviceWorker.ready).update();});
-    await toast.locator('[aria-label="Update"]').click();
-    await until('回滚',async()=> (await keys()).some(k=>k.endsWith(active.match(/const current = "(\w+)"/)[1])));
-    check('版本回滚不丢草稿',await page.evaluate(()=>window.keepDraft==='unfinished'));
+    await silentUpdates(page,origin,file);
+    check('双标签页静默更新和回滚，无弹窗、不重载、保留评论草稿',true);
+    check('升级和回滚后保留其他应用和安装目录的缓存',(await keys()).includes('other-app') &&
+      (await keys()).includes('chirpy-emlog:%2Fblog%2F:111111111111111111111111'));
     seed('pwa-off');
     await page.goto(root+'?post=303');
     await until('停用注销',async()=>!(await registrations()).length);

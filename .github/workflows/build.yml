@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-    tags: ['v*']
 
 permissions:
   contents: read
@@ -15,15 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Verify stable tag target
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)"
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -101,33 +92,3 @@ jobs:
             find "$dest/chirpy-emlog" -name '*.php' -print0 | xargs -0 -n1 php -l
             node tests/smoke.mjs "$dest/chirpy-emlog"
           done
-
-  publish:
-    if: github.ref_type == 'tag' && github.repository == '9jianxian/emtemp-chirpy'
-    needs: [package, installer]
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    concurrency: release-${{ github.ref }}
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: chirpy-emlog
-          path: release
-      - name: Publish tested files to GitHub Releases
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
-          cd "release/$tag"
-          sha256sum --strict -c SHA256SUMS.txt
-          gh release create "$tag" --verify-tag --latest --title "Chirpy for EMLOG $tag" \
-            --notes-file ../notes.md chirpy-emlog.zip chirpy-emlog-lite.zip \
-            "chirpy-assets-${tag#v}.zip" "chirpy-assets-${tag#v}.json" SHA256SUMS.txt

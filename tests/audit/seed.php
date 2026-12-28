@@ -7,6 +7,13 @@ $key = getenv('AUDIT_KEY');
 if (!$key || !$port) exit(1);
 $db = new mysqli('127.0.0.1', 'audit_boot', $key, 'chirpy_test', $port);
 $db->set_charset('utf8mb4');
+if ($argv[1] === 'formulas') {
+    $text = file_get_contents(dirname(__DIR__).'/math.md');
+    $stmt = $db->prepare("UPDATE audit_blog SET content=? WHERE gid=303");
+    $stmt->bind_param('s', $text);
+    $stmt->execute();
+    exit;
+}
 if (in_array($argv[1],['pwa-install','pwa-on','pwa-off'],true)) {
     $stmt=$db->prepare($argv[1]==='pwa-install'
         ? "INSERT INTO audit_tpl_options_data (template,name,data) VALUES ('chirpy-emlog',?,?)"
@@ -182,6 +189,8 @@ if (!empty($site['browsingOnly'])) {
     $options['active_plugins'] = serialize(['tpl_options/tpl_options.php']);
     if (!empty($site['pwaOnly'])) {
         $options['is_dev_mode']='y';
+        $options['iscomment']='y';
+        $options['login_comment']='n';
         $options['active_plugins']=serialize(['tpl_options/tpl_options.php','theme_probe/theme_probe.php']);
     }
     $options['isfullsearch'] = 'y';
@@ -229,6 +238,7 @@ A --> B
         (308,'搜索演示 定时',4102444800,'','','1',2,'n','y','blog','',''),
         (309,'搜索演示 待审核',1609459207,'','','1',2,'n','n','blog','',''),
         (320,'个人简介',1609459210,'独立页面内容','','1',0,'n','y','page','','')");
+    if (!empty($site['pwaOnly'])) $db->query("UPDATE audit_blog SET allow_remark='y' WHERE gid=303");
     $db->query("INSERT INTO audit_tag (tid,tagname,gid) VALUES (80,'技术 C++ & C#','302,303,304,305')");
     $db->query("INSERT INTO audit_attachment (filepath,width,height) VALUES ('../content/uploadfile/202612/thum-lake.jpg',1200,630)");
     $db->query("INSERT INTO audit_blog_fields (gid,field_key,field_value) VALUES

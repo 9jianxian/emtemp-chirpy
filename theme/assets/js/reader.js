@@ -21,11 +21,16 @@
   }
   const qrURL = window.chirpyDelivery?.root ? new URL('assets/lib/qr.js',window.chirpyDelivery.root) :
     new URL('../lib/qr.js',document.currentScript.src);
-  const headings = [...content.querySelectorAll('h2,h3,h4,h5,h6')];
+  // Legacy fragments point at the title span inside the canonical heading.
+  const headingById = id => {
+    if (!id) return null;
+    const target = document.getElementById(id);
+    const h = target?.matches('span.me-2') ? target.parentElement : target;
+    return h?.matches('h2,h3,h4,h5,h6') && content.contains(h) ? h : null;
+  };
   const targetByHash = () => {
     try {
-      const id = decodeURIComponent(location.hash.slice(1));
-      return headings.find(h=>h.id===id);
+      return headingById(decodeURIComponent(location.hash.slice(1)));
     } catch { return null; }
   };
 
@@ -157,8 +162,8 @@
     return mark;
   }
   function destination(mark) {
-    const heading=headings.find(h=>h.id===mark.section && h.parentElement===content);
-    if (heading && Number.isInteger(mark.block) && mark.block>=0 && Number.isFinite(mark.offset)) {
+    const heading=headingById(mark.section);
+    if (heading?.parentElement===content && Number.isInteger(mark.block) && mark.block>=0 && Number.isFinite(mark.offset)) {
       let node=mark.block===0?heading:null;
       let i=0, nearest, distance=Infinity;
       for (let el=heading.nextElementSibling;mark.block && el && !isHeading(el);el=el.nextElementSibling) {

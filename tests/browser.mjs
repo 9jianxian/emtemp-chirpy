@@ -8,8 +8,9 @@ import { reference } from './reference.mjs';
 import { checkWidgets } from './widgets.mjs';
 import { checkArticle, sampleImage } from './article.mjs';
 import { checkBrowsing } from './browsing.mjs';
-import { checkReading, checkEngine } from './reading.mjs';
-import { checkComplex, checkEmbeds } from './complex.mjs';
+import { checkReading, checkEngine, checkAnchors } from './reading.mjs';
+import { checkAlerts, checkComplex, checkEmbeds } from './complex.mjs';
+import { checkFormulas } from './math.mjs';
 import { checkPerformance } from './performance.mjs';
 import { checkLayout, checkViewport, checkDeferred } from './layout.mjs';
 import {checkStability} from './stability.mjs';
@@ -145,12 +146,21 @@ try {
   if (process.argv[4]==='viewport') {
     await checkViewport(open,host);
     assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='anchors') {
+    await checkAnchors(open,host,engine);
+    assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='reading') {
     phase='reading';
     await checkReading(open,host,screenshot,compare,reference(root,src));
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='viewer') {
     await checkViewer(open,host,engine);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='math') {
+    await checkFormulas(open,host,engine);
+    assert.deepEqual(errors,[]);
+  } else if (process.argv[4]==='alerts') {
+    await checkAlerts(open,host,engine);
     assert.deepEqual(errors,[]);
   } else if (process.argv[4]==='complex') {
     await checkComplex(open,host,screenshot,compare,src);
@@ -173,6 +183,8 @@ try {
     await checkSpeed(open,host,root,engine);
     await checkStability(open,host,engine);
     await checkEngine(open,host,engine);
+    await checkFormulas(open,host,engine);
+    await checkAlerts(open,host,engine);
     await checkEmbeds(open,host);
     await checkViewport(open,host);
     await checkDeferred(open,host);
@@ -195,6 +207,10 @@ try {
     await checkDeferred(open,host);
     phase='body';
     await checkComplex(open,host,screenshot,compare,src);
+    phase='alerts';
+    await checkAlerts(open,host,engine);
+    phase='math';
+    await checkFormulas(open,host,engine);
     phase='reading';
     await checkReading(open,host,screenshot,compare,original);
     phase='delivery';

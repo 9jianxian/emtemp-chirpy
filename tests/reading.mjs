@@ -144,7 +144,40 @@ async function visuals(open,host,screenshot,compare,ref) {
   }
 }
 
+export async function checkAnchors(open,host,engine) {
+  const page=await open({width:1440,height:760});
+  const id='16-github-提示块alerts--callouts';
+  const old='16-github-提示块-alerts-callouts';
+  const post=host+'?post=2&anchors=1';
+  const expected=['开始',id,id+'-1','ab','a-b','c--与-foo_bar','section','ab-1','ab-2'];
+  const targets=selector=>page.locator(selector).evaluateAll(links=>links.map(a=>decodeURIComponent(a.hash.slice(1))));
+  const atHeading=target=>page.waitForFunction(id=>Math.abs(document.getElementById(id).getBoundingClientRect().top)<130,target);
+  await page.goto(post);
+  const headings=page.locator('main article > .content > :is(h2,h3)');
+  assert.deepEqual(await headings.evaluateAll(nodes=>nodes.map(h=>h.id)),expected);
+  assert.deepEqual(await targets('main article > .content .anchor'),expected);
+  await page.locator('#toc .toc-link').first().waitFor();
+  assert.deepEqual(await targets('#toc .toc-link'),expected);
+  await page.locator('#toc .toc-link').nth(1).click();
+  await page.waitForURL(url=>decodeURIComponent(url.hash)==='#'+id);
+  await atHeading(id);
+  await page.goto(post+'&reader=1#'+encodeURIComponent(old+'-1'));
+  await atHeading(id+'-1');
+  assert.equal(await page.locator('[id="a-b"]').count(),1);
+  assert.equal(await page.locator('[id="a-b"]').innerText(),'A-B');
+  await page.goto(host+'?post=9&anchors=1&github_alerts=1#'+encodeURIComponent(id));
+  assert.deepEqual(await targets('main article > .content .anchor'),expected);
+  await atHeading(id);
+  await page.evaluate(section=>localStorage.setItem('chirpy:reading:/blog/:2',
+    JSON.stringify({section,block:0,offset:0,time:Date.now(),fraction:.05})),old);
+  await page.goto(post+'&reader=1');
+  await page.waitForFunction(id=>Math.abs(document.getElementById(id).getBoundingClientRect().top-64)<3,id);
+  await page.close();
+  console.log(engine+' heading IDs, duplicate titles, TOC, custom and legacy fragments passed.');
+}
+
 export async function checkEngine(open,host,engine) {
+  await checkAnchors(open,host,engine);
   const page=await open({width:390,height:844},2,true);
   await page.goto(host+enabled);
   await ready(page);
@@ -276,7 +309,7 @@ async function checkControls(open,host,screenshot) {
   };
   await activeInView();
   // Exercise a late scroll while the modal is already open and again on rotation.
-  await page.evaluate(()=>document.getElementById('第-31-节-阅读笔记-进度与定位').scrollIntoView({behavior:'instant'}));
+  await page.evaluate(()=>document.getElementById('第-31-节--阅读笔记--进度与定位').scrollIntoView({behavior:'instant'}));
   await activeInView('31');
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   await activeInView('湖边散步');

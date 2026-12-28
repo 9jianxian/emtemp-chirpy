@@ -42,12 +42,19 @@ if (command==='set') {
   assert.match(upstream.commit,/^[a-f0-9]{40}$/);
   assert.match(upstream.assets,/^[a-f0-9]{40}$/);
   if (process.env.GITHUB_REF_TYPE==='tag') assert.equal(process.env.GITHUB_REF_NAME,tag);
-  node('scripts/docs.mjs','check');
-  node('tests/release.mjs');
+  if (command!=='publish') {
+    node('scripts/docs.mjs','check');
+    node('tests/release.mjs');
+  }
   if (command==='prepare') prepare();
   if (command==='publish') {
     assert.equal(target,version);
-    publishTag(tag,git,()=>node('scripts/verify.mjs'));
+    publishTag(tag,git,head=>{
+      // Only the Actions lookup needs an API token. Keep it out of the test environment.
+      const {GH_TOKEN,GITHUB_TOKEN,...env}=process.env;
+      execFileSync(process.execPath,['scripts/verify.mjs'],{env,stdio:'inherit',windowsHide:true});
+      node('scripts/release-source.mjs',head,tag);
+    });
   }
   console.log('Verified',tag,'Chirpy',upstream.version);
 }
