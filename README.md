@@ -10,7 +10,7 @@
 把 Chirpy 的双栏阅读布局、排版和明暗配色带到 EMLOG。文章、评论、标签、搜索和访问权限沿用站点数据。安装包自带模板、字体、脚本和 Markdown 解析器。
 
 <!-- release -->
-**Chirpy for EMLOG 源码版本 1.21.0** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/ae1057257b3927d6474deb549bdfafa71244e080) · 98 个设置字段
+**Chirpy for EMLOG 源码版本 1.21.0** · [Chirpy 7.6.0](https://github.com/cotes2020/jekyll-theme-chirpy/commit/cfbe9fb39b92d81f20d22f89192bc7458451f097) · 98 个设置字段
 
 [下载正式版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog.zip) · [轻量版](https://github.com/9jianxian/emtemp-chirpy/releases/latest/download/chirpy-emlog-lite.zip) · [静态资源包与校验文件](https://github.com/9jianxian/emtemp-chirpy/releases/latest)
 <!-- /release -->
